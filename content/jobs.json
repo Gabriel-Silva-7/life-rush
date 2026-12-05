@@ -1,0 +1,55 @@
+{
+  "version": 3,
+  "note": "Renda mínima do MVP. IDs, lugares de trabalho e a promoção (xp ≥ 6, uma vez, salário ×125/100 com divisão inteira) vêm da spec de design. PROVISÓRIOS: salário por hora, horas do turno, estresse do turno, educação mínima. `vendedor` (shopping) fica fora: o lugar `shopping` não existe no mapa de 18 destinos. O pareamento emprego→lugar segue a ordem em que a spec lista os dois.",
+  "promotion": {
+    "xp": 6,
+    "wageNumerator": 125,
+    "wageDenominator": 100
+  },
+  "shift": {
+    "hours": 6,
+    "xp": 1
+  },
+  "jobs": [
+    {
+      "id": "atendente",
+      "label": "Atendente",
+      "placeId": "fastfood",
+      "wage": 5,
+      "minEducation": 0,
+      "shiftStress": 3
+    },
+    {
+      "id": "repositor",
+      "label": "Repositor",
+      "placeId": "mercado",
+      "wage": 5,
+      "minEducation": 0,
+      "shiftStress": 3
+    },
+    {
+      "id": "instrutor",
+      "label": "Instrutor",
+      "placeId": "academia",
+      "wage": 7,
+      "minEducation": 20,
+      "shiftStress": 4
+    },
+    {
+      "id": "monitor",
+      "label": "Monitor",
+      "placeId": "universidade",
+      "wage": 8,
+      "minEducation": 30,
+      "shiftStress": 4
+    },
+    {
+      "id": "produtor",
+      "label": "Produtor",
+      "placeId": "centro_cultural",
+      "wage": 9,
+      "minEducation": 40,
+      "shiftStress": 5
+    }
+  ]
+}

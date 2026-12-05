@@ -1,0 +1,438 @@
+{
+  "version": 1,
+  "note": "Bairro de exemplo da vista C (demo 3D, 2ª rodada). Dados só de apresentação: as regras não leem este arquivo. Os destinos seguem o catálogo da spec do MVP; só casa (home), agência (agencia) e universidade (universidade) são lugares das regras e andam pelo mesmo Walk com as horas aprovadas (1 + |zonaA - zonaB|). Os outros seis são marcos visuais (placeId nulo) até suas zonas e ações serem fechadas. x vai para a direita e y para o sul; unidades abstratas. Quadro único da vista C, câmera fixa por tamanho de viewport: paisagem com elevação 42° e azimute -11° (ruas quase horizontais); retrato (palco mais alto que largo) com elevação 56° e azimute +24°, para a região jogável preencher o palco. A 4ª rodada estende o solo e a malha viária (extension) para além do bairro jogável, só como fundo: a área jogável, os destinos, as rotas e os placeIds não mudam.",
+  "size": {
+    "width": 48,
+    "height": 36
+  },
+  "azimuthDeg": -11,
+  "roads": {
+    "horizontal": [
+      10,
+      22,
+      34
+    ],
+    "vertical": [
+      16,
+      32
+    ],
+    "width": 4,
+    "sidewalk": 1
+  },
+  "landmarks": [
+    {
+      "id": "casa",
+      "placeId": "home",
+      "label": "Casa",
+      "rect": {
+        "x0": 3.5,
+        "y0": 2.5,
+        "x1": 9.5,
+        "y1": 7.4
+      },
+      "height": 6.2,
+      "door": {
+        "x": 6.5,
+        "y": 8.5
+      },
+      "labelAt": {
+        "x": 6.5,
+        "y": 4.8,
+        "h": 6.8
+      }
+    },
+    {
+      "id": "mercado",
+      "placeId": null,
+      "label": "Mercado",
+      "rect": {
+        "x0": 20,
+        "y0": 2.5,
+        "x1": 28.5,
+        "y1": 7.4
+      },
+      "height": 3.8,
+      "door": {
+        "x": 24.2,
+        "y": 8.5
+      },
+      "labelAt": {
+        "x": 24.2,
+        "y": 4.6,
+        "h": 5.4
+      }
+    },
+    {
+      "id": "shopping",
+      "placeId": null,
+      "label": "Shopping",
+      "rect": {
+        "x0": 36,
+        "y0": 1.5,
+        "x1": 46.5,
+        "y1": 7.7
+      },
+      "height": 6.9,
+      "door": {
+        "x": 38.4,
+        "y": 8.5
+      },
+      "labelAt": {
+        "x": 41.2,
+        "y": 4.0,
+        "h": 6.6
+      }
+    },
+    {
+      "id": "lanchonete",
+      "placeId": null,
+      "label": "Lanchonete",
+      "rect": {
+        "x0": 8,
+        "y0": 14.5,
+        "x1": 13.2,
+        "y1": 19.6
+      },
+      "height": 5.6,
+      "door": {
+        "x": 11.6,
+        "y": 20.5
+      },
+      "labelAt": {
+        "x": 10.6,
+        "y": 17.0,
+        "h": 5.9
+      }
+    },
+    {
+      "id": "parque",
+      "placeId": null,
+      "label": "Parque",
+      "rect": {
+        "x0": 19,
+        "y0": 13,
+        "x1": 29,
+        "y1": 19.4
+      },
+      "height": 4.2,
+      "door": {
+        "x": 24,
+        "y": 20.5
+      },
+      "labelAt": {
+        "x": 24.0,
+        "y": 16.3,
+        "h": 2.6
+      }
+    },
+    {
+      "id": "universidade",
+      "placeId": "universidade",
+      "label": "Universidade",
+      "rect": {
+        "x0": 36,
+        "y0": 12.6,
+        "x1": 47.2,
+        "y1": 19.8
+      },
+      "height": 10.8,
+      "door": {
+        "x": 41.5,
+        "y": 20.5
+      },
+      "labelAt": {
+        "x": 41.6,
+        "y": 15.5,
+        "h": 7.2
+      }
+    },
+    {
+      "id": "academia",
+      "placeId": null,
+      "label": "Academia",
+      "rect": {
+        "x0": 3,
+        "y0": 26.5,
+        "x1": 12,
+        "y1": 31.8
+      },
+      "height": 5.6,
+      "door": {
+        "x": 7.8,
+        "y": 32.5
+      },
+      "labelAt": {
+        "x": 7.8,
+        "y": 33.4,
+        "h": 0
+      },
+      "labelBelow": true
+    },
+    {
+      "id": "centro_cultural",
+      "placeId": null,
+      "label": "Centro cultural",
+      "rect": {
+        "x0": 20,
+        "y0": 25.5,
+        "x1": 28.5,
+        "y1": 31.8
+      },
+      "height": 7.8,
+      "door": {
+        "x": 24.2,
+        "y": 32.5
+      },
+      "labelAt": {
+        "x": 24.2,
+        "y": 33.4,
+        "h": 0
+      },
+      "labelBelow": true
+    },
+    {
+      "id": "agencia",
+      "placeId": "agencia",
+      "label": "Agência de empregos",
+      "rect": {
+        "x0": 37,
+        "y0": 26,
+        "x1": 46,
+        "y1": 31.8
+      },
+      "height": 5.6,
+      "door": {
+        "x": 42.2,
+        "y": 32.5
+      },
+      "labelAt": {
+        "x": 42.2,
+        "y": 33.4,
+        "h": 0
+      },
+      "labelBelow": true
+    }
+  ],
+  "decor": [
+    {
+      "id": "vizinha",
+      "rect": {
+        "x0": 10.8,
+        "y0": 3.2,
+        "x1": 13.4,
+        "y1": 6.8
+      },
+      "height": 3.8
+    },
+    {
+      "id": "geminadas",
+      "rect": {
+        "x0": 1.2,
+        "y0": 13.4,
+        "x1": 6.2,
+        "y1": 18.6
+      },
+      "height": 4.0
+    }
+  ],
+  "trees": [
+    {
+      "x": 1.2,
+      "y": 1.4,
+      "size": 1.2,
+      "kind": "pine"
+    },
+    {
+      "x": 12.8,
+      "y": 2.2,
+      "size": 1.0,
+      "kind": "round"
+    },
+    {
+      "x": 18.8,
+      "y": 4.6,
+      "size": 1.1,
+      "kind": "pine"
+    },
+    {
+      "x": 29.3,
+      "y": 3.0,
+      "size": 1.2,
+      "kind": "round"
+    },
+    {
+      "x": 35.0,
+      "y": 2.4,
+      "size": 1.0,
+      "kind": "pine"
+    },
+    {
+      "x": 47.2,
+      "y": 6.5,
+      "size": 1.0,
+      "kind": "round"
+    },
+    {
+      "x": 1.0,
+      "y": 7.4,
+      "size": 0.9,
+      "kind": "round"
+    },
+    {
+      "x": 7.0,
+      "y": 13.0,
+      "size": 1.1,
+      "kind": "round"
+    },
+    {
+      "x": 20.5,
+      "y": 14.4,
+      "size": 1.3,
+      "kind": "round"
+    },
+    {
+      "x": 27.8,
+      "y": 14.2,
+      "size": 1.2,
+      "kind": "pine"
+    },
+    {
+      "x": 21.0,
+      "y": 18.2,
+      "size": 1.1,
+      "kind": "pine"
+    },
+    {
+      "x": 27.6,
+      "y": 18.4,
+      "size": 1.3,
+      "kind": "round"
+    },
+    {
+      "x": 18.4,
+      "y": 16.0,
+      "size": 1.0,
+      "kind": "round"
+    },
+    {
+      "x": 29.8,
+      "y": 16.2,
+      "size": 1.0,
+      "kind": "pine"
+    },
+    {
+      "x": 34.6,
+      "y": 19.0,
+      "size": 1.1,
+      "kind": "round"
+    },
+    {
+      "x": 34.8,
+      "y": 15.5,
+      "size": 1.0,
+      "kind": "pine"
+    },
+    {
+      "x": 1.4,
+      "y": 19.4,
+      "size": 1.0,
+      "kind": "pine"
+    },
+    {
+      "x": 13.8,
+      "y": 12.8,
+      "size": 0.9,
+      "kind": "round"
+    },
+    {
+      "x": 1.2,
+      "y": 24.8,
+      "size": 1.1,
+      "kind": "round"
+    },
+    {
+      "x": 13.6,
+      "y": 24.8,
+      "size": 1.2,
+      "kind": "pine"
+    },
+    {
+      "x": 18.6,
+      "y": 31.0,
+      "size": 1.0,
+      "kind": "round"
+    },
+    {
+      "x": 29.6,
+      "y": 30.6,
+      "size": 1.1,
+      "kind": "pine"
+    },
+    {
+      "x": 34.4,
+      "y": 26.0,
+      "size": 1.2,
+      "kind": "round"
+    },
+    {
+      "x": 47.2,
+      "y": 24.8,
+      "size": 1.0,
+      "kind": "pine"
+    },
+    {
+      "x": 47.4,
+      "y": 31.0,
+      "size": 1.1,
+      "kind": "round"
+    },
+    {
+      "x": 13.2,
+      "y": 29.5,
+      "size": 0.9,
+      "kind": "round"
+    },
+    {
+      "x": 10.0,
+      "y": 7.2,
+      "size": 0.8,
+      "kind": "round"
+    },
+    {
+      "x": 7.0,
+      "y": 19.0,
+      "size": 0.9,
+      "kind": "pine"
+    }
+  ],
+  "elevationDeg": 42,
+  "portrait": {
+    "elevationDeg": 56,
+    "azimuthDeg": 24
+  },
+  "world": {
+    "x0": -46,
+    "y0": -48,
+    "x1": 94,
+    "y1": 86
+  },
+  "extension": {
+    "horizontal": [
+      -26,
+      -14,
+      -2,
+      46,
+      58,
+      70,
+      82
+    ],
+    "vertical": [
+      -34,
+      -18,
+      -2,
+      50,
+      66,
+      82
+    ]
+  }
+}

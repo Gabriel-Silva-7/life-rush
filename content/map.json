@@ -1,0 +1,207 @@
+{
+  "version": 4,
+  "places": [
+    {
+      "id": "home",
+      "label": "Casa",
+      "zone": 0
+    },
+    {
+      "id": "agencia",
+      "label": "Agência de empregos",
+      "zone": 1
+    },
+    {
+      "id": "universidade",
+      "label": "Universidade",
+      "zone": 2
+    },
+    {
+      "id": "cobertura",
+      "label": "Cobertura",
+      "zone": 0
+    },
+    {
+      "id": "cinema",
+      "label": "Cinema",
+      "zone": 1
+    },
+    {
+      "id": "centro_cultural",
+      "label": "Centro cultural",
+      "zone": 1
+    },
+    {
+      "id": "terminal",
+      "label": "Terminal",
+      "zone": 2
+    },
+    {
+      "id": "clinica",
+      "label": "Clínica",
+      "zone": 2
+    },
+    {
+      "id": "academia",
+      "label": "Academia",
+      "zone": 2
+    },
+    {
+      "id": "fastfood",
+      "label": "Restaurante",
+      "zone": 2
+    },
+    {
+      "id": "mercado",
+      "label": "Mercado",
+      "zone": 1
+    },
+    {
+      "id": "padaria",
+      "label": "Padaria",
+      "zone": 0
+    },
+    {
+      "id": "parque",
+      "label": "Praça",
+      "zone": 1
+    },
+    {
+      "id": "cafe",
+      "label": "Café",
+      "zone": 0
+    },
+    {
+      "id": "barbearia",
+      "label": "Barbearia",
+      "zone": 0
+    },
+    {
+      "id": "floricultura",
+      "label": "Floricultura",
+      "zone": 1
+    },
+    {
+      "id": "livraria",
+      "label": "Livraria",
+      "zone": 1
+    },
+    {
+      "id": "lavanderia",
+      "label": "Lavanderia",
+      "zone": 2
+    },
+    {
+      "id": "shopping",
+      "label": "Loja de móveis",
+      "zone": 0
+    },
+    {
+      "id": "revenda",
+      "label": "Revenda de carros",
+      "zone": 1
+    }
+  ],
+  "layout": {
+    "note": "Geometria do protótipo A vs C, ajustada na 2ª rodada: a universidade passou de y 10..13 para y 9..12 e a entrada foi para a face sul, em (10,13), para ficar de frente para a câmera; a trilha contorna o prédio pelo oeste. Unidades abstratas; x vai para a direita e y para o 'sul' (em direção à câmera). As regras não leem este bloco; o custo de caminhar continua 1 + |zonaA - zonaB|. O comprimento das arestas é distância no mapa, não horas.",
+    "size": {
+      "width": 20,
+      "height": 14
+    },
+    "buildings": [
+      {
+        "placeId": "home",
+        "briefId": "casa",
+        "rect": {
+          "x0": 2,
+          "y0": 2,
+          "x1": 6,
+          "y1": 5
+        },
+        "nodeId": "casa_door"
+      },
+      {
+        "placeId": "agencia",
+        "briefId": "trabalho",
+        "rect": {
+          "x0": 14,
+          "y0": 2,
+          "x1": 18,
+          "y1": 5
+        },
+        "nodeId": "trabalho_door"
+      },
+      {
+        "placeId": "universidade",
+        "briefId": "universidade",
+        "rect": {
+          "x0": 8,
+          "y0": 9,
+          "x1": 12,
+          "y1": 12
+        },
+        "nodeId": "uni_door"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "casa_door",
+        "x": 4,
+        "y": 6
+      },
+      {
+        "id": "uni_fork",
+        "x": 7,
+        "y": 6
+      },
+      {
+        "id": "cruz",
+        "x": 10,
+        "y": 6
+      },
+      {
+        "id": "trabalho_door",
+        "x": 16,
+        "y": 6
+      },
+      {
+        "id": "uni_corner",
+        "x": 7,
+        "y": 13
+      },
+      {
+        "id": "uni_door",
+        "x": 10,
+        "y": 13
+      }
+    ],
+    "edges": [
+      {
+        "from": "casa_door",
+        "to": "uni_fork",
+        "length": 3
+      },
+      {
+        "from": "uni_fork",
+        "to": "cruz",
+        "length": 3
+      },
+      {
+        "from": "cruz",
+        "to": "trabalho_door",
+        "length": 6
+      },
+      {
+        "from": "uni_fork",
+        "to": "uni_corner",
+        "length": 7
+      },
+      {
+        "from": "uni_corner",
+        "to": "uni_door",
+        "length": 3
+      }
+    ]
+  },
+  "placesNote": "Zonas dos lugares novos (cobertura e seguintes) são provisórias, só para o protótipo; o custo continua 1 + |zonaA - zonaB|. A cobertura e home (apartamento) ficam na mesma zona (0). `shopping` (Loja de móveis) é o 19º lugar, zona 0 (a mesma da torre): fica numa casinha decorativa que já existia na arte, a um quarteirão da torre. `revenda` (Revenda de carros) é o 20º lugar, zona 1, noutra casinha decorativa da arte (entre a Padaria e o Restaurante, perto do Terminal). Zonas provisórias."
+}

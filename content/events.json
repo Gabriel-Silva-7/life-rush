@@ -1,0 +1,228 @@
+{
+  "version": 2,
+  "recentLimit": 4,
+  "note": "Tabela e textos provisórios; os textos finais ainda serão revisados. Os pesos somam 100 antes de filtrar o histórico pessoal.",
+  "events": [
+    {
+      "id": "prazo_apertado",
+      "weight": 6,
+      "label": "Prazo apertado",
+      "blurb": "Uma entrega ficou para hoje.",
+      "source": "provisional",
+      "options": [
+        {"label": "Hora extra", "hours": -3, "money": 20, "effects": {"stress": 8}},
+        {"label": "Adiar", "effects": {"happiness": -2, "stress": 5}}
+      ]
+    },
+    {
+      "id": "noite_mal_dormida",
+      "weight": 6,
+      "label": "Noite mal dormida",
+      "blurb": "Você dormiu pouco esta noite.",
+      "source": "provisional",
+      "options": [
+        {"label": "Café forte", "money": -5, "effects": {"stress": 4}},
+        {"label": "Cochilo", "hours": -2, "effects": {"health": 1}}
+      ]
+    },
+    {
+      "id": "vizinho_barulhento",
+      "weight": 5,
+      "label": "Vizinho barulhento",
+      "blurb": "O barulho do vizinho atrapalhou seu sono.",
+      "source": "provisional",
+      "options": [
+        {"label": "Reclamar", "hours": -2, "effects": {"stress": 3}},
+        {"label": "Ignorar", "effects": {"health": -4, "stress": 4}},
+        {"label": "Tampões", "money": -10}
+      ]
+    },
+    {
+      "id": "conta_esquecida",
+      "weight": 6,
+      "label": "Conta esquecida",
+      "blurb": "Uma conta passou do prazo.",
+      "source": "provisional",
+      "options": [
+        {"label": "Pagar com multa", "money": -35},
+        {"label": "Pedir prazo", "effects": {"stress": 8}}
+      ]
+    },
+    {
+      "id": "celular_quebrado",
+      "weight": 5,
+      "label": "Celular quebrado",
+      "blurb": "Seu celular parou de funcionar.",
+      "source": "provisional",
+      "options": [
+        {"label": "Consertar", "money": -40},
+        {"label": "Ficar sem", "effects": {"happiness": -4, "stress": 6}}
+      ]
+    },
+    {
+      "id": "gripe",
+      "weight": 6,
+      "label": "Gripe",
+      "blurb": "Você acordou com sintomas de gripe.",
+      "source": "provisional",
+      "options": [
+        {"label": "Ficar em casa", "hours": -6, "effects": {"health": -2}},
+        {"label": "Trabalhar assim", "effects": {"health": -8, "stress": 4}},
+        {"label": "Remédio", "money": -15, "effects": {"health": -3}}
+      ]
+    },
+    {
+      "id": "desentendimento",
+      "weight": 4,
+      "label": "Desentendimento",
+      "blurb": "Uma conversa terminou mal.",
+      "source": "provisional",
+      "options": [
+        {"label": "Conversar", "hours": -2, "effects": {"happiness": 2, "stress": -2}},
+        {"label": "Deixar quieto", "effects": {"happiness": -3, "stress": 6}}
+      ]
+    },
+    {
+      "id": "carteira_perdida",
+      "weight": 4,
+      "label": "Carteira perdida",
+      "blurb": "Você não encontra sua carteira.",
+      "source": "provisional",
+      "options": [
+        {"label": "Procurar", "hours": -3, "effects": {"stress": 2}},
+        {"label": "Deixar pra lá", "money": -25, "effects": {"stress": 3}}
+      ]
+    },
+    {
+      "id": "aniversario_amigo",
+      "weight": 5,
+      "label": "Aniversário de um amigo",
+      "blurb": "Um amigo convidou você para o aniversário.",
+      "source": "provisional",
+      "options": [
+        {"label": "Presente", "money": -20, "effects": {"happiness": 4}},
+        {"label": "Programa juntos", "hours": -3, "effects": {"happiness": 3}, "leisure": 1},
+        {"label": "Faltar", "effects": {"happiness": -4, "stress": 2}}
+      ]
+    },
+    {
+      "id": "bonus_surpresa",
+      "weight": 5,
+      "label": "Bônus surpresa",
+      "blurb": "Caiu um bônus inesperado na sua conta.",
+      "source": "provisional",
+      "options": [
+        {"label": "Guardar", "money": 40},
+        {"label": "Comemorar", "money": 20, "effects": {"happiness": 4}, "leisure": 1}
+      ]
+    },
+    {
+      "id": "bico_fim_de_semana",
+      "weight": 6,
+      "label": "Bico de fim de semana",
+      "blurb": "Apareceu um trabalho de algumas horas.",
+      "source": "provisional",
+      "options": [
+        {"label": "Aceitar", "hours": -4, "money": 35, "effects": {"stress": 4}},
+        {"label": "Recusar"}
+      ]
+    },
+    {
+      "id": "venda_usados",
+      "weight": 5,
+      "label": "Venda de usados",
+      "blurb": "Você separou coisas que não usa mais.",
+      "source": "provisional",
+      "options": [
+        {"label": "Vender", "hours": -2, "money": 25},
+        {"label": "Doar", "effects": {"happiness": 3}}
+      ]
+    },
+    {
+      "id": "dinheiro_devolvido",
+      "weight": 4,
+      "label": "Dinheiro devolvido",
+      "blurb": "Uma pessoa vai devolver o que devia.",
+      "source": "provisional",
+      "options": [
+        {"label": "Receber", "money": 30}
+      ]
+    },
+    {
+      "id": "sorteio_premiado",
+      "weight": 3,
+      "label": "Sorteio premiado",
+      "blurb": "Seu número saiu no sorteio.",
+      "source": "provisional",
+      "options": [
+        {"label": "Receber", "money": 60, "effects": {"happiness": 2}}
+      ]
+    },
+    {
+      "id": "palestra_gratis",
+      "weight": 6,
+      "label": "Palestra grátis",
+      "blurb": "Há uma palestra aberta ao público.",
+      "source": "provisional",
+      "options": [
+        {"label": "Assistir", "hours": -3, "effects": {"education": 3, "stress": 2}},
+        {"label": "Pular"}
+      ]
+    },
+    {
+      "id": "livro_emprestado",
+      "weight": 5,
+      "label": "Livro emprestado",
+      "blurb": "Alguém emprestou um livro a você.",
+      "source": "provisional",
+      "options": [
+        {"label": "Ler", "hours": -2, "effects": {"education": 2, "happiness": 1}},
+        {"label": "Devolver"}
+      ]
+    },
+    {
+      "id": "convite_festa",
+      "weight": 5,
+      "label": "Convite de festa",
+      "blurb": "Um amigo chamou você para uma festa.",
+      "source": "provisional",
+      "options": [
+        {"label": "Ir", "hours": -4, "money": -15, "effects": {"happiness": 6, "stress": -4}, "leisure": 1},
+        {"label": "Recusar", "effects": {"stress": 2}}
+      ]
+    },
+    {
+      "id": "dia_bonito",
+      "weight": 5,
+      "label": "Dia bonito",
+      "blurb": "O tempo está bom para sair.",
+      "source": "provisional",
+      "options": [
+        {"label": "Passear", "hours": -2, "effects": {"happiness": 4, "stress": -4}, "leisure": 1},
+        {"label": "Seguir a rotina"}
+      ]
+    },
+    {
+      "id": "conselho_colega",
+      "weight": 4,
+      "label": "Conselho de colega",
+      "blurb": "Um colega se ofereceu para compartilhar uma dica.",
+      "source": "provisional",
+      "options": [
+        {"label": "Ouvir", "hours": -2, "effects": {"education": 2, "stress": -2}},
+        {"label": "Dispensar"}
+      ]
+    },
+    {
+      "id": "checkup_gratis",
+      "weight": 5,
+      "label": "Check-up grátis",
+      "blurb": "Há um horário disponível para um check-up.",
+      "source": "provisional",
+      "options": [
+        {"label": "Ir", "hours": -2, "effects": {"health": 5}},
+        {"label": "Pular"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "version": 10,
+  "note": "Fonte: spec de design e Adendo v2 (`source: spec`) ou valor PROVISÓRIO inventado só para fechar o loop do MVP solo (`source: provisional`), editável aqui sem tocar no código.",
+  "hoursPerWeek": 60,
+  "weeks": 12,
+  "startPlaceId": "home",
+  "limits": {
+    "money": { "min": -200, "max": 9999 },
+    "attribute": { "min": 0, "max": 100 },
+    "fridge": { "min": 0, "max": 14 },
+    "clothes": { "min": 0, "max": 100 }
+  },
+  "transport": {
+    "note": "Transporte (PROVISÓRIO, sem simulação de balanceamento; tudo editável aqui). Base de toda viagem: 1 h + |diferença de zonas|, a pé e grátis; na chuva a pé soma `weather.options[].walkExtra` (o clima NUNCA mexe no ônibus nem no carro). `savingHours` = horas que o modo poupa (o custo nunca cai abaixo de 1 h). Ônibus: uma única tarifa `fare` por viagem, paga ao confirmar ou antecipada com UM bilhete pendente (comprado no Terminal pelo mesmo valor: não há segunda tabela de tarifa); só serve trechos longos (`minBaseHours` = custo-base mínimo a pé, hoje 3 h) e embarca direto pela escolha do trajeto, sem ir antes ao Terminal. Passe de ônibus (oferta buy_pass no Terminal, preço em content/catalog.json): dura `passWeeks` semanas contadas nas viradas de TODOS os jogadores (humanos e bots), tarifa $0 no ônibus (mesmo tempo, só trechos longos, não vale para o carro), um por vez (renova só na última semana, reiniciando sem somar). Carro: compra única na Revenda (preço em content/catalog.json), uso grátis, sem combustível nem manutenção. O bônus de sono entra por cima, no máximo uma vez, sobre o tempo já encurtado pelo modo, e só gasta carga se ainda reduzir o tempo. `animation` = fator da duração da animação do boneco (só visual).",
+    "bus": {
+      "fare": 8,
+      "savingHours": 1,
+      "minBaseHours": 3
+    },
+    "passWeeks": 3,
+    "car": {
+      "savingHours": 2
+    },
+    "animation": {
+      "bus": 0.7,
+      "car": 0.5
+    }
+  },
+  "start": {
+    "note": "Valores iniciais PROVISÓRIOS (a spec de design só define faixas). Moradia inicial `couch` (aluguel 0) é provisória: a spec não diz o patamar inicial.",
+    "money": 120,
+    "health": 70,
+    "education": 10,
+    "happiness": 60,
+    "stress": 20,
+    "fridge": 0,
+    "clothes": 80,
+    "tier": "couch",
+    "equipment": { "fridge": false, "bed": false, "luxuryBed": false },
+    "transport": { "car": false, "ticket": false, "pass": 0 }
+  },
+  "hours": {
+    "source": "spec",
+    "burnoutNext": 48,
+    "hospitalNext": 30
+  },
+  "rent": {
+    "source": "spec",
+    "everyWeeks": 4,
+    "byTier": { "couch": 0, "cheap": 240, "nice": 480 }
+  },
+  "weather": {
+    "source": "provisional",
+    "note": "Pesos em bps (somam 10000). Efeito da chuva: +1 h por caminhada (GDD v1). A probabilidade é provisória.",
+    "options": [
+      { "id": "normal", "label": "Dia normal", "weight": 7500, "walkExtra": 0 },
+      { "id": "rain", "label": "Chuva", "weight": 2500, "walkExtra": 1 }
+    ]
+  },
+  "gains": { "source": "provisional", "highThreshold": 70, "highDivisor": 2, "leisureLimit": 4 },
+  "weekEnd": {
+    "source": "provisional",
+    "note": "Ordem (contrato): fome, lazer, estresse, desgaste, aluguel, hospital. Todos os números abaixo são provisórios; só a ordem, 48 h de burnout e 30 h de hospital vêm da spec.",
+    "mealsRequired": 3,
+    "hungerHealthPerMissingMeal": 6,
+    "hungerStressPerMissingMeal": 5,
+    "noLeisureHappiness": 6,
+    "stressHigh": 70,
+    "stressHighHealth": 4,
+    "stressHighHappiness": 3,
+    "burnoutAtStress": 100,
+    "stressAfterBurnout": 60,
+    "clothesWear": 4,
+    "healthWear": { "base": 2, "divisor": 20 },
+    "happinessWear": { "base": 2, "divisor": 10 },
+    "cityStress": 10,
+    "hospitalAtHealth": 0,
+    "hospitalRestoredHealth": 40,
+    "hospitalCost": 60
+  },
+  "solo": {
+    "note": "Partida solo: o humano é sempre o jogador 0 e joga primeiro, contra os três bots (um por perfil existente da spec). A partida tem exatamente 4 participantes: o terceiro perfil, `bot_estudo`, entra no solo como o 4º lugar.",
+    "players": [
+      { "name": "Você", "kind": "human", "profile": null },
+      { "name": "Bot Grana", "kind": "bot", "profile": "bot_grana" },
+      { "name": "Bot Zen", "kind": "bot", "profile": "bot_zen" },
+      { "name": "Bot Estudo", "kind": "bot", "profile": "bot_estudo" }
+    ]
+  },
+  "hotSeat": {
+    "source": "decision",
+    "note": "Hot-seat: vários humanos no mesmo aparelho. A partida tem EXATAMENTE `participants` lugares (4): nenhum lugar vago e ao menos `minHumans` humano; as configurações válidas são 4, 3, 2 ou 1 humano(s) com os demais lugares ocupados por bots. Cada bot recebe um perfil existente pela ORDEM em que aparece (primeiro bot = `botOrder[0]`…), então com até 3 bots os perfis nunca se repetem e o solo padrão (humano + 3 bots) usa os três. Nome-padrão do bot = `botNames[perfil]`; do humano = `defaultHumanName` + número do lugar. `nameMaxLength` e `defaultHumanName` são de interface e PROVISÓRIOS (não vêm do spec de design). Seção aditiva: não muda nenhuma regra.",
+    "participants": 4,
+    "minHumans": 1,
+    "nameMaxLength": 16,
+    "defaultHumanName": "Jogador",
+    "botOrder": ["bot_grana", "bot_zen", "bot_estudo"],
+    "botNames": { "bot_grana": "Bot Grana", "bot_zen": "Bot Zen", "bot_estudo": "Bot Estudo" }
+  },
+  "bots": {
+    "source": "spec",
+    "epsilonBps": 1200,
+    "maxRepeat": 3,
+    "healthUrgency": 35,
+    "objectiveBoostFromWeek": 4,
+    "objectiveBoost": 5,
+    "moneyPerPoint": 6,
+    "moneyPerPointNote": "PROVISÓRIO. Quanto $ vale 1 ponto de atributo na decisão do bot (o que o dinheiro compra: ~$3–5 por ponto nas ações do catálogo). É independente do divisor da pontuação final.",
+    "investment": {
+      "source": "provisional",
+      "note": "PROVISÓRIO, só dos bots (heurística de compra de longo prazo; as regras não leem). Valor em $: `hourWorth` = quanto vale 1 h poupada (≈ uma hora de turno), `fridgeWeekly` e `bedWeekly` = ganho semanal estimado (comida mais barata, sono melhor). O passe e o carro usam o histórico de viagens do próprio bot (tripLog).",
+      "hourWorth": 5,
+      "fridgeWeekly": 12,
+      "bedWeekly": 6
+    },
+    "mealReserve": { "source": "provisional", "hoursBase": 6, "hoursPerMissingMeal": 3, "moneyPerMissingMeal": 15 },
+    "endgameStress": { "source": "provisional", "weeks": 2, "multiplier": 2 },
+    "profiles": {
+      "note": "Pesos ×10 (money / health / education / happiness / stress), Spec de design, com peso de dinheiro do Zen e pesos de estresse provisórios (provisional). Estresse pesa sobre sua redução.",
+      "bot_grana": { "money": 10, "health": 5, "education": 4, "happiness": 4, "stress": 6 },
+      "bot_estudo": { "money": 5, "health": 5, "education": 10, "happiness": 4, "stress": 6 },
+      "bot_zen": { "money": 10, "health": 7, "education": 4, "happiness": 10, "stress": 9 }
+    }
+  },
+  "objectives": {
+    "revealWeek": 4,
+    "checkWeek": 12,
+    "source": "provisional",
+    "note": "Tipos e semanas vêm da spec; limiares, textos e bônus são provisórios.",
+    "bonus": 20,
+    "types": {
+      "sage": { "label": "Sábio", "attribute": "education", "threshold": 60, "text": "Chegar à semana 12 com Educação 60 ou mais." },
+      "bonvivant": { "label": "Bon vivant", "attribute": "happiness", "threshold": 88, "text": "Chegar à semana 12 com Felicidade 88 ou mais." },
+      "saver": { "label": "Poupador", "attribute": "money", "threshold": 1300, "text": "Chegar à semana 12 com $1300 ou mais." }
+    }
+  },
+  "score": {
+    "source": "provisional",
+    "note": "Pontuação provisória. Categorias com pesos em centésimos, bônus do objetivo e desconto do estresse final.",
+    "moneyCap": 1800,
+    "moneyDivisor": 18,
+    "weights": { "money": 100, "education": 95, "happiness": 110, "health": 110 },
+    "stress": { "threshold": 10, "divisor": 2 }
+  }
+}

@@ -1,0 +1,16 @@
+.a-view {
+  position: absolute;
+  inset: 0;
+}
+
+.a-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Camadas próprias: o boneco e as cópias de oclusão não forçam o redesenho dos filtros de aquarela. */
+.a-actors,
+.a-over {
+  will-change: transform;
+}

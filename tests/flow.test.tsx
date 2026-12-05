@@ -1,0 +1,148 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "../src/App";
+import { newGame, objectiveDefs } from "../rules";
+import type { ObjectiveId } from "../rules";
+import { chooseFirstEvent, nextWeek } from "./ui";
+
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/");
+});
+vi.setConfig({ testTimeout: 60_000 });
+
+const hud = (label: RegExp) => screen.getByLabelText(label).textContent;
+const objectiveTexts = (ids: readonly ObjectiveId[]) => ids.map((id) => objectiveDefs[id].text);
+
+describe("fluxo da partida solo (cidade)", () => {
+  it("abre com o evento da semana, que bloqueia a cidade até a resposta, e a resposta vale", async () => {
+    const user = userEvent.setup();
+    render(<App search="" seed={3} animate={false} />);
+    const dialog = await screen.findByRole("dialog", { name: /O que vai ser/ });
+    expect(within(dialog).getAllByRole("button").length).toBeGreaterThanOrEqual(2);
+    expect(within(dialog).getByText(/Semana 1/)).toBeTruthy();
+    const before = hud(/Horas restantes/);
+    expect(before).toBe("60 h");
+    await chooseFirstEvent(user);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getAllByRole("status").some((el) => /:/.test(el.textContent ?? ""))).toBe(true); // texto do que o evento fez
+  });
+
+  it("encerrar a semana: bots jogam, resumo da semana, evento da seguinte e 60 h (ou 48/30)", async () => {
+    const user = userEvent.setup();
+    render(<App search="" seed={3} animate={false} />);
+    await chooseFirstEvent(user);
+    await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+    const summary = await screen.findByRole("dialog", { name: /Resumo da semana 1/ });
+    const table = within(summary).getByRole("table", { name: /Resumo da semana 1/ });
+    expect(within(table).getAllByRole("row")).toHaveLength(5); // cabeçalho + 4 jogadores
+    expect(within(summary).getAllByText("Bot Grana").length).toBeGreaterThan(0);
+    expect(within(summary).getAllByText("Bot Zen").length).toBeGreaterThan(0);
+    expect(within(summary).getAllByText("Bot Estudo").length).toBeGreaterThan(0);
+    expect(within(summary).getAllByText(/Desgaste/).length).toBe(4);
+    await user.click(within(summary).getByRole("button", { name: "Continuar" }));
+    await screen.findByRole("dialog", { name: /O que vai ser/ });
+    expect(hud(/Horas restantes/)).toMatch(/^(60|48|30) h$/);
+    expect(document.querySelector(".proto-stats dd")?.textContent).toBe("2");
+  });
+
+  it("o objetivo secreto só aparece para o dono a partir da semana 4 e nunca o dos outros", async () => {
+    const user = userEvent.setup();
+    const seed = 3;
+    const start = newGame(seed);
+    const mine = start.players[0].objective.id;
+    const others = start.players.slice(1).map((p) => p.objective.id);
+    render(<App search="" seed={seed} animate={false} />);
+    await chooseFirstEvent(user);
+    const sees = () => document.body.textContent ?? "";
+    for (const week of [1, 2, 3]) {
+      await user.click(screen.getByRole("button", { name: "Placar" }));
+      const board = await screen.findByRole("dialog", { name: "Placar" });
+      expect(within(board).getByText(/será revelado a você na semana 4/)).toBeTruthy();
+      expect(sees()).not.toContain("objetivo secreto:");
+      await user.click(within(board).getByRole("button", { name: "Voltar ao mapa" }));
+      if (week < 3) await nextWeek(user);
+    }
+    // Fim da semana 3: o resumo já abre a semana 4 com o objetivo revelado, só o do dono.
+    await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+    const summary = await screen.findByRole("dialog", { name: /Resumo da semana 3/ });
+    expect(within(summary).getByText(new RegExp(`Seu objetivo secreto: ${objectiveDefs[mine].label}`))).toBeTruthy();
+    for (const text of objectiveTexts(others)) if (text !== objectiveDefs[mine].text) expect(sees()).not.toContain(text);
+    for (const id of others) if (id !== mine) expect(sees()).not.toContain(objectiveDefs[id].label);
+    await user.click(within(summary).getByRole("button", { name: "Continuar" }));
+    await chooseFirstEvent(user);
+    await user.click(screen.getByRole("button", { name: "Placar" }));
+    expect(within(await screen.findByRole("dialog", { name: "Placar" })).getByText(/Seu objetivo secreto/)).toBeTruthy();
+  });
+
+  it("joga até o resultado com três bots em 12 semanas exatas; Novo jogo recomeça do zero", async () => {
+    const user = userEvent.setup();
+    render(<App search="" seed={5} animate={false} nextSeed={() => 9} />);
+    await chooseFirstEvent(user);
+    for (let week = 1; week < 12; week++) await nextWeek(user);
+    expect(document.querySelector(".proto-stats dd")?.textContent).toBe("12");
+    await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+    const result = await screen.findByRole("dialog", { name: "Fim de jogo" });
+    const ranking = within(result).getByRole("list", { name: "Classificação final" });
+    expect(within(ranking).getAllByText(/Estresse (0|−\d+)/)).toHaveLength(4);
+    const scoreboard = within(result).getByRole("table", { name: "Placar da partida" });
+    expect(within(scoreboard).getAllByText("Desconto de estresse")).toHaveLength(4);
+    expect(within(result).getAllByRole("listitem").filter((li) => li.hasAttribute("data-rank"))).toHaveLength(4);
+    expect(within(result).getByText(/venceu/)).toBeTruthy();
+    expect(document.querySelector(".proto-stats dd")?.textContent).toBe("12"); // nunca a semana 13
+    // Depois do fim nada mais anda.
+    expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
+
+    await user.click(within(result).getByRole("button", { name: "Novo jogo" }));
+    await screen.findByRole("dialog", { name: /O que vai ser/ });
+    expect(document.querySelector(".proto-stats dd")?.textContent).toBe("1");
+    expect(hud(/Dinheiro/)).toBe("120");
+    expect(hud(/Horas restantes/)).toBe("60 h");
+  });
+
+  it("a mesma semente e as mesmas entradas repetem o resultado", async () => {
+    async function play() {
+      const user = userEvent.setup();
+      const { unmount } = render(<App search="" seed={21} animate={false} />);
+      await chooseFirstEvent(user);
+      for (let week = 1; week < 12; week++) await nextWeek(user);
+      await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+      const text = (await screen.findByRole("dialog", { name: "Fim de jogo" })).textContent;
+      unmount();
+      return text;
+    }
+    expect(await play()).toBe(await play());
+  });
+});
+
+describe("fluxo da partida solo (vista Null)", () => {
+  it("resolve o evento, encerra a semana, vê o resumo e o placar, e chega ao resultado", async () => {
+    const user = userEvent.setup();
+    render(<App search="?view=null" seed={3} animate={false} />);
+    const event = screen.getByRole("region", { name: "Evento da semana" });
+    expect(within(screen.getByRole("region", { name: "Placar" })).getByText(/será revelado a você na semana 4/)).toBeTruthy();
+    await user.click(within(event).getAllByRole("button").find((b) => b.getAttribute("aria-disabled") !== "true")!);
+    expect(screen.queryByRole("region", { name: "Evento da semana" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+    expect(screen.getByRole("region", { name: "Resumo da semana 1" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.queryByRole("region", { name: /Resumo/ })).toBeNull();
+    expect(screen.getByRole("region", { name: "Evento da semana" })).toBeTruthy();
+
+    for (let week = 2; week <= 12; week++) {
+      const choice = within(screen.getByRole("region", { name: "Evento da semana" })).getAllByRole("button").find((b) => b.getAttribute("aria-disabled") !== "true")!;
+      await user.click(choice);
+      await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+      if (week < 12) await user.click(screen.getByRole("button", { name: "Continuar" }));
+    }
+    const result = screen.getByRole("region", { name: "Fim de jogo" });
+    expect(within(result).getAllByRole("listitem").filter((li) => li.hasAttribute("data-rank"))).toHaveLength(4);
+    await user.click(within(result).getByRole("button", { name: "Novo jogo" }));
+    expect(screen.getByRole("region", { name: "Evento da semana" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Fim de jogo" })).toBeNull();
+  });
+});

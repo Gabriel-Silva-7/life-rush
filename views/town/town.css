@@ -1,0 +1,356 @@
+.town {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  --ink: #3b2a20;
+  --sand: #fff1cc;
+  --sea: #1f8fae;
+  --coral: #e8664f;
+}
+
+.town-scroller {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+
+.town-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.town-world {
+  position: relative;
+  flex: none;
+}
+
+.town-art,
+.town-occ,
+.town-occ img,
+.town-pawn,
+.town-hi {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.town-art,
+.town-occ img {
+  display: block;
+}
+
+.town-occ,
+.town-pawn,
+.town-hi {
+  pointer-events: none;
+}
+
+.town-pawn,
+.town-hi {
+  overflow: visible;
+}
+
+.town-hi rect {
+  filter: drop-shadow(0 3px 6px rgba(59, 42, 32, 0.35));
+}
+
+.town-pin {
+  filter: drop-shadow(0 2px 2px rgba(59, 42, 32, 0.45));
+}
+
+/* O alvo cobre o prédio na arte; em telas pequenas nunca fica menor que 44 px. Sem rótulo permanente. */
+.town .town-hit {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.town .town-hit:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.town .town-hit.is-rejected {
+  animation: town-nope 0.4s;
+}
+
+@keyframes town-nope {
+  20%, 60% { transform: translate(calc(-50% - 5px), -50%); }
+  40%, 80% { transform: translate(calc(-50% + 5px), -50%); }
+}
+
+/* Faixa do destino: topo, centro. Contorno forte, papel de praia e fita azul-mar. */
+.town-banner {
+  position: absolute;
+  z-index: 4;
+  top: 10px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: max-content;
+  max-width: min(32rem, calc(100% - 20px));
+  min-height: 48px;
+  padding: 4px 12px 4px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: linear-gradient(to bottom, var(--sand) 0 70%, #f7d99a 70%);
+  box-shadow: 0 4px 0 var(--sea), 0 7px 12px rgba(59, 42, 32, 0.3);
+  color: var(--ink);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.town-banner h2 {
+  margin: 0;
+  overflow: hidden;
+  font: 600 1.25rem/1.1 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.town-banner-kicker {
+  font: 700 12px/1.1 "Nunito Variable", "Nunito", system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
+.town-banner-cost {
+  padding: 2px 9px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #7bd0a0;
+  font: 700 14px/1.2 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.town .town-banner-go {
+  min-width: 56px;
+  min-height: 44px;
+  margin-left: 0.2rem;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--coral);
+  color: #fff;
+  font: 600 1.1rem/1 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  text-shadow: 0 1px 0 var(--ink);
+  pointer-events: auto;
+}
+
+.town[data-place] .town-banner[data-state="walking"] {
+  background: linear-gradient(to bottom, #d6f2f6 0 70%, #a9dde7 70%);
+}
+
+@media (max-width: 640px) {
+  .town-banner {
+    top: 120px;
+    min-height: 44px;
+  }
+
+  .town-banner h2 {
+    font-size: 1.1rem;
+  }
+
+  .town-banner-kicker {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .town .town-hit.is-rejected {
+    animation: none;
+  }
+}
+
+/* Transporte: a faixa pode quebrar em duas linhas (dica das outras formas de ir e o motivo do desconto de sono). */
+.town-banner {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.town-banner-detail {
+  flex-basis: 100%;
+  font: 700 12px/1.25 "Nunito Variable", "Nunito", system-ui, sans-serif;
+  text-align: center;
+}
+
+/* Escolha de viagem do destino selecionado: balão junto do destino (desktop) ou folha sobre a barra de botões (telefone).
+   Marcar um modo e cancelar nunca cobram; só o botão de confirmação anda e cobra. */
+.town-trip {
+  position: absolute;
+  z-index: 6;
+  display: grid;
+  gap: 0.4rem;
+  width: 24rem;
+  max-width: calc(100% - 16px);
+  padding: 0.5rem 0.6rem 0.6rem;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  background: var(--sand);
+  box-shadow: 0 4px 0 var(--sea), 0 10px 22px rgba(59, 42, 32, 0.4);
+  color: var(--ink);
+}
+
+.town-trip[data-sheet="true"] {
+  top: auto !important;
+  right: 8px;
+  bottom: calc(66px + env(safe-area-inset-bottom));
+  left: 8px !important;
+  width: auto;
+  max-width: none;
+}
+
+.tt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.tt-head strong {
+  font: 600 1rem/1.15 var(--font-display, "Fredoka Variable", system-ui, sans-serif);
+}
+
+.town .tt-cancel {
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff9e6;
+  font: 700 13px/1 var(--font-body, "Nunito Variable", system-ui, sans-serif);
+}
+
+.tt-modes {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tt-mode {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0.25rem 0.55rem;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: #fff9e6;
+  cursor: pointer;
+}
+
+.tt-mode[data-selected="true"] {
+  background: #d6f2f6;
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.tt-mode[data-actionable="false"] {
+  border-style: dashed;
+  background: #efe6cf;
+  cursor: not-allowed;
+}
+
+.tt-mode input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.tt-mode:focus-within {
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
+}
+
+.tt-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.tt-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.tt-line strong {
+  font: 600 1rem/1.1 var(--font-display, "Fredoka Variable", system-ui, sans-serif);
+}
+
+.tt-cost {
+  font: 700 13px/1.2 var(--font-body, "Nunito Variable", system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-text small {
+  font: 700 12px/1.3 var(--font-body, "Nunito Variable", system-ui, sans-serif);
+}
+
+.tt-mode[data-actionable="false"] small {
+  color: #7a2414;
+}
+
+.tt-rule {
+  margin: 0;
+  font: 700 12px/1.35 var(--font-body, "Nunito Variable", system-ui, sans-serif);
+}
+
+.town .tt-go {
+  min-height: 48px;
+  padding: 0 0.8rem;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--coral);
+  color: #fff;
+  font: 600 1.05rem/1.1 var(--font-display, "Fredoka Variable", system-ui, sans-serif);
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+.town .tt-go[data-paid="true"] {
+  background: #c9453a;
+}
+
+.town .tt-go:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .town-banner {
+    max-width: calc(100% - 16px);
+    row-gap: 2px;
+  }
+
+  .tt-head strong {
+    font-size: 0.95rem;
+  }
+
+  .tt-mode {
+    min-height: 44px;
+    padding: 0.15rem 0.5rem;
+  }
+}
+
+.town-spacer {
+  flex: none;
+  pointer-events: none;
+}

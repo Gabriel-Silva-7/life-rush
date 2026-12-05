@@ -1,0 +1,45 @@
+.c-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.c-backdrop,
+.c-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Enquanto o WebGL carrega: o verde do gramado do bairro (nada de mesa). */
+.c-backdrop {
+  background: #88bd5e;
+}
+
+/* Botões e rótulos do bairro são posicionados a cada quadro (transform) com a mesma câmera da cena. */
+.city-layer .place-hit,
+.city-layer .place-chip {
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+
+.city-layer .place-chip {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.city-layer .landmark-chip {
+  pointer-events: none;
+  padding: 3px 9px;
+  background: rgba(251, 235, 208, 0.92);
+  border-color: rgba(90, 70, 54, 0.4);
+  font-weight: 700;
+}
+
+/* Celular: o bairro cabe inteiro, mas é pequeno; só os três destinos jogáveis têm rótulo. */
+@media (max-width: 640px) {
+  .landmark-chip {
+    display: none;
+  }
+}

@@ -1,0 +1,671 @@
+/* Menu do lugar (cidade): cartão central sobre uma cortina escura. Mesma paleta e fontes do restante da cidade. */
+.place-scrim {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgba(30, 22, 16, 0.55);
+  animation: pm-fade 0.18s ease-out;
+}
+
+@keyframes pm-fade {
+  from { opacity: 0; }
+}
+
+@keyframes pm-rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+}
+
+.place-menu {
+  --ink: #3b2a20;
+  --sand: #fff1cc;
+  --sea: #1f8fae;
+  --coral: #e8664f;
+  display: flex;
+  flex-direction: column;
+  width: min(64rem, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  background: var(--sand);
+  box-shadow: 0 6px 0 var(--sea), 0 16px 36px rgba(30, 22, 16, 0.5);
+  color: var(--ink);
+  animation: pm-rise 0.22s ease-out;
+}
+
+.place-menu:focus {
+  outline: none;
+}
+
+.place-menu:focus-visible {
+  outline: 3px solid var(--coral);
+  outline-offset: 3px;
+}
+
+.pm-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.6rem 0.55rem 0.7rem;
+  border-bottom: 3px solid var(--ink);
+  background: linear-gradient(to bottom, var(--sand) 0 68%, #f7d99a 68%);
+}
+
+.pm-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #8fd6df;
+}
+
+.pm-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.pm-kicker,
+.pm-tagline {
+  margin: 0;
+  font: 700 12px/1.2 var(--font-body);
+}
+
+.pm-kicker {
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.pm-title h3 {
+  margin: 0;
+  font: 600 1.45rem/1.1 var(--font-display);
+}
+
+.pm-tagline {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.proto .pm-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: var(--coral);
+  color: #fff;
+}
+
+.pm-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 0.9rem;
+  min-height: 0;
+  padding: 0.8rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.pm-art {
+  position: relative;
+  align-self: start;
+  margin: 0;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #8fd6df;
+  aspect-ratio: 1672 / 941;
+}
+
+.pm-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.pm-art-fallback {
+  display: grid;
+  height: 100%;
+  place-content: center;
+  justify-items: center;
+  gap: 0.7rem;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.55) 0 14%, transparent 15%),
+    linear-gradient(to bottom, #bfe9ee 0 58%, #f2cf8e 58%);
+}
+
+.pm-dots {
+  display: flex;
+  gap: 3px;
+}
+
+.pm-dots i {
+  width: 9px;
+  height: 14px;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: rgba(59, 42, 32, 0.12);
+}
+
+.pm-dots i.is-full {
+  background: #7bd0a0;
+}
+
+.pm-fridge-badge {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 5px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--sand);
+  box-shadow: 0 2px 0 rgba(59, 42, 32, 0.35);
+  font: 600 13px/1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  transform: translate(-50%, -50%);
+}
+
+.pm-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.pm-wallet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.pm-wallet div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 3px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #fff9e6;
+}
+
+.pm-wallet dt {
+  font: 700 12px/1 var(--font-body);
+  opacity: 0.75;
+}
+
+.pm-wallet dd {
+  margin: 0;
+  font: 600 15px/1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-about,
+.pm-visit,
+.pm-future,
+.pm-note {
+  margin: 0;
+  font: 600 14px/1.35 var(--font-body);
+}
+
+.pm-visit,
+.pm-future {
+  padding: 0.5rem 0.65rem;
+  border: 2px dashed var(--ink);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.pm-visit strong,
+.pm-future strong {
+  font-family: var(--font-display);
+}
+
+.pm-note {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.pm-offers {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pm-offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.7rem;
+  padding: 0.55rem 0.65rem;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #fff9e6;
+}
+
+.pm-offer.is-product {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.pm-offer h4 {
+  margin: 0;
+  font: 600 1.05rem/1.15 var(--font-display);
+}
+
+.pm-offer-info p {
+  margin: 2px 0 0;
+  font: 600 13px/1.3 var(--font-body);
+}
+
+.pm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pm-chip {
+  padding: 1px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #f7d99a;
+  font: 700 12px/1.35 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-chip.is-time {
+  background: #8fe0a8;
+}
+
+.pm-chip.is-price {
+  background: #f6c84c;
+}
+
+.pm-reason {
+  color: #a8341f;
+}
+
+.proto .pm-do,
+.proto .pm-back {
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: var(--coral);
+  color: #fff;
+  font: 600 15px/1.1 var(--font-display);
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+/* Anula o `li button` global da vista Null (flex, 100% de largura, texto à esquerda). */
+.proto .pm-do {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 6.5rem;
+  min-height: 48px;
+  text-align: center;
+}
+
+.proto .pm-do[aria-disabled="true"] {
+  border-color: rgba(59, 42, 32, 0.45);
+  background: #cdbfa6;
+  color: rgba(59, 42, 32, 0.7);
+  text-shadow: none;
+  cursor: not-allowed;
+}
+
+.proto .pm-do:not([aria-disabled="true"]):hover,
+.proto .pm-back:hover {
+  filter: brightness(1.06);
+}
+
+.proto .pm-do:focus-visible,
+.proto .pm-back:focus-visible,
+.proto .pm-close:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.pm-feedback {
+  margin: 0;
+  padding: 0.35rem 0.65rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #d9f2e1;
+  font: 700 14px/1.35 var(--font-body);
+}
+
+.pm-feedback:empty {
+  display: none;
+}
+
+.pm-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.5rem 0.8rem 0.65rem;
+  border-top: 3px solid var(--ink);
+  background: #f7d99a;
+}
+
+.proto .pm-back {
+  min-width: 10rem;
+  min-height: 46px;
+  background: var(--sea);
+}
+
+/* Telefone: folha única; arte menor, ações em coluna. */
+@media (max-width: 760px) {
+  .place-scrim {
+    padding: 8px;
+  }
+
+  /* Flex em coluna (não grid): as linhas do grid encolhiam sob a altura limitada e a arte cobria a carteira. */
+  .pm-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.6rem;
+  }
+
+  .pm-art,
+  .pm-side {
+    flex: none;
+  }
+
+  .pm-art {
+    width: 100%;
+  }
+
+  /* Sem arte de interior (slot vazio) o cabeçalho de glifo ocupa pouco espaço. */
+  .pm-art:not(.has-art) {
+    aspect-ratio: auto;
+    height: 150px;
+  }
+
+  .pm-art:not(.has-art) .pm-art-fallback > svg {
+    width: 56px;
+    height: 56px;
+  }
+
+  .pm-title h3 {
+    font-size: 1.25rem;
+  }
+
+  .pm-tagline {
+    display: none;
+  }
+
+  .pm-glyph {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pm-offer,
+  .pm-offer.is-product {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pm-offer.is-product svg {
+    display: none;
+  }
+
+  .proto .pm-do {
+    width: 100%;
+  }
+
+  .proto .pm-back {
+    width: 100%;
+  }
+}
+
+/* --- Mercado: a vitrine é o conteúdo principal (sem arte), com uma faixa compacta de horas, dinheiro e geladeira --- */
+.place-menu[data-kind="shop"] {
+  width: min(58rem, 100%);
+}
+
+.pm-body.is-shop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.pm-body.is-shop .pm-side {
+  flex: none;
+  gap: 0.55rem;
+}
+
+.pm-body.is-shop .pm-wallet {
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.pm-fridge-stat .pm-dots {
+  align-self: center;
+  gap: 2px;
+}
+
+.pm-fridge-stat .pm-dots i {
+  width: 5px;
+  height: 11px;
+  border-width: 1.5px;
+  border-radius: 2px;
+}
+
+.pm-offers.is-shop {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.pm-offers.is-shop .pm-offer.is-product {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  gap: 0.4rem;
+}
+
+.pm-offers.is-shop .pm-offer.is-product > svg {
+  justify-self: start;
+}
+
+.proto .pm-offers.is-shop .pm-do {
+  width: 100%;
+  align-self: end;
+}
+
+/* Telefone: lista compacta (ícone, nome e custos, botão à direita); as 3 cestas cabem sem rolar. */
+@media (max-width: 760px) {
+  .pm-offers.is-shop {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+  }
+
+  .pm-offers.is-shop .pm-offer.is-product {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.2rem 0.55rem;
+    padding: 0.4rem 0.55rem;
+  }
+
+  .pm-offers.is-shop .pm-offer.is-product > svg {
+    display: block;
+    width: 40px;
+    height: 40px;
+  }
+
+  .pm-offers.is-shop .pm-offer-info > p:not(.pm-reason),
+  .pm-body.is-shop .pm-about {
+    display: none;
+  }
+
+  .pm-offers.is-shop .pm-offer h4 {
+    font-size: 1rem;
+  }
+
+  .pm-offers.is-shop .pm-chips {
+    margin-top: 3px;
+  }
+
+  .proto .pm-offers.is-shop .pm-do {
+    width: auto;
+    min-width: 5.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .place-scrim,
+  .place-menu {
+    animation: none;
+  }
+}
+
+/* Progressão do apartamento: melhorias compráveis, compra feita, renda e a troca de arte por estágio. */
+.pm-offer.is-upgrade {
+  border-style: dashed;
+  background: #fff4d2;
+}
+
+.pm-offer.is-upgrade[data-owned="true"] {
+  border-style: solid;
+  background: #e3f5e1;
+}
+
+.pm-offer.is-income {
+  background: #eef8e2;
+}
+
+.pm-chip.is-income {
+  background: #8fe0a8;
+}
+
+.pm-owned {
+  color: #1f6b3a;
+  font-weight: 800;
+}
+
+.pm-fridge-stat[data-owned="false"] dd {
+  color: #a8341f;
+  font-weight: 800;
+}
+
+.ts-fridge[data-owned="false"] {
+  background: #f6d8cf;
+}
+
+.pm-art img {
+  animation: pm-reveal 420ms ease-out;
+}
+
+@keyframes pm-reveal {
+  from {
+    opacity: 0.35;
+    filter: brightness(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-art img {
+    animation: none;
+  }
+}
+
+.pm-gate {
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border: 3px dashed #a8341f;
+  border-radius: 12px;
+  background: #fde9e2;
+  color: #7a2414;
+  font: 700 14px/1.35 var(--font-body);
+}
+
+/* Casa, cobertura e loja de móveis: aviso de moradia, status do sono e cards de bens. */
+.pm-gate[data-tone="info"] {
+  border-color: #3f8fc4;
+  background: #e5f4f6;
+  color: #1d4f6d;
+}
+
+.pm-sleep {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: #f1f7e4;
+}
+
+.pm-sleep[data-active="true"] {
+  background: #dff3d7;
+}
+
+.pm-sleep p {
+  margin: 0;
+  font: 700 13px/1.35 var(--font-body);
+}
+
+.pm-sleep p + p {
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+.pm-owns {
+  margin: 0;
+  font: 600 13px/1.35 var(--font-body);
+}
+
+.pm-chip.is-saving {
+  background: #b9e3f5;
+}
+
+.pm-offer.is-furniture .pm-offer-info > p:first-of-type {
+  font-weight: 600;
+}
+
+/* Chips de texto longo (bônus do sono) quebram em linhas: cantos menos redondos para não virar bolha. */
+.pm-chip.is-long {
+  border-radius: 12px;
+  padding: 2px 9px;
+}
+
+/* Terminal e Revenda: compras de transporte (bilhete e carro) em cartão único, sem arte de interior. */
+.place-menu[data-kind="transport"] {
+  width: min(44rem, 100%);
+}
+
+.pm-offers.is-shop .pm-offer.is-product[data-action="buy_ticket"],
+.pm-offers.is-shop .pm-offer.is-product[data-action="buy_car"] {
+  grid-column: 1 / -1;
+}
+
+.place-menu[data-kind="transport"] .pm-offers.is-shop {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pm-transport-stat[data-owned="false"] dd {
+  color: #a8341f;
+  font-weight: 800;
+}
