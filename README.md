@@ -4,6 +4,8 @@
 
 **Made for [Vibe Jam Dezembro 2026](https://vibejam.dev).**
 
+**Play:** [https://playliferush.com](https://playliferush.com)
+
 <!-- TODO: GIF — a 10–15 s loop: walking across the city, a week-end summary, the scoreboard. See "Capturing the GIF and screenshots" at the bottom of this file (delete that section before publishing). -->
 ![Life Rush gameplay](TODO-media/life-rush-demo.gif)
 
@@ -12,7 +14,7 @@
 |---|---|---|
 | ![City and HUD](TODO-media/desktop-1280x720-city-hud.webp) | ![Furniture store](TODO-media/desktop-1280x720-furniture-store.webp) | ![Mobile HUD](TODO-media/mobile-375x667-city-hud.webp) |
 
-**Play it:** TODO — add the live URL here once the game is deployed.
+**Play it:** [https://playliferush.com](https://playliferush.com)
 
 ## The pitch
 
@@ -122,7 +124,7 @@ Life Rush is my entry for the Vibe Jam Dezembro 2026 season (registrations from 
 ## Credits and licenses
 
 - Code: [MIT](LICENSE).
-- Art: the city and apartment illustrations in `src/assets/town/` were made for this game and are **not** covered by the MIT license until their origin and terms are confirmed. TODO: state how they were made (for example, which image tool) and under which terms.
+- Art: The art in `src/assets/town/` was created by me with AI image tools and is also released under the MIT license.
 - Fonts: Fredoka and Nunito, SIL Open Font License 1.1 (via Fontsource).
 - Libraries: React, Vite, three.js and @react-three/fiber are MIT licensed. GSAP is free to use under the GSAP standard license.
 - Sound: all effects are synthesized in the browser; there are no audio files.
