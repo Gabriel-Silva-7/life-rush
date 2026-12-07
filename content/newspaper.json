@@ -1,0 +1,99 @@
+{
+  "version": 3,
+  "note": "A Gazeta do Corre: no começo de cada semana sai no máximo uma manchete, que muda uma regra para TODOS os jogadores só durante aquela semana. Valores PROVISÓRIOS. `noNewsWeight` é o peso de uma semana sem manchete, no mesmo sorteio dos `weight` das manchetes. `type` agrupa efeitos iguais: duas semanas seguidas nunca têm manchetes do mesmo `type`. `weeks` é a duração do efeito (sempre 1 semana: vale da abertura ao fim da semana em que saiu). `effectText` é o texto do efeito; `{valor}` é trocado pelo número do efeito, sem sinal. Efeitos (`effect.kind`): `closed` fecha as ações de um lugar (`placeId`); `walkHours` soma `hours` a cada caminhada a pé (com a chuva de `balance.weather`, o extra das duas juntas fica limitado a `walkExtraCap`); `price` soma `money` ao preço das ações do alvo (o preço nunca fica abaixo de $0; |money| no máximo `moneyCap`); `gain` soma `amount` ao `attribute` das ações do alvo. Alvo (`target`): `actionId`, `tag` (marca `tags` das ações em content/catalog.json) e `leisure` (ações de lazer); vale a ação que atende a todos os campos dados. `hint` (opcional, texto) é uma dica de missão secreta que a manchete pode trazer; nenhuma manchete usa ainda.",
+  "noNewsWeight": 30,
+  "moneyCap": 5,
+  "walkExtraCap": 1,
+  "headlines": [
+    {
+      "id": "greve_centro",
+      "type": "agency_closed",
+      "weight": 11,
+      "weeks": 1,
+      "headline": "Greve no Centro",
+      "text": "O movimento parou e alguns serviços vão abrir mais tarde.",
+      "effectText": "Agência fechada nesta semana.",
+      "effect": { "kind": "closed", "placeId": "agencia" }
+    },
+    {
+      "id": "mare_vento",
+      "type": "walk_hours",
+      "weight": 7,
+      "weeks": 1,
+      "headline": "Maré de vento",
+      "text": "O vento espalhou areia e folhas por várias ruas da orla.",
+      "effectText": "Caminhadas custam +{valor} horas nesta semana.",
+      "effect": { "kind": "walkHours", "hours": 1 }
+    },
+    {
+      "id": "calor_rachar",
+      "type": "outdoor_health",
+      "weight": 11,
+      "weeks": 1,
+      "headline": "Calor de rachar",
+      "text": "A cidade acordou quente e o sol promete acompanhar o dia todo.",
+      "effectText": "Ações ao ar livre dão −{valor} Saúde nesta semana.",
+      "effect": { "kind": "gain", "target": { "tag": "outdoor" }, "attribute": "health", "amount": -2 }
+    },
+    {
+      "id": "semana_leitura",
+      "type": "study_bonus",
+      "weight": 11,
+      "weeks": 1,
+      "headline": "Semana da leitura",
+      "text": "Bibliotecas e espaços de estudo estão com programação aberta.",
+      "effectText": "Estudar rende +{valor} Educação nesta semana.",
+      "effect": { "kind": "gain", "target": { "actionId": "study" }, "attribute": "education", "amount": 2 }
+    },
+    {
+      "id": "pane_pagamento",
+      "type": "shop_surcharge",
+      "weight": 11,
+      "weeks": 1,
+      "headline": "Pane no pagamento",
+      "text": "O sistema de pagamentos está instável em vários comércios.",
+      "effectText": "Compras custam +{valor} Dinheiro nesta semana.",
+      "effect": { "kind": "price", "target": { "tag": "shop" }, "money": 3 }
+    },
+    {
+      "id": "mutirao_saude",
+      "type": "train_discount",
+      "weight": 11,
+      "weeks": 1,
+      "headline": "Mutirão de saúde",
+      "text": "A cidade organizou atividades gratuitas de cuidado e movimento.",
+      "effectText": "Treinar custa −{valor} Dinheiro nesta semana.",
+      "effect": { "kind": "price", "target": { "actionId": "train" }, "money": -5 }
+    },
+    {
+      "id": "festival_bairro",
+      "type": "leisure_happiness",
+      "weight": 11,
+      "weeks": 1,
+      "headline": "Festival de bairro",
+      "text": "Tem música e apresentações espalhadas pela cidade.",
+      "effectText": "Atividades de lazer dão +{valor} Felicidade nesta semana.",
+      "effect": { "kind": "gain", "target": { "leisure": true }, "attribute": "happiness", "amount": 2 }
+    },
+    {
+      "id": "chuva_orla",
+      "type": "walk_hours",
+      "weight": 7,
+      "weeks": 1,
+      "headline": "Chuva na orla",
+      "text": "Uma chuva persistente deixou as calçadas escorregadias.",
+      "effectText": "Caminhadas custam +{valor} horas nesta semana.",
+      "effect": { "kind": "walkHours", "hours": 1 }
+    },
+    {
+      "id": "portas_abertas",
+      "type": "culture_discount",
+      "weight": 11,
+      "weeks": 1,
+      "headline": "Dia de portas abertas",
+      "text": "Espaços culturais recebem visitantes e curiosos.",
+      "effectText": "Ações culturais custam −{valor} Dinheiro nesta semana.",
+      "effect": { "kind": "price", "target": { "tag": "culture" }, "money": -5 }
+    }
+  ]
+}

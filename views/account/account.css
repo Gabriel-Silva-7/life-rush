@@ -1,0 +1,234 @@
+/* Conta: botão da configuração, diálogo e avisos de XP. Reusa a paleta do jogo (.proto) e o diálogo do menu do lugar. */
+.ac-dock {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 20;
+  max-width: calc(100vw - 16px);
+  min-height: 44px;
+  padding: 0.3rem 0.7rem;
+  border: 3px solid var(--ink, #2b2118);
+  border-radius: 12px;
+  background: #fff9e6;
+  color: var(--ink, #2b2118);
+  font: 600 14px/1.2 var(--font-display, inherit);
+  cursor: pointer;
+}
+
+.ac-dock[data-unavailable="true"] {
+  background: #fff3cf;
+  font-size: 12px;
+}
+
+.ac-dock[hidden] {
+  display: none;
+}
+
+.ac-section {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0 0 0.75rem;
+}
+
+.ac-form {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.ac-field {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.ac-field input,
+.ac-field select {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  border: 2px solid var(--ink, #2b2118);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.ac-tabs {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ac-tabs button {
+  flex: 1;
+  min-height: 44px;
+  border: 2px solid var(--ink, #2b2118);
+  border-radius: 10px;
+  background: #fff9e6;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ac-tabs button[aria-pressed="true"] {
+  background: #ffd867;
+  font-weight: 700;
+}
+
+.ac-link {
+  justify-self: start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ac-google {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  text-align: center;
+}
+
+.ac-error {
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  border: 2px solid #9b2c2c;
+  border-radius: 8px;
+  background: #ffe9e6;
+  color: #7a1f1f;
+  font-size: 14px;
+}
+
+.ac-notice {
+  margin: 0;
+}
+
+.ac-level,
+.ac-who {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ac-bar {
+  height: 14px;
+  border: 2px solid var(--ink, #2b2118);
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.ac-bar span {
+  display: block;
+  height: 100%;
+  background: #3f9d4b;
+}
+
+.ac-h {
+  margin: 0.4rem 0 0;
+  font: 600 1rem/1.2 var(--font-display, inherit);
+}
+
+.ac-achievements,
+.ac-seats {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ac-achievements li {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.35rem 0.5rem;
+  border: 2px solid var(--ink, #2b2118);
+  border-radius: 10px;
+  background: #eef3e4;
+  overflow-wrap: anywhere;
+}
+
+.ac-achievements li[data-earned="false"] {
+  background: #f1ece0;
+  opacity: 0.8;
+}
+
+.ac-desc {
+  display: block;
+}
+
+.ac-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ac-danger {
+  border-color: #9b2c2c;
+  color: #7a1f1f;
+}
+
+.ac-toasts {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 60;
+  display: grid;
+  gap: 0.35rem;
+  max-width: min(18rem, calc(100vw - 16px));
+  pointer-events: none;
+}
+
+.ac-toast {
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  border: 2px solid var(--ink, #2b2118);
+  border-radius: 999px;
+  background: #fff9e6;
+  color: var(--ink, #2b2118);
+  font: 600 14px/1.2 var(--font-display, inherit);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+  overflow-wrap: anywhere;
+}
+
+.ac-toast[data-kind="achievement"] {
+  background: #ffd867;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ac-toast {
+    animation: ac-pop 0.25s ease-out;
+  }
+}
+
+@keyframes ac-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* Bloco da conta no menu inicial. */
+.ac-menu {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.ac-menu-who,
+.ac-menu-guest {
+  margin: 0;
+}
+
+.ac-menu-who strong {
+  font: 600 1.05rem/1.2 var(--font-display);
+}
+
+.mm-account .ac-menu-open {
+  justify-self: center;
+}

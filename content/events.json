@@ -1,7 +1,7 @@
 {
-  "version": 2,
+  "version": 5,
   "recentLimit": 4,
-  "note": "Tabela e textos provisórios; os textos finais ainda serão revisados. Os pesos somam 100 antes de filtrar o histórico pessoal.",
+  "note": "Tabela de eventos pessoais da abertura da semana. `source` é só um rótulo de origem do dado e não aparece na interface. Os pesos fixos (`weight`) das cartas sem janela somam 100 antes de filtrar o histórico pessoal. `weeks` = janela `[primeira, última]` de semanas em que a carta pode sair; uma carta com janela sai no máximo uma vez por partida para cada jogador. `meals` numa opção: refeições da semana que a opção dá. `cashWeights` troca o peso fixo por um peso que depende do dinheiro em mão no começo da semana, quando o evento é sorteado: cada par é [mão mínima, peso], vale o par de maior mão mínima atingida e, abaixo do primeiro par, o peso é 0 (o evento não sai). `cashLoss` numa opção: perde `percent`% do dinheiro em mão (arredondado para baixo), no máximo `max`; nunca toca no banco.",
   "events": [
     {
       "id": "prazo_apertado",
@@ -78,7 +78,7 @@
       "blurb": "Uma conversa terminou mal.",
       "source": "provisional",
       "options": [
-        {"label": "Conversar", "hours": -2, "effects": {"happiness": 2, "stress": -2}},
+        {"label": "Conversar", "hours": -2, "effects": {"happiness": 2, "stress": -2}, "social": true},
         {"label": "Deixar quieto", "effects": {"happiness": -3, "stress": 6}}
       ]
     },
@@ -100,8 +100,8 @@
       "blurb": "Um amigo convidou você para o aniversário.",
       "source": "provisional",
       "options": [
-        {"label": "Presente", "money": -20, "effects": {"happiness": 4}},
-        {"label": "Programa juntos", "hours": -3, "effects": {"happiness": 3}, "leisure": 1},
+        {"label": "Presente", "money": -20, "effects": {"happiness": 4}, "social": true},
+        {"label": "Programa juntos", "hours": -3, "effects": {"happiness": 3}, "leisure": 1, "social": true},
         {"label": "Faltar", "effects": {"happiness": -4, "stress": 2}}
       ]
     },
@@ -113,7 +113,7 @@
       "source": "provisional",
       "options": [
         {"label": "Guardar", "money": 40},
-        {"label": "Comemorar", "money": 20, "effects": {"happiness": 4}, "leisure": 1}
+        {"label": "Comemorar", "money": 20, "effects": {"happiness": 4}, "leisure": 1, "social": true}
       ]
     },
     {
@@ -187,7 +187,7 @@
       "blurb": "Um amigo chamou você para uma festa.",
       "source": "provisional",
       "options": [
-        {"label": "Ir", "hours": -4, "money": -15, "effects": {"happiness": 6, "stress": -4}, "leisure": 1},
+        {"label": "Ir", "hours": -4, "money": -15, "effects": {"happiness": 6, "stress": -4}, "leisure": 1, "social": true},
         {"label": "Recusar", "effects": {"stress": 2}}
       ]
     },
@@ -209,7 +209,7 @@
       "blurb": "Um colega se ofereceu para compartilhar uma dica.",
       "source": "provisional",
       "options": [
-        {"label": "Ouvir", "hours": -2, "effects": {"education": 2, "stress": -2}},
+        {"label": "Ouvir", "hours": -2, "effects": {"education": 2, "stress": -2}, "social": true},
         {"label": "Dispensar"}
       ]
     },
@@ -222,6 +222,112 @@
       "options": [
         {"label": "Ir", "hours": -2, "effects": {"health": 5}},
         {"label": "Pular"}
+      ]
+    },
+    {
+      "id": "assalto",
+      "cashWeights": [[50, 4], [150, 10], [300, 18]],
+      "label": "Assalto",
+      "blurb": "Na volta para casa, alguém leva parte do dinheiro que você carregava. Quanto mais dinheiro na mão, maior a chance de assalto; o que está no banco fica a salvo.",
+      "source": "provisional",
+      "options": [
+        {"label": "Entregar o dinheiro", "cashLoss": {"percent": 40, "max": 200}, "effects": {"stress": 6, "happiness": -3}}
+      ]
+    },
+    {
+      "id": "rifa_seu_manoel",
+      "weight": 5,
+      "weeks": [1, 6],
+      "label": "Rifa do Seu Manoel",
+      "blurb": "Seu Manoel aparece com um bloco de rifa e jura que o prêmio é “uma cesta de respeito”.",
+      "source": "provisional",
+      "options": [
+        {"label": "Comprar e ajudar a vender para os vizinhos", "money": -10, "hours": -2, "effects": {"happiness": 4}, "social": true},
+        {"label": "Dizer que já tem rifa em casa", "effects": {"stress": 3}}
+      ]
+    },
+    {
+      "id": "mudanca_vizinho",
+      "weight": 5,
+      "weeks": [1, 8],
+      "label": "Mudança do vizinho",
+      "blurb": "O vizinho do 302 vai se mudar e pergunta se você “tem um minutinho” para carregar um sofá.",
+      "source": "provisional",
+      "options": [
+        {"label": "Ajudar a carregar", "hours": -3, "effects": {"health": -2, "happiness": 5}, "social": true},
+        {"label": "Aproveitar a hora para fazer um bico", "money": 20, "effects": {"stress": 4}}
+      ]
+    },
+    {
+      "id": "pagode_terraco",
+      "weight": 5,
+      "weeks": [2, 10],
+      "label": "Pagode no terraço",
+      "blurb": "Tem pagode no terraço do prédio, e alguém trouxe até caixa de som reserva.",
+      "source": "provisional",
+      "options": [
+        {"label": "Ir e levar um prato", "money": -10, "hours": -3, "effects": {"happiness": 6}, "social": true},
+        {"label": "Ficar em casa descansando", "effects": {"stress": -3, "health": 2}}
+      ]
+    },
+    {
+      "id": "cartao_aniversario_firma",
+      "weight": 5,
+      "weeks": [3, 9],
+      "label": "Cartão de aniversário da firma",
+      "blurb": "A turma do trabalho passa um cartão para o aniversário do chefe e cada um coloca o que pode.",
+      "source": "provisional",
+      "options": [
+        {"label": "Entrar na vaquinha e assinar o cartão", "money": -10, "effects": {"happiness": 3}, "social": true},
+        {"label": "Ficar de fora e adiantar tarefa", "money": 15, "effects": {"stress": 3}}
+      ]
+    },
+    {
+      "id": "mutirao_calcada",
+      "weight": 5,
+      "weeks": [4, 11],
+      "label": "Mutirão da calçada",
+      "blurb": "O bairro combinou limpar a calçada e pintar a faixa. A vizinha traz suco para todo mundo.",
+      "source": "provisional",
+      "options": [
+        {"label": "Participar do mutirão", "hours": -3, "effects": {"happiness": 4, "stress": -2}, "social": true},
+        {"label": "Mandar uma contribuição por PIX", "money": -10}
+      ]
+    },
+    {
+      "id": "jogo_bairro",
+      "weight": 5,
+      "weeks": [5, 12],
+      "label": "Jogo do bairro",
+      "blurb": "O time da rua está sem goleiro e olha para você como quem olha para um herói.",
+      "source": "provisional",
+      "options": [
+        {"label": "Entrar no gol", "hours": -3, "effects": {"happiness": 4, "health": 2}, "social": true},
+        {"label": "Ir só torcer da calçada", "hours": -1, "effects": {"stress": -2}}
+      ]
+    },
+    {
+      "id": "quermesse_igreja",
+      "weight": 5,
+      "weeks": [7, 12],
+      "label": "Quermesse da igreja",
+      "blurb": "A quermesse tem pescaria, bolo e uma barraca em que ninguém lembra quem é o dono.",
+      "source": "provisional",
+      "options": [
+        {"label": "Passear pelas barracas e comprar prendas", "money": -15, "hours": -3, "effects": {"happiness": 6}, "social": true},
+        {"label": "Trabalhar na barraca de doces", "hours": -3, "money": 25}
+      ]
+    },
+    {
+      "id": "formatura_primo",
+      "weight": 5,
+      "weeks": [8, 12],
+      "label": "Formatura do primo",
+      "blurb": "Seu primo se formou e a família inteira vai ao almoço, com direito a discurso comprido.",
+      "source": "provisional",
+      "options": [
+        {"label": "Ir ao almoço", "hours": -4, "meals": 1, "effects": {"happiness": 4}, "social": true},
+        {"label": "Mandar um abraço e estudar", "effects": {"education": 2, "stress": 2}}
       ]
     }
   ]

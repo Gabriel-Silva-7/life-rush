@@ -7,7 +7,7 @@ import { isActivation } from "../viewkit/sound/SoundProvider";
 import { FakeContext, MemoryStorage, makeEnv } from "./audio-doubles";
 import { at, fresh, patch } from "./helpers";
 
-const cues: readonly Cue[] = ["move", "confirm", "turnEnd", "gameEnd"];
+const cues = Object.keys(recipes) as Cue[];
 const HUMAN = 0;
 const act = (state: GameState, action: Action) => step(state, { ...action, by: HUMAN });
 
@@ -22,7 +22,7 @@ function ready(options: Parameters<typeof makeEnv>[0] = {}) {
 
 describe("sinais: o que toca e o que não toca", () => {
   const start = fresh(1);
-  const shop = at(patch(start, { money: 200 }), "mercado", { equipment: { fridge: true, bed: false, luxuryBed: false } }, 58);
+  const shop = at(patch(start, { cash: 200 }), "mercado", { equipment: { fridge: true, bed: false, luxuryBed: false } }, 58);
 
   it("deslocamento aceito = move; recusado = nada", () => {
     const walked = act(start, { type: "Walk", to: "universidade" });
@@ -34,13 +34,15 @@ describe("sinais: o que toca e o que não toca", () => {
     expect(cueFor(notMyTurn.events, HUMAN, false)).toBeNull();
   });
 
-  it("ação/compra aceita = confirm; recusada = nada", () => {
+  it("ação/compra aceita = o som do efeito dela; recusada = o “não” curto", () => {
     const bought = act(shop, { type: "DoAction", placeId: "mercado", actionId: "buy_food_small" });
     expect(bought.events[0].type).toBe("ActionDone");
-    expect(cueFor(bought.events, HUMAN, false)?.cue).toBe("confirm");
-    const broke = act(patch(shop, { money: 0 }), { type: "DoAction", placeId: "mercado", actionId: "buy_food_small" });
+    expect(cueFor(bought.events, HUMAN, false)?.cue).toBe("bag");
+    const broke = act(patch(shop, { cash: 0 }), { type: "DoAction", placeId: "mercado", actionId: "buy_food_small" });
     expect(broke.events[0].type).toBe("ActionRejected");
-    expect(cueFor(broke.events, HUMAN, false)).toBeNull();
+    expect(cueFor(broke.events, HUMAN, false)).toEqual({ cue: "refuse", trigger: broke.events[0] });
+    // A recusa de outro jogador não toca.
+    expect(cueFor(broke.events, 1, false)).toBeNull();
   });
 
   it("fim do turno do próprio humano = turnEnd (ou gameEnd se a partida acabou); recusa e escolha de evento = nada", () => {
@@ -68,7 +70,7 @@ describe("sinais: o que toca e o que não toca", () => {
 
   it("cada sinal é curto, discreto e distinto", () => {
     for (const cue of cues) {
-      expect(cueSeconds(cue)).toBeLessThanOrEqual(1);
+      expect(cueSeconds(cue)).toBeLessThanOrEqual(0.6);
       expect(recipes[cue].every((note) => note.gain <= 0.1)).toBe(true);
     }
     const shapes = new Set(cues.map((cue) => JSON.stringify(recipes[cue])));

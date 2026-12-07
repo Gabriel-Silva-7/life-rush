@@ -1,17 +1,20 @@
 // @vitest-environment jsdom
 
 import { StrictMode } from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act as reactAct, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import impossible from "./fixtures/saves/v1-impossivel.json";
 import { App } from "../src/App";
-import { ackSummary, act, acceptHandoff, encodeSave, eventDefs, legalActions, newGame, objectiveDefs, objectiveIds, seatsOfKinds, setupSession, startSession } from "../rules";
+import { ackSummary, act, acceptHandoff, encodeSave, eventDefs, legalActions, newGame, objectiveDefs, objectiveIds, SAVE_VERSION, seatsOfKinds, setupSession, startSession } from "../rules";
 import type { GameState, Seats, Session } from "../rules";
-import { createSaveStore, SAVE_STORAGE_KEY } from "../viewkit/save";
+import { createSaveStore, SAVE_STORAGE_KEY, slotStorageKey } from "../viewkit/save";
 import type { SaveStore } from "../viewkit/save";
 import { createSoundEngine, SOUND_STORAGE_KEY, SoundProvider } from "../viewkit/sound";
 import { makeEnv, MemoryStorage } from "./audio-doubles";
+import { withLegacyMoney } from "./helpers";
+import { endWeek } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -39,9 +42,9 @@ class SpyStorage extends MemoryStorage {
 
 interface Tab { readonly user: UserEvent; readonly unmount: () => void; readonly store: SaveStore }
 /** Uma "aba": renderiza o App de verdade com o salvamento sobre o armazenamento dado (ou um motor de som, se pedido). */
-function openTab(storage: MemoryStorage, options: { seed?: number; search?: string; strict?: boolean; sound?: ReturnType<typeof createSoundEngine>; initialState?: GameState; nextSeed?: () => number } = {}): Tab {
+function openTab(storage: MemoryStorage, options: { seed?: number; search?: string; strict?: boolean; sound?: ReturnType<typeof createSoundEngine>; initialState?: GameState; nextSeed?: () => number; download?: (name: string, text: string) => void } = {}): Tab {
   const store = createSaveStore(() => storage);
-  const app = <App search={options.search ?? "?view=null"} seed={options.seed ?? 7} animate={false} withSetup saves={store} initialState={options.initialState} nextSeed={options.nextSeed ?? (() => 99)} />;
+  const app = <App search={options.search ?? "?view=null"} seed={options.seed ?? 7} animate={false} withSetup saves={store} download={options.download} initialState={options.initialState} nextSeed={options.nextSeed ?? (() => 99)} />;
   const withSound = options.sound ? <SoundProvider engine={options.sound}>{app}</SoundProvider> : app;
   const view = render(options.strict ? <StrictMode>{withSound}</StrictMode> : withSound);
   return { user: userEvent.setup(), unmount: view.unmount, store };
@@ -76,7 +79,7 @@ async function stepUI(user: UserEvent): Promise<"end" | "ok"> {
   else {
     const walk = screen.queryByRole("button", { name: /Universidade/ });
     if (hours() === "60 h" && walk && !walk.hasAttribute("disabled")) await user.click(walk);
-    else await click(user, "Encerrar semana");
+    else await endWeek(user);
   }
   return "ok";
 }
@@ -109,6 +112,7 @@ async function replay(configure: (tab: Tab) => Promise<void>, until: number, rel
       tab.unmount();
       tab = openTab(storage);
       await click(tab.user, "Continuar partida");
+      expect(savedOf(storage)).toEqual(save);
       reloads++;
     }
     last = storage.getItem(SAVE_STORAGE_KEY);
@@ -134,7 +138,7 @@ describe("replay real: fechar e reabrir não muda a partida solo", () => {
     let tab = openTab(storage);
     await click(tab.user, "Começar a partida");
     await tab.user.click(document.querySelector(".fl-choice:not([aria-disabled='true'])")!);
-    await click(tab.user, "Encerrar semana");
+    await endWeek(tab.user);
     expect(screen.getByRole("heading", { name: "Resumo da semana 1" })).toBeTruthy();
     const before = storage.getItem(SAVE_STORAGE_KEY);
     tab.unmount();
@@ -245,13 +249,13 @@ describe("hot-seat (2+ humanos) nunca grava e não toca no save solo", () => {
     expect(storage.getItem(SAVE_STORAGE_KEY)).toBe(saved);
   });
 
-  it("um save de 2+ humanos em disco (versão anterior) é recusado: aviso, sem botão, não é apagado, e começar solo o substitui sem confirmação", async () => {
+  it("um save de 2+ humanos em disco (versão anterior) é recusado: aviso, sem botão, não é apagado, e começar solo exige confirmação", async () => {
     const storage = new SpyStorage();
-    const legacy = JSON.stringify({ schemaVersion: 1, seenWeek: 0, session: startSession(setupSession(duo, 2)).session });
+    const legacy = JSON.stringify({ schemaVersion: 1, seenWeek: 0, session: withLegacyMoney(startSession(setupSession(duo, 2)).session) });
     storage.setItem(SAVE_STORAGE_KEY, legacy);
     storage.writes = 0;
     let tab = openTab(storage);
-    expect(screen.getByRole("note").textContent).toMatch(/mais de um humano, que não pode ser continuada/);
+    expect(screen.getByRole("note").textContent).toMatch(/mais de um humano e não pode ser continuado/);
     expect(screen.queryByRole("button", { name: /Continuar partida|Ver resultado/ })).toBeNull();
     // hot-seat não mexe nele
     await setHumans(tab.user, [0, 2]);
@@ -261,16 +265,16 @@ describe("hot-seat (2+ humanos) nunca grava e não toca no save solo", () => {
     expect(storage.writes).toBe(0);
     tab.unmount();
     cleanup();
-    // solo substitui sem pedir confirmação (não há partida retomável a perder)
+    // solo só substitui após confirmar
     tab = openTab(storage);
     await tab.user.click(startButton());
-    expect(screen.queryByRole("dialog", { name: "Substituir a partida salva?" })).toBeNull();
+    await click(tab.user, "Substituir e começar");
     expect(JSON.parse(storage.getItem(SAVE_STORAGE_KEY)!).session.seats.filter((seat: { kind: string }) => seat.kind === "human")).toHaveLength(1);
   });
 
   it("a configuração avisa, de forma discreta, que partidas com mais de um humano não são salvas (só com 2+ humanos)", async () => {
     const tab = openTab(new SpyStorage());
-    const hint = () => screen.getByRole("status").textContent ?? "";
+    const hint = () => screen.getAllByRole("status").map((status) => status.textContent).join("");
     expect(hint()).not.toMatch(/não são salvas/); // 1 humano: é a partida que salva
     await setHumans(tab.user, [0, 2]);
     expect(hint()).toBe("2 humanos e 2 bots: o aparelho passa entre os humanos. Partidas com mais de um humano não são salvas.");
@@ -382,26 +386,63 @@ describe("armazenamento inválido, de outra versão ou bloqueado", () => {
     expect(storage.getItem(SAVE_STORAGE_KEY)).toBe("{isto não é um save");
     expect(storage.writes).toBe(0);
     await tab.user.click(startButton());
-    expect(screen.queryByRole("dialog", { name: "Substituir a partida salva?" })).toBeNull();
+    await click(tab.user, "Substituir e começar");
     expect(JSON.parse(storage.getItem(SAVE_STORAGE_KEY)!).session.phase).toBe("playing");
   });
 
   it("versão desconhecida: avisa, não tenta ler nem migrar, pede confirmação para substituir e preserva até lá", async () => {
     const storage = new SpyStorage();
-    const foreign = JSON.stringify({ schemaVersion: 2, algo: "de uma versão futura" });
+    const foreign = JSON.stringify({ saveVersion: SAVE_VERSION + 1, algo: "de uma versão futura" });
     storage.setItem(SAVE_STORAGE_KEY, foreign);
     storage.writes = 0;
     const tab = openTab(storage);
-    expect(screen.getByRole("note").textContent).toMatch(/outra versão/);
+    expect(screen.getByRole("note").textContent).toMatch(/Ele foi gravado por uma versão mais nova do jogo/);
     expect(screen.queryByRole("button", { name: /Continuar partida/ })).toBeNull();
     await tab.user.click(startButton());
-    expect(screen.getByRole("dialog", { name: "Substituir a partida salva?" }).textContent).toMatch(/outra versão/);
+    expect(screen.getByRole("dialog", { name: "Substituir a partida salva?" }).textContent).toMatch(/não pode ser continuado/);
     await click(tab.user, "Cancelar");
     expect(storage.getItem(SAVE_STORAGE_KEY)).toBe(foreign);
     expect(storage.writes).toBe(0);
     await tab.user.click(startButton());
     await click(tab.user, "Substituir e começar");
-    expect(JSON.parse(storage.getItem(SAVE_STORAGE_KEY)!).schemaVersion).toBe(1);
+    expect(JSON.parse(storage.getItem(SAVE_STORAGE_KEY)!).saveVersion).toBe(SAVE_VERSION);
+  });
+
+  it("explica o bloqueio, baixa o original e exige confirmação para começar outra partida", async () => {
+    const storage = new SpyStorage();
+    const raw = JSON.stringify(impossible);
+    storage.setItem(SAVE_STORAGE_KEY, raw);
+    const download = vi.fn();
+    const tab = openTab(storage, { download });
+
+    const note = screen.getByRole("note");
+    expect(note.textContent).toContain("Esse jogo salvo é de uma versão antiga e não pode ser continuado.");
+    expect(note.textContent).toContain("não existe mais");
+    expect(screen.queryByRole("button", { name: "Continuar partida" })).toBeNull();
+    await click(tab.user, "Baixar o save (JSON)");
+    expect(download).toHaveBeenCalledWith("life-rush-salvamento-automatico.json", raw);
+
+    await click(tab.user, "Começar nova partida");
+    await click(tab.user, "Cancelar");
+    expect(storage.getItem(SAVE_STORAGE_KEY)).toBe(raw);
+    await click(tab.user, "Começar nova partida");
+    await click(tab.user, "Substituir e começar");
+    expect(JSON.parse(storage.getItem(SAVE_STORAGE_KEY)!).saveVersion).toBe(SAVE_VERSION);
+  });
+
+  it("carregar um espaço com autosave bloqueado exige confirmação", async () => {
+    const storage = new MemoryStorage();
+    const raw = JSON.stringify(impossible);
+    storage.setItem(SAVE_STORAGE_KEY, raw);
+    storage.setItem(slotStorageKey(1), encodeSave(startSession(setupSession(solo, 2)).session, 0, "Cópia")!);
+    const tab = openTab(storage);
+
+    await click(tab.user, "Carregar o espaço 1");
+    await click(tab.user, "Cancelar");
+    expect(storage.getItem(SAVE_STORAGE_KEY)).toBe(raw);
+    await click(tab.user, "Carregar o espaço 1");
+    await click(tab.user, "Carregar");
+    expect(JSON.parse(storage.getItem(SAVE_STORAGE_KEY)!).session.seed).toBe(2);
   });
 
   it("localStorage bloqueado (o acesso lança): avisa na configuração e a partida corre inteira na aba, sem erro", async () => {
@@ -471,7 +512,7 @@ describe("montagem e recusa não mexem no último progresso", () => {
   it("ação recusada não grava; a aceita seguinte grava", async () => {
     const costly = eventDefs.find((def) => def.options.some((option) => (option.money ?? 0) < 0) && def.options.some((option) => (option.money ?? 0) >= 0 && (option.hours ?? 0) >= 0))!;
     const base = newGame(4);
-    const state: GameState = { ...base, weather: "normal", players: base.players.map((player, slot) => (slot === 0 ? { ...player, money: 0, hours: 60, pendingEvent: costly.id } : { ...player, pendingEvent: null })) };
+    const state: GameState = { ...base, weather: "normal", players: base.players.map((player, slot) => (slot === 0 ? { ...player, cash: 0, hours: 60, pendingEvent: costly.id } : { ...player, pendingEvent: null })) };
     const storage = new SpyStorage();
     // com `initialState` o App abre direto na partida retomada (sem configuração), sem gravar ao montar
     const view = render(<App search="?view=null" seed={4} animate={false} saves={createSaveStore(() => storage)} initialState={state} />);
@@ -499,7 +540,7 @@ describe("dados separados do Som e sem regressão do 1+3", () => {
     expect(env.storage.getItem(SOUND_STORAGE_KEY)).toBe("on");
     const saved = env.storage.getItem(SAVE_STORAGE_KEY)!;
     expect(saved).not.toBe("on");
-    expect(JSON.parse(saved).schemaVersion).toBe(1);
+    expect(JSON.parse(saved).saveVersion).toBe(SAVE_VERSION);
     await steps(tab.user, 4);
     expect(env.storage.getItem(SOUND_STORAGE_KEY)).toBe("on"); // jogar não mexe na preferência
     await click(tab.user, /^Som/);
@@ -516,5 +557,116 @@ describe("dados separados do Som e sem regressão do 1+3", () => {
     expect(screen.queryByRole("button", { name: /Continuar partida|Ver resultado/ })).toBeNull();
     expect(screen.queryByRole("note")).toBeNull();
     expect(screen.getAllByRole("status")).toHaveLength(1);
+  });
+});
+
+describe("ao recarregar com uma partida solo salva", () => {
+  async function saveSolo(storage: MemoryStorage) {
+    const first = openTab(storage, { seed: 3 });
+    await click(first.user, "Começar a partida");
+    await steps(first.user, 4);
+    first.unmount();
+    cleanup();
+  }
+
+  it("não retoma sozinha: a configuração abre com “Continuar partida” em destaque e com foco", async () => {
+    const storage = new MemoryStorage();
+    await saveSolo(storage);
+    openTab(storage);
+    const resume = screen.getByRole("button", { name: "Continuar partida" });
+    expect(screen.getByRole("heading", { name: "Quem joga?" })).toBeTruthy();
+    expect(document.activeElement).toBe(resume);
+    expect(resume.closest("[data-primary='true']")).toBeTruthy();
+    expect(startButton().classList.contains("is-secondary")).toBe(true);
+    expect(hours()).toBeUndefined(); // nenhuma partida foi aberta
+  });
+
+  it("o hot-seat continua sem save: sem salvamento, ninguém é focado nem destacado", async () => {
+    const storage = new MemoryStorage();
+    const tab = openTab(storage);
+    expect(screen.queryByRole("button", { name: /Continuar partida|Ver resultado/ })).toBeNull();
+    expect(document.activeElement).not.toBe(startButton());
+    expect(startButton().classList.contains("is-secondary")).toBe(false);
+    await setHumans(tab.user, [0, 2]);
+    await tab.user.click(startButton());
+    expect(storage.getItem(SAVE_STORAGE_KEY)).toBeNull();
+  });
+
+  it("editar os lugares não tira o foco do campo nem o devolve ao botão de continuar", async () => {
+    const storage = new MemoryStorage();
+    await saveSolo(storage);
+    const tab = openTab(storage);
+    const name = screen.getByLabelText("Nome do lugar 1");
+    await tab.user.click(name);
+    await tab.user.type(name, "x");
+    expect(document.activeElement).toBe(name);
+  });
+});
+
+describe("salvamento durante a partida", () => {
+  it.each(["visibilitychange", "pagehide"])("recupera o último progresso em %s e reabre sem avançar", async (event) => {
+    const storage = new SpyStorage();
+    let tab = openTab(storage);
+    await tab.user.click(startButton());
+    const previous = storage.getItem(SAVE_STORAGE_KEY);
+    storage.failWrites = true;
+    await stepUI(tab.user);
+    expect(storage.getItem(SAVE_STORAGE_KEY)).toBe(previous);
+    storage.failWrites = false;
+
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    try {
+      reactAct(() => (event === "pagehide" ? window : document).dispatchEvent(new Event(event)));
+    } finally {
+      visibility.mockRestore();
+    }
+    const flushed = storage.getItem(SAVE_STORAGE_KEY);
+    expect(flushed).not.toBe(previous);
+    const shown = hud();
+    tab.unmount();
+    tab = openTab(storage);
+    await click(tab.user, "Continuar partida");
+    expect(hud()).toBe(shown);
+    expect(storage.getItem(SAVE_STORAGE_KEY)).toBe(flushed);
+  });
+
+  it("salva, sobrescreve, carrega e apaga um espaço com as confirmações", async () => {
+    const storage = new MemoryStorage();
+    const tab = openTab(storage);
+    await tab.user.click(startButton());
+    await click(tab.user, "Jogos salvos");
+    expect(within(screen.getByRole("list", { name: "Espaços de jogos salvos" })).getAllByRole("listitem")).toHaveLength(3);
+    const name = screen.getByRole("textbox", { name: "Nome do jogo (opcional)" });
+    await tab.user.type(name, "Antes do aluguel");
+    await click(tab.user, "Salvar no espaço 1");
+    expect(screen.getByText("Antes do aluguel")).toBeTruthy();
+    expect(screen.getByText(/Jogadores: Jogador 1/)).toBeTruthy();
+    const key = slotStorageKey(1);
+    const first = storage.getItem(key);
+
+    await tab.user.clear(name);
+    await tab.user.type(name, "Outra cópia");
+    await click(tab.user, "Salvar no espaço 1");
+    await click(tab.user, "Cancelar");
+    expect(storage.getItem(key)).toBe(first);
+    await click(tab.user, "Salvar no espaço 1");
+    await click(tab.user, "Sobrescrever");
+    expect(screen.getByText("Outra cópia")).toBeTruthy();
+
+    await click(tab.user, "Voltar ao jogo");
+    await stepUI(tab.user);
+    await click(tab.user, "Jogos salvos");
+    await click(tab.user, "Carregar o espaço 1");
+    await click(tab.user, "Carregar");
+    expect(JSON.parse(storage.getItem(SAVE_STORAGE_KEY)!).session).toEqual(JSON.parse(first!).session);
+
+    await click(tab.user, "Jogos salvos");
+    await click(tab.user, "Apagar o espaço 1");
+    await click(tab.user, "Cancelar");
+    expect(storage.getItem(key)).not.toBeNull();
+    await click(tab.user, "Apagar o espaço 1");
+    await click(tab.user, "Apagar");
+    expect(storage.getItem(key)).toBeNull();
+    expect(storage.getItem(SAVE_STORAGE_KEY)).not.toBeNull();
   });
 });

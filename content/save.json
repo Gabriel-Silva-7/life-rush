@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "note": "Regras de abertura dos jogos salvos. `slots`: quantos espaços manuais existem e o tamanho máximo do nome. `replaced`: o que fazer com um id que existia numa versão anterior do conteúdo e hoje não existe. Cada entrada leva o id antigo a `to` (o id equivalente de hoje, ou `null` para simplesmente sumir) e, se houver, a uma `compensation` em dinheiro dada uma vez a quem tinha aquilo. `places` exige `to` (o jogador precisa estar em algum lugar). Os itens (`equipment`) usam a chave do bem. `news`: manchetes do jornal que saíram; a manchete ativa ou a do último resumo vira `to` (`null` = semana sem manchete), sem compensação.",
+  "slots": {
+    "count": 3,
+    "nameMaxLength": 24
+  },
+  "replaced": {
+    "places": {},
+    "jobs": {},
+    "events": {},
+    "equipment": {},
+    "news": {
+      "feira_praca": { "to": null }
+    }
+  }
+}

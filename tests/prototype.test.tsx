@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { fresh } from "./helpers";
+import { endWeek } from "./ui";
 
 // WebGL não existe no jsdom: a vista C é substituída por um stub que só lê as props.
 vi.mock("../views/c/CView", () => ({
@@ -24,7 +25,7 @@ const placeHeading = () => screen.getByRole("heading", { level: 2 }).textContent
 // A vista A é carregada sob demanda (lazy): a primeira busca espera o chunk.
 vi.setConfig({ testTimeout: 20_000 });
 const walkTo = (label: string) =>
-  screen.findByRole("button", { name: new RegExp(`^${label}, (caminhar|local atual)`) }, { timeout: 10_000 });
+  screen.findByRole("button", { name: new RegExp(`^${label}, (?:[^,]+, )?(caminhar|local atual)`) }, { timeout: 10_000 });
 
 // Trecho longo (3 h a pé): há outra forma de ir (ônibus), então selecionar abre a escolha de viagem e a pé é confirmado
 // no botão “Ir para …” (nada é cobrado antes). Trechos de 1 h e 2 h seguem direto.
@@ -51,7 +52,7 @@ describe("protótipo A vs C", () => {
     render(<App search="?view=a" seed={1} initialState={fresh(1)} animate={false} />);
     await user.click(await walkTo("Universidade"));
     expect(hours()).toBe("57 h");
-    await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+    await endWeek(user);
     expect(hours()).toBe("60 h");
     expect(screen.getAllByRole("status").some((s) => s.textContent === "Semana 2 iniciada.")).toBe(true);
   });
@@ -84,7 +85,7 @@ describe("protótipo A vs C", () => {
 
   it("guarda vista e roupa num menu acessível que fecha com Escape", async () => {
     const user = userEvent.setup();
-    render(<App search="?view=a" seed={1} initialState={fresh(1)} animate={false} />);
+    render(<App search="?view=a&debug" seed={1} initialState={fresh(1)} animate={false} />);
     await walkTo("Casa");
     const toggle = screen.getByRole("button", { name: "Opções da demonstração" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -98,7 +99,7 @@ describe("protótipo A vs C", () => {
 
   it("troca de roupa pela interface setOutfit na vista A", async () => {
     const user = userEvent.setup();
-    render(<App search="?view=a" seed={1} initialState={fresh(1)} animate={false} />);
+    render(<App search="?view=a&debug" seed={1} initialState={fresh(1)} animate={false} />);
     await walkTo("Casa");
     const root = () => document.querySelector('[data-character="boneco"]')!;
     const layer = (name: string) => document.querySelector<SVGGElement>(`[data-layer="${name}"]`)!;
@@ -113,7 +114,7 @@ describe("protótipo A vs C", () => {
 
   it("preserva estado, posição e roupa ao alternar A e C", async () => {
     const user = userEvent.setup();
-    render(<App search="?view=a" seed={1} initialState={fresh(1)} animate={false} />);
+    render(<App search="?view=a&debug" seed={1} initialState={fresh(1)} animate={false} />);
     await user.click(await walkTo("Agência de empregos"));
     await user.click(screen.getByRole("button", { name: "Roupa B" }));
 
@@ -122,14 +123,14 @@ describe("protótipo A vs C", () => {
     expect(stub.getAttribute("data-place")).toBe("agencia");
     expect(stub.getAttribute("data-outfit")).toBe("b");
     expect(hours()).toBe("58 h");
-    expect(window.location.search).toBe("?view=c");
+    expect(window.location.search).toBe("?view=c&debug=");
 
     await user.click(screen.getByRole("button", { name: "A · Aquarela" }));
     await walkTo("Agência de empregos");
     expect(document.querySelector('.a-view')?.getAttribute("data-place")).toBe("agencia");
     expect(document.querySelector('[data-character="boneco"]')?.getAttribute("data-outfit")).toBe("b");
     expect(hours()).toBe("58 h");
-    expect(window.location.search).toBe("?view=a");
+    expect(window.location.search).toBe("?view=a&debug=");
   });
 
   it("anima a caminhada, ignora cliques durante ela e libera ao chegar", async () => {
@@ -142,14 +143,14 @@ describe("protótipo A vs C", () => {
     expect(placeHeading()).toBe("Agência de empregos");
     expect(screen.getByText("Caminhando para")).toBeTruthy();
 
-    act(() => screen.getByRole("button", { name: /^Universidade, caminhar/ }).click());
+    act(() => screen.getByRole("button", { name: /^Universidade, (?:[^,]+, )?caminhar/ }).click());
     expect(hours()).toBe("58 h");
     expect(screen.getAllByRole("status").some((s) => s.textContent === "Aguarde o boneco chegar.")).toBe(true);
 
     act(() => vi.advanceTimersByTime(2000));
     expect(placeHeading()).toBe("Agência de empregos");
     expect(screen.getByText("Você está em")).toBeTruthy();
-    act(() => screen.getByRole("button", { name: /^Universidade, caminhar/ }).click());
+    act(() => screen.getByRole("button", { name: /^Universidade, (?:[^,]+, )?caminhar/ }).click());
     expect(hours()).toBe("56 h");
   });
 
@@ -174,32 +175,32 @@ describe("cidade aprovada", () => {
     await walkTo("Apartamento");
     const hits = [...document.querySelectorAll<HTMLButtonElement>(".town-hit")];
     expect(hits.length).toBeGreaterThan(9);
-    for (const name of ["Apartamento", "Cobertura", "Mercado", "Restaurante", "Praça", "Terminal", "Cinema", "Academia", "Clínica"]) {
+    for (const name of ["Apartamento", "Cobertura", "Mercado", "Lanchonete", "Praça", "Terminal", "Cinema", "Academia", "Clínica"]) {
       expect(screen.getByRole("button", { name: new RegExp(`^${name}`) })).toBeTruthy();
     }
     expect(document.querySelectorAll('[data-character="boneco"]').length).toBe(1);
     expect(document.querySelectorAll(".town-pawn").length).toBe(1);
   });
 
-  it("troca entre apartamento e cobertura (mesma zona) por 1 h em cada trecho", async () => {
+  it("troca entre apartamento e cobertura (mesmo prédio) sem custo de horas em cada trecho", async () => {
     const user = userEvent.setup();
     render(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
     await user.click(await walkTo("Cobertura"));
-    expect(hours()).toBe("59 h");
+    expect(hours()).toBe("60 h");
     expect(placeHeading()).toBe("Cobertura");
     await user.click(await walkTo("Apartamento"));
-    expect(hours()).toBe("58 h");
+    expect(hours()).toBe("60 h");
     expect(placeHeading()).toBe("Apartamento");
     await user.keyboard("{Escape}"); // o menu do lugar abriu ao chegar; fechado, o texto do status volta ao mapa
-    expect(screen.getAllByRole("status").some((s) => s.textContent === "Você foi de Cobertura para Apartamento. Custo: 1 h.")).toBe(true);
+    expect(screen.getAllByRole("status").some((s) => s.textContent === "Você foi de Cobertura para Apartamento, no mesmo prédio. Sem custo de deslocamento.")).toBe(true);
   });
 
-  it("mercado, restaurante e um destino distante cobram a fórmula de zonas", async () => {
+  it("mercado, lanchonete e um destino distante cobram a fórmula de zonas", async () => {
     const user = userEvent.setup();
     render(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
     await user.click(await walkTo("Mercado")); // zona 0 -> 1: 2 h
     expect(hours()).toBe("58 h");
-    await user.click(await walkTo("Restaurante")); // 1 -> 2: 2 h
+    await user.click(await walkTo("Lanchonete")); // 1 -> 2: 2 h
     expect(hours()).toBe("56 h");
     await user.click(await walkTo("Lavanderia")); // 2 -> 2: 1 h
     expect(hours()).toBe("55 h");
@@ -217,8 +218,8 @@ describe("cidade aprovada", () => {
     act(() => target.click());
     expect(hours()).toBe("58 h");
     expect(screen.getByText("Caminhando para")).toBeTruthy();
-    act(() => screen.getByRole("button", { name: /^Restaurante, caminhar/ }).click());
-    act(() => screen.getByRole("button", { name: /^Mercado, (caminhar|local atual)/ }).click());
+    act(() => screen.getByRole("button", { name: /^Lanchonete, (?:[^,]+, )?caminhar/ }).click());
+    act(() => screen.getByRole("button", { name: /^Mercado, (?:[^,]+, )?(caminhar|local atual)/ }).click());
     expect(hours()).toBe("58 h");
     act(() => vi.advanceTimersByTime(10_000));
     expect(document.querySelector(".town-banner-kicker")?.textContent).toBe("Você está em");
@@ -233,8 +234,8 @@ describe("cidade aprovada", () => {
     expect(open.getAttribute("aria-expanded")).toBe("false");
     await user.click(open);
     const dialog = screen.getByRole("dialog", { name: "Destinos" });
-    expect(dialog.querySelectorAll("li button").length).toBe(20);
-    await user.click(await screen.findByRole("button", { name: /^Terminal\s*\d h$/ }));
+    expect(dialog.querySelectorAll("li button").length).toBe(21);
+    await user.click(await screen.findByRole("button", { name: /^Terminal.*\d h$/ }));
     expect(screen.queryByRole("dialog", { name: "Destinos" })).toBeNull(); // a lista fecha e a escolha abre no mapa
     expect(hours()).toBe("60 h"); // selecionar não gasta nada
     await confirmFoot(user, "Terminal", 3);
@@ -251,28 +252,32 @@ describe("cidade aprovada", () => {
 
   it("encerra a semana e mantém roupa e horas na cidade", async () => {
     const user = userEvent.setup();
-    render(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
+    render(<App search="?debug" seed={1} initialState={fresh(1)} animate={false} />);
     await user.click(await walkTo("Cobertura"));
     await user.click(screen.getByRole("button", { name: "Roupa B" }));
-    await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+    await endWeek(user);
     expect(hours()).toBe("60 h");
     expect(document.querySelector(".town-status")?.textContent).toContain("Semana2");
     expect(document.querySelector('[data-character="boneco"]')?.getAttribute("data-outfit")).toBe("b");
   });
-  it("mapa limpo: sem etiquetas permanentes; status com retrato, semana, horas e barra", async () => {
+  it("mapa sem chips sobre os prédios; status com retrato, semana e relógio das horas", async () => {
     const user = userEvent.setup();
     render(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
     await walkTo("Apartamento");
     expect(document.querySelectorAll("[data-chip], .town-chip").length).toBe(0);
     const status = document.querySelector(".town-status")!;
-    expect(status.querySelector('[role="img"]')?.getAttribute("aria-label")).toContain("personagem");
+    // o retrato fica no botão que abre a ficha (o nome acessível é o do botão)
+    expect(status.querySelector(".hud-who .hud-portrait svg")).not.toBeNull();
+    expect(screen.getByRole("button", { name: /^Ficha de / })).toBeTruthy();
     expect(status.textContent).toContain("Semana1");
     expect(hours()).toBe("60 h");
-    const bar = () => (status.querySelector(".town-hours-bar span") as HTMLElement).style.width;
-    expect(bar()).toBe("100%");
+    const dock = document.querySelector(".town-end-dock")!;
+    const left = () => Number(dock.querySelector('.week-clock [data-slice="left"]')?.getAttribute("data-hours"));
+    expect(status.querySelector(".town-hours-bar")).toBeNull();
+    expect(left()).toBe(60);
     await user.click(await walkTo("Mercado"));
     expect(hours()).toBe("58 h");
-    expect(parseFloat(bar())).toBeCloseTo((58 / 60) * 100, 1);
+    expect(left()).toBe(58);
     // Nada de painel grande: só os botões de canto.
     expect(document.querySelector(".proto-panel")).toBeNull();
   });

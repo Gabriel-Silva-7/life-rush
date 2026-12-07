@@ -1,0 +1,73 @@
+{
+  "version": 3,
+  "note": "Retorno de cada ação: qual efeito (desenho e som curto) acompanha cada resultado. `actions` liga o actionId do catálogo e dos empregos a um efeito; actionId sem linha aqui usa `fallback`. `bank` liga cada operação do banco a um efeito e diz para que lado o valor anda (−1 sai, +1 entra) em mão, banco e dívida, usado só quando não há o estado anterior para comparar. `rent` é o aluguel pago na virada da semana (o pagamento em casa usa o mesmo efeito, por `actions`); `rentLate` é o aluguel que a virada não conseguiu cobrar inteiro e virou dívida com multa; `refused` é a ação recusada (sem som de recompensa nem números). Em `kinds`: `glyph` é o desenho que sai do botão, `sound` o som curto, `text` um selo opcional escrito no desenho. `labels` nomeia os contadores que não têm nome no HUD. `invert` são os contadores em que subir é ruim (a cor do número inverte). Durações em milissegundos.",
+  "timing": {
+    "flyMs": 900,
+    "burstMs": 750,
+    "staggerMs": 70,
+    "shakeMs": 320,
+    "staticMs": 1100
+  },
+  "kinds": {
+    "work": { "glyph": "coins", "sound": "register" },
+    "hire": { "glyph": "briefcase", "sound": "confirm" },
+    "eat": { "glyph": "bite", "sound": "bite" },
+    "study": { "glyph": "page", "sound": "page" },
+    "exercise": { "glyph": "confetti", "sound": "cheer" },
+    "rest": { "glyph": "zzz", "sound": "snooze", "text": "zzz" },
+    "buy": { "glyph": "bag", "sound": "bag" },
+    "move": { "glyph": "key", "sound": "bag" },
+    "pet": { "glyph": "confetti", "sound": "cheer", "text": "♥" },
+    "vaultIn": { "glyph": "vaultIn", "sound": "vaultIn" },
+    "vaultOut": { "glyph": "vaultOut", "sound": "vaultOut" },
+    "rent": { "glyph": "stamp", "sound": "stamp", "text": "PAGO" },
+    "rentLate": { "glyph": "stamp", "sound": "refuse", "text": "ATRASADO" },
+    "refused": { "glyph": "shake", "sound": "refuse" },
+    "generic": { "glyph": "spark", "sound": "confirm" }
+  },
+  "actions": {
+    "work_shift": "work",
+    "apply_job": "hire",
+    "eat_fast": "eat",
+    "cook": "eat",
+    "study": "study",
+    "culture": "study",
+    "train": "exercise",
+    "walk_park": "exercise",
+    "rest": "rest",
+    "buy_fridge": "buy",
+    "buy_bed": "buy",
+    "buy_luxury_bed": "buy",
+    "buy_car": "buy",
+    "buy_ticket": "buy",
+    "buy_pass": "buy",
+    "buy_food_small": "buy",
+    "buy_food": "buy",
+    "buy_food_big": "buy",
+    "buy_pet_gato": "buy",
+    "buy_pet_cachorro": "buy",
+    "buy_pet_calopsita": "buy",
+    "buy_pet_tartaruga": "buy",
+    "care_pet": "pet",
+    "move_nice": "move",
+    "pay_rent": "rent",
+    "rest_park": "rest",
+    "odd_job": "work",
+    "renegotiate": "vaultIn"
+  },
+  "bank": {
+    "deposit": { "kind": "vaultIn", "cash": -1, "bank": 1, "debt": 0 },
+    "withdraw": { "kind": "vaultOut", "cash": 1, "bank": -1, "debt": 0 },
+    "borrow": { "kind": "vaultOut", "cash": 1, "bank": 0, "debt": 1 },
+    "repay": { "kind": "vaultIn", "cash": -1, "bank": 0, "debt": -1 }
+  },
+  "rent": "rent",
+  "rentLate": "rentLate",
+  "refused": "refused",
+  "fallback": "generic",
+  "labels": {
+    "fridge": "Geladeira",
+    "meals": "Refeição"
+  },
+  "invert": ["stress", "debt"]
+}

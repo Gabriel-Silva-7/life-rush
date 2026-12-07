@@ -1,0 +1,165 @@
+/* Relevo das superfícies (HUD, cartões e botões) e moldura do mapa.
+   A luz é a mesma da arte da cidade: vem do alto, à esquerda. Por isso o brilho fica na borda de cima, a base sólida
+   embaixo e a sombra curta escorre para a direita e para baixo. Nenhum desfoque grande: só sombras de poucos px.
+   Todos os valores ficam nestes tokens; os componentes só escolhem a cor da base. */
+:root {
+  --relief-outline: #4a3b35;
+  --relief-depth: 3px;
+  --relief-press: 2px;
+  --relief-radius: 14px;
+  --relief-shine: rgba(255, 255, 255, 0.6);
+  --relief-cast: rgba(74, 59, 53, 0.28);
+  --relief-cast-x: 3px;
+  --relief-cast-blur: 3px;
+  /* Bases (sempre mais escuras que a face). */
+  --relief-base-sand: #c9a35f;
+  --relief-base-sea: #156a82;
+  --relief-base-coral: #b4432f;
+  --relief-base-muted: #9c8d74;
+  /* Moldura do mapa. */
+  --frame-width: 6px;
+  --frame-radius: 18px;
+  --frame-color: #4a3b35;
+  --frame-bevel: rgba(255, 241, 204, 0.35);
+  --frame-vignette: rgba(74, 59, 53, 0.26);
+}
+
+@media (min-width: 641px) {
+  :root {
+    --frame-width: 10px;
+    --frame-radius: 24px;
+  }
+}
+
+/* Receita do relevo: brilho no topo, base sólida, sombra curta à direita. --relief-base escolhe a cor da base. */
+.proto .town-status,
+.proto .town-banner,
+.proto .town-trip,
+.proto .town-toast,
+.proto .town-icon-button,
+.proto .place-menu,
+.proto .pm-offer,
+.proto .pm-do,
+.proto .pm-back,
+.proto .pm-close,
+.proto .town-banner-go,
+.proto .tt-go,
+.proto .tt-cancel {
+  --relief-base: var(--relief-base-sand);
+  --relief-lift: var(--relief-depth);
+  box-shadow:
+    inset 0 2px 0 var(--relief-shine),
+    0 var(--relief-lift) 0 var(--relief-base),
+    var(--relief-cast-x) calc(var(--relief-lift) + 2px) var(--relief-cast-blur) var(--relief-cast);
+}
+
+.proto .town-status,
+.proto .town-banner,
+.proto .town-trip,
+.proto .place-menu {
+  --relief-base: var(--relief-base-sea);
+  --relief-lift: 4px;
+}
+
+.proto .town-banner,
+.proto .town-trip,
+.proto .town-toast,
+.proto .pm-offer,
+.proto .town-icon-button,
+.proto .pm-do,
+.proto .pm-back,
+.proto .pm-close,
+.proto .tt-go,
+.proto .tt-cancel {
+  border-radius: var(--relief-radius);
+}
+
+.proto .pm-offer {
+  --relief-lift: 2px;
+}
+
+.proto .town-icon-button {
+  --relief-base: var(--relief-base-sea);
+}
+
+.proto .pm-back {
+  --relief-base: var(--relief-base-sea);
+}
+
+.proto .pm-do,
+.proto .pm-close,
+.proto .town-banner-go,
+.proto .tt-go {
+  --relief-base: var(--relief-base-coral);
+}
+
+.proto .pm-do[aria-disabled="true"],
+.proto .town-banner-go[aria-disabled="true"],
+.proto .town-icon-button:disabled {
+  --relief-base: var(--relief-base-muted);
+}
+
+/* Botões afundam ao tocar: descem o que a base tinha e a base some. A face nunca muda de tamanho. */
+.proto .town-icon-button,
+.proto .pm-do,
+.proto .pm-back,
+.proto .pm-close,
+.proto .town-banner-go,
+.proto .tt-go,
+.proto .tt-cancel {
+  transition: transform 60ms ease-out, box-shadow 60ms ease-out, background-color 60ms ease-out;
+}
+
+.proto .town-icon-button:not(:disabled):active,
+.proto .pm-do:not([aria-disabled="true"]):active,
+.proto .pm-back:not(:disabled):active,
+.proto .pm-close:active,
+.proto .town-banner-go:not([aria-disabled="true"]):active,
+.proto .tt-go:not(:disabled):active,
+.proto .tt-cancel:active {
+  --relief-lift: calc(var(--relief-depth) - var(--relief-press));
+  transform: translateY(var(--relief-press));
+}
+
+/* Movimento reduzido: o toque só escurece a face; nada se mexe. */
+@media (prefers-reduced-motion: reduce) {
+  .proto .town-icon-button,
+  .proto .pm-do,
+  .proto .pm-back,
+  .proto .pm-close,
+  .proto .town-banner-go,
+  .proto .tt-go,
+  .proto .tt-cancel {
+    transition: none;
+  }
+
+  .proto .town-icon-button:not(:disabled):active,
+  .proto .pm-do:not([aria-disabled="true"]):active,
+  .proto .pm-back:not(:disabled):active,
+  .proto .pm-close:active,
+  .proto .town-banner-go:not([aria-disabled="true"]):active,
+  .proto .tt-go:not(:disabled):active,
+  .proto .tt-cancel:active {
+    --relief-lift: var(--relief-depth);
+    transform: none;
+    filter: brightness(0.9);
+  }
+}
+
+/* Moldura do mapa: uma camada fixa sobre a janela do mapa, sem receber toque. O mapa, as portas, as áreas de toque e
+   os nomes não se movem; a moldura só cobre a borda da tela. Borda grossa, chanfro claro no alto à esquerda, sombra
+   para dentro embaixo à direita e uma vinheta suave. */
+.town::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: var(--frame-width);
+  border-radius: var(--frame-radius);
+  box-shadow:
+    0 0 0 calc(var(--frame-width) + 2px) var(--frame-color),
+    inset 3px 3px 0 var(--frame-bevel),
+    inset -4px -5px 0 rgba(74, 59, 53, 0.35),
+    inset -6px -8px 10px rgba(74, 59, 53, 0.22);
+  background: radial-gradient(ellipse 75% 70% at 45% 42%, transparent 62%, var(--frame-vignette) 100%);
+  pointer-events: none;
+}

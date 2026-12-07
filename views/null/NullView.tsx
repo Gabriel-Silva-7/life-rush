@@ -1,8 +1,13 @@
 import type { GameEvent } from "../../rules";
 import type { FlowProps, ViewProps } from "../../viewkit";
 import { describeEvent } from "../../viewkit/describe";
+import { walletItems } from "../../viewkit/hud";
 import { SoundToggle } from "../../viewkit/sound";
-import { EventPanel, ObjectivePanel, ResultPanel, ScoreTable, SummaryPanel, WeatherBadge } from "../flow/Flow";
+import { CatchUpPanel, EndWeekButton, EndWeekWarning, EventPanel, ObjectivePanel, ResultPanel, ScoreTable, SummaryPanel, TurnFeed, WeatherBadge } from "../flow/Flow";
+import { NewsCard } from "../flow/Gazeta";
+import { FinalWeekBanner, LastChancePanel } from "../flow/LastWeek";
+import { RoleCard, RoleChoicePanel } from "../flow/Role";
+import { ScorePanel } from "../flow/Score";
 
 const feedback = {
   unknown_destination: "Destino desconhecido.",
@@ -13,7 +18,8 @@ const feedback = {
   no_service: "O ônibus só serve trechos longos.",
   no_pass: "Você não tem passe ativo.",
   no_ticket: "Você não tem bilhete.",
-  insufficient_money: "Dinheiro insuficiente para a tarifa.",
+  insufficient_money: "Falta dinheiro em mão para a tarifa.",
+  debt_limit: "A dívida está no limite: só comida e pagar a dívida.",
   insufficient_hours: "Horas insuficientes para caminhar até esse destino.",
 };
 
@@ -33,7 +39,7 @@ export function NullView(props: ViewProps & { readonly flow: FlowProps }) {
   const { state, events, destinations, dispatch, flow } = props;
   const ended = state.phase === "ended";
   // O que o jogador acabou de fazer (ou, depois de encerrar o turno, o que a semana trouxe).
-  const last = events.filter((event) => !("player" in event) || event.player === state.viewer).at(-1);
+  const last = events.filter((event) => event.type !== "TurnStarted" && (!("player" in event) || event.player === state.viewer)).at(-1);
   return (
     <main>
       <header>
@@ -42,7 +48,9 @@ export function NullView(props: ViewProps & { readonly flow: FlowProps }) {
         <dl>
           <div><dt>Semana</dt><dd>{state.week}</dd></div>
           <div><dt>Horas restantes</dt><dd>{state.hours} h</dd></div>
-          <div><dt>Dinheiro</dt><dd aria-label="Dinheiro">${state.player.money}</dd></div>
+          {walletItems(state.player).map((item) => (
+            <div key={item.key}><dt>{item.label}</dt><dd aria-label={`${item.label}: ${item.text}`}>{item.text}</dd></div>
+          ))}
           <div><dt>Saúde</dt><dd>{state.player.health}</dd></div>
           <div><dt>Educação</dt><dd>{state.player.education}</dd></div>
           <div><dt>Felicidade</dt><dd>{state.player.happiness}</dd></div>
@@ -50,6 +58,7 @@ export function NullView(props: ViewProps & { readonly flow: FlowProps }) {
         </dl>
         <p><WeatherBadge view={state} /></p>
         <SoundToggle className="sound-toggle" />
+        {flow.onOpenSaves && <button type="button" className="saves-button" onClick={flow.onOpenSaves}>Jogos salvos</button>}
       </header>
 
       {ended && (
@@ -68,17 +77,55 @@ export function NullView(props: ViewProps & { readonly flow: FlowProps }) {
         </section>
       )}
 
+      {!ended && flow.catchUp && (
+        <section aria-labelledby="catch-up-title">
+          <h2 id="catch-up-title">Desde a sua última vez</h2>
+          <CatchUpPanel data={flow.catchUp.data} />
+          <button type="button" onClick={flow.catchUp.onClose}>Começar a minha vez</button>
+        </section>
+      )}
+
+      {!ended && state.roleChoice && (
+        <section aria-labelledby="role-choice-title">
+          <h2 id="role-choice-title">Escolha seu papel</h2>
+          <RoleChoicePanel view={state} offer={state.roleChoice} dispatch={dispatch} />
+        </section>
+      )}
+
+      {!ended && !flow.summaryDue && state.lastChance && (
+        <section aria-labelledby="last-chance-title">
+          <h2 id="last-chance-title">Última chance</h2>
+          {flow.lastChanceDue && <FinalWeekBanner week={state.week} weeks={state.weeks} />}
+          <LastChancePanel view={state} chance={state.lastChance} />
+          {flow.lastChanceDue && flow.onAckLastChance && <button type="button" onClick={flow.onAckLastChance}>Continuar</button>}
+        </section>
+      )}
+
       {!ended && state.pendingEvent && (
         <section aria-labelledby="event-title">
           <h2 id="event-title">Evento da semana</h2>
+          <NewsCard news={state.news} week={state.week} />
           <EventPanel view={state} dispatch={dispatch} />
+        </section>
+      )}
+
+      {!ended && flow.endWeek && (
+        <section aria-labelledby="end-week-title" aria-describedby="end-week-warning">
+          <h2 id="end-week-title">Antes de encerrar a semana</h2>
+          <EndWeekWarning prompt={flow.endWeek} id="end-week-warning" />
+          <button type="button" onClick={flow.endWeek.onStay}>Voltar e planejar</button>
+          <button type="button" onClick={flow.endWeek.onConfirm}>Encerrar mesmo assim</button>
         </section>
       )}
 
       <section aria-labelledby="score-title">
         <h2 id="score-title">Placar</h2>
-        <ScoreTable view={state} />
+        <ScorePanel view={state}>
+          <ScoreTable view={state} />
+        </ScorePanel>
+        <RoleCard view={state} />
         <ObjectivePanel view={state} />
+        <TurnFeed turns={flow.turns ?? []} onWatch={flow.onWatch} />
       </section>
 
       {!ended && (
@@ -102,9 +149,7 @@ export function NullView(props: ViewProps & { readonly flow: FlowProps }) {
       )}
       <p className="feedback" role="status">{describeNullEvent(last, props)}</p>
       {!ended && (
-        <button className="end-week" type="button" onClick={() => dispatch({ type: "EndWeek" })}>
-          Encerrar semana
-        </button>
+        <EndWeekButton view={state} className="end-week" onClick={() => dispatch({ type: "EndWeek" })} />
       )}
     </main>
   );

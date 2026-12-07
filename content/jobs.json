@@ -17,7 +17,8 @@
       "placeId": "fastfood",
       "wage": 5,
       "minEducation": 0,
-      "shiftStress": 3
+      "shiftStress": 3,
+      "level": 1
     },
     {
       "id": "repositor",
@@ -25,7 +26,8 @@
       "placeId": "mercado",
       "wage": 5,
       "minEducation": 0,
-      "shiftStress": 3
+      "shiftStress": 3,
+      "level": 1
     },
     {
       "id": "instrutor",
@@ -33,7 +35,8 @@
       "placeId": "academia",
       "wage": 7,
       "minEducation": 20,
-      "shiftStress": 4
+      "shiftStress": 4,
+      "level": 2
     },
     {
       "id": "monitor",
@@ -41,7 +44,8 @@
       "placeId": "universidade",
       "wage": 8,
       "minEducation": 30,
-      "shiftStress": 4
+      "shiftStress": 4,
+      "level": 2
     },
     {
       "id": "produtor",
@@ -49,7 +53,8 @@
       "placeId": "centro_cultural",
       "wage": 9,
       "minEducation": 40,
-      "shiftStress": 5
+      "shiftStress": 5,
+      "level": 3
     }
   ]
 }

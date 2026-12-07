@@ -4,7 +4,7 @@ import map from "../content/map.json";
 import town from "../content/town.json";
 import { findOffer, legalActions, offerBlocker, offerHours, offers, offersAt, places, sleepLevel, step, travelQuote } from "../rules";
 import type { Action, Equipment, GameState, PlayerState } from "../rules";
-import { at, endWeek, fresh, me, patch } from "./helpers";
+import { at, endWeek, fresh, housing, me, patch } from "./helpers";
 
 const newGame = fresh;
 const own = (eq: Partial<Equipment>, extra: Partial<PlayerState> = {}): Partial<PlayerState> => ({
@@ -13,7 +13,7 @@ const own = (eq: Partial<Equipment>, extra: Partial<PlayerState> = {}): Partial<
 });
 const FRIDGE = own({ fridge: true });
 const BED = own({ bed: true });
-const PENT = (eq: Partial<Equipment> = {}, extra: Partial<PlayerState> = {}) => own(eq, { housing: { tier: "nice", rentDueIn: 4 }, ...extra });
+const PENT = (eq: Partial<Equipment> = {}, extra: Partial<PlayerState> = {}) => own(eq, { housing: housing("nice", 4), ...extra });
 const doIt = (state: GameState, placeId: string, actionId: string) => step(state, { type: "DoAction", placeId, actionId });
 const walk = (state: GameState, to: string) => step(state, { type: "Walk", to });
 const place = (id: string) => places.find((p) => p.id === id)!;
@@ -21,7 +21,7 @@ const walkHours = (state: GameState, from: { id: string; zone: number }, to: { i
   travelQuote(me(state), state.weather, from, to).hours;
 
 describe("catálogo de ações (content/catalog.json)", () => {
-  it("usa os números oficiais da spec e do GDD v1 como referência", () => {
+  it("usa os números oficiais da spec e do GDD como referência", () => {
     expect(findOffer("home", "rest")).toMatchObject({ hours: 4, price: 0, source: "spec" });
     expect(findOffer("cobertura", "rest")).toMatchObject({ hours: 4 });
     expect(findOffer("home", "cook")).toMatchObject({ hours: 2, fridge: -1, meals: 1, source: "gdd" });
@@ -46,7 +46,7 @@ describe("catálogo de ações (content/catalog.json)", () => {
   it("marca como extensão provisória os actionIds fora da lista do contrato", () => {
     const contract = new Set(["rest", "cook", "move_cheap", "move_nice", "eat_fast", "buy_food", "train", "walk_park", "study", "apply_job", "buy_outfit", "buy_fancy", "culture", "work_shift", "end_week"]);
     for (const offer of offers) expect(Boolean(offer.extension)).toBe(!contract.has(offer.actionId));
-    expect(offers.filter((offer) => offer.extension).map((offer) => offer.actionId)).toEqual([
+    expect(offers.filter((offer) => offer.extension).map((offer) => offer.actionId).sort()).toEqual([
       "buy_fridge",
       "buy_bed",
       "buy_luxury_bed",
@@ -55,7 +55,19 @@ describe("catálogo de ações (content/catalog.json)", () => {
       "buy_car",
       "buy_food_small",
       "buy_food_big",
-    ]);
+      "buy_pet_gato",
+      "buy_pet_cachorro",
+      "buy_pet_calopsita",
+      "buy_pet_tartaruga",
+      "care_pet",
+      "care_pet",
+      "care_pet",
+      "pay_rent",
+      "pay_rent",
+      "rest_park",
+      "odd_job",
+      "renegotiate",
+    ].sort());
   });
 
   it("destinos sem dados continuam visita sem ação (a Agência só tem as vagas de content/jobs.json)", () => {
@@ -74,9 +86,13 @@ describe("catálogo de ações (content/catalog.json)", () => {
   });
 
   it("nenhuma compra de bem no apartamento: os bens só se compram na Loja de móveis", () => {
-    expect(offersAt("home").map((o) => o.actionId)).toEqual(["rest", "cook"]);
-    expect(offersAt("cobertura").map((o) => o.actionId)).toEqual(["rest", "cook", "move_nice"]);
-    expect(offersAt("shopping").map((o) => o.actionId)).toEqual(["buy_fridge", "buy_bed", "buy_luxury_bed"]);
+    // Em casa, além de descansar, cozinhar e pagar o aluguel, só o cuidado do pet (que não é compra de bem).
+    expect(offersAt("home").map((o) => o.actionId)).toEqual(["rest", "cook", "pay_rent", "care_pet"]);
+    expect(offersAt("cobertura").map((o) => o.actionId)).toEqual(["rest", "cook", "pay_rent", "move_nice", "care_pet"]);
+    // Na praça, o descanso grátis e o cuidado do pet de quem está sem-teto.
+    expect(offersAt("parque").map((o) => o.actionId)).toContain("care_pet");
+    // Na Loja de móveis, os bens e o balcão de pets.
+    expect(offersAt("shopping").map((o) => o.actionId)).toEqual(["buy_fridge", "buy_bed", "buy_luxury_bed", "buy_pet_gato", "buy_pet_cachorro", "buy_pet_calopsita", "buy_pet_tartaruga"]);
     for (const offer of offers) if (offer.unlock) expect(offer.placeId).toBe("shopping");
     // Mudar de moradia é locação, não compra de bem, e fica na própria cobertura.
     expect(findOffer("cobertura", "move_nice")).toMatchObject({ moves: "nice", price: 360, hours: 3, source: "provisional" });
@@ -89,7 +105,7 @@ describe("DoAction", () => {
     const { note, ...start } = balance.start;
     expect(note).toMatch(/PROVISÓRIOS/);
     expect(me(newGame(1))).toMatchObject({
-      money: start.money, health: start.health, education: start.education, happiness: start.happiness,
+      cash: start.cash, health: start.health, education: start.education, happiness: start.happiness,
       stress: start.stress, fridge: start.fridge, mealsThisWeek: 0, leisureThisWeek: 0,
       transport: start.transport,
     });
@@ -105,7 +121,7 @@ describe("DoAction", () => {
     const state = at(newGame(1), "mercado", FRIDGE, 58);
     const result = doIt(state, "mercado", "buy_food");
     expect(me(result.state)).toMatchObject({ hours: 57, placeId: "mercado" });
-    expect(me(result.state)).toMatchObject({ money: 90, fridge: 4 });
+    expect(me(result.state)).toMatchObject({ cash: 90, fridge: 4 });
     expect(result.events).toEqual([
       {
         type: "ActionDone", player: 0,
@@ -116,7 +132,7 @@ describe("DoAction", () => {
       },
     ]);
     expect(me(state).fridge).toBe(0); // entrada intacta
-    expect(me(state).money).toBe(120);
+    expect(me(state).cash).toBe(120);
   });
 
   it("preparar e comer consome 1 refeição do estoque e registra a refeição", () => {
@@ -138,7 +154,7 @@ describe("DoAction", () => {
     const base = newGame(1);
     const cases: [GameState, string, string, string][] = [
       [base, "mercado", "buy_food", "wrong_place"],
-      [at(base, "mercado", { ...FRIDGE, money: 29 }), "mercado", "buy_food", "insufficient_money"],
+      [at(base, "mercado", { ...FRIDGE, cash: 29 }), "mercado", "buy_food", "insufficient_money"],
       [at(base, "mercado", FRIDGE, 0), "mercado", "buy_food", "insufficient_hours"],
       [at(base, "home", {}, 3), "home", "rest", "insufficient_hours"],
       [at(base, "mercado", { ...FRIDGE, fridge: 11 }), "mercado", "buy_food", "fridge_full"],
@@ -153,18 +169,18 @@ describe("DoAction", () => {
   });
 
   it("aceita o limite exato: dinheiro, horas e geladeira em 14", () => {
-    const exact = at(newGame(1), "mercado", { ...FRIDGE, money: 30, fridge: 10 }, 1);
+    const exact = at(newGame(1), "mercado", { ...FRIDGE, cash: 30, fridge: 10 }, 1);
     const result = doIt(exact, "mercado", "buy_food");
     expect(me(result.state)).toMatchObject({ hours: 0 });
-    expect(me(result.state)).toMatchObject({ money: 0, fridge: 14 });
+    expect(me(result.state)).toMatchObject({ cash: 0, fridge: 14 });
   });
 
   it("offerBlocker (usado pela interface) coincide com o que step recusa", () => {
-    const state = at(newGame(1), "mercado", { ...FRIDGE, money: 20 });
+    const state = at(newGame(1), "mercado", { ...FRIDGE, cash: 20 });
     expect(offerBlocker(me(state), findOffer("mercado", "buy_food")!)).toBe("insufficient_money");
     expect(offerBlocker(me(state), findOffer("mercado", "buy_food_small")!)).toBeNull();
     const doActions = legalActions(state).filter((a) => a.type === "DoAction");
-    expect(doActions.map((a) => (a as Extract<Action, { type: "DoAction" }>).actionId)).toEqual(["buy_food_small"]);
+    expect(doActions.map((a) => (a as Extract<Action, { type: "DoAction" }>).actionId)).toEqual(["buy_food_small", "odd_job"]);
   });
 
   it("encerrar o turno do humano não zera nada ainda: os contadores semanais só zeram na abertura da semana seguinte", () => {
@@ -177,7 +193,7 @@ describe("DoAction", () => {
     // Fechada a semana (todos encerram), os contadores zeram e estoque e dinheiro ficam.
     const next = endWeek(state);
     expect(me(next)).toMatchObject({ mealsThisWeek: 0, fridge: 1, hours: 60 });
-    expect(me(next).money).toBe(me(state).money);
+    expect(me(next).cash).toBe(me(state).cash);
   });
 
   it("jornada completa é determinística: loja → geladeira → mercado → compra → casa → preparar → descansar", () => {
@@ -197,10 +213,10 @@ describe("DoAction", () => {
     const final = play();
     expect(final).toEqual(play());
     expect(me(final)).toMatchObject({ placeId: "home", hours: 60 - 1 - 1 - 2 - 1 - 2 - 2 - 4 });
-    expect(me(final)).toMatchObject({ money: 0, fridge: 3, mealsThisWeek: 1, health: 72, stress: 16, restBonus: null });
+    expect(me(final)).toMatchObject({ cash: 0, fridge: 3, mealsThisWeek: 1, health: 72, stress: 16, restBonus: null });
   });
 
-  it("restaurante, academia, praça, universidade e centro cultural têm ações reais com custo", () => {
+  it("lanchonete, academia, praça, universidade e centro cultural têm ações reais com custo", () => {
     for (const [id, action] of [["fastfood", "eat_fast"], ["academia", "train"], ["parque", "walk_park"], ["universidade", "study"], ["centro_cultural", "culture"]] as const) {
       const result = doIt(at(newGame(1), id), id, action);
       expect(result.events[0].type).toBe("ActionDone");
@@ -221,9 +237,9 @@ describe("Loja de móveis: bens do apartamento (valores provisórios)", () => {
     expect(fridge()).toMatchObject({ source: "provisional", unlock: "fridge", price: 90, hours: 1 });
     expect(bed()).toMatchObject({ source: "provisional", unlock: "bed", price: 120, hours: 1 });
     expect(lux()).toMatchObject({ source: "provisional", unlock: "luxuryBed", price: 280, hours: 2 });
-    expect(balance.start.money).toBeGreaterThanOrEqual(bed().price);
-    expect(balance.start.money - fridge().price).toBeLessThan(bed().price);
-    expect(balance.start.money).toBeLessThan(lux().price);
+    expect(balance.start.cash).toBeGreaterThanOrEqual(bed().price);
+    expect(balance.start.cash - fridge().price).toBeLessThan(bed().price);
+    expect(balance.start.cash).toBeLessThan(lux().price);
   });
 
   it("a loja fica a 1 h do apartamento e a 2 h do Mercado (zonas do mapa)", () => {
@@ -234,32 +250,32 @@ describe("Loja de móveis: bens do apartamento (valores provisórios)", () => {
   it("geladeira: cobra uma vez, liga o bem, emite unlocked; repetir é recusado sem mutação", () => {
     const start = at(newGame(1), "shopping");
     const bought = doIt(start, "shopping", "buy_fridge");
-    expect(me(bought.state)).toMatchObject({ money: 30, fridge: 0, equipment: { fridge: true, bed: false, luxuryBed: false } });
+    expect(me(bought.state)).toMatchObject({ cash: 30, fridge: 0, equipment: { fridge: true, bed: false, luxuryBed: false } });
     expect(me(bought.state).hours).toBe(59);
     expect(bought.events[0]).toMatchObject({ type: "ActionDone", player: 0, unlocked: "fridge", deltas: { money: -90 } });
     expect(me(start).equipment.fridge).toBe(false); // entrada intacta
 
-    const rich = patch(bought.state, { money: 500 });
+    const rich = patch(bought.state, { cash: 500 });
     const again = doIt(rich, "shopping", "buy_fridge");
     expect(again.state).toBe(rich);
     expect(again.events).toEqual([{ type: "ActionRejected", player: 0, placeId: "shopping", actionId: "buy_fridge", reason: "already_owned" }]);
   });
 
   it("cama simples não depende da geladeira (combinação independente) e a luxuosa também compra sozinha", () => {
-    const state = at(newGame(1), "shopping", { money: 500 });
+    const state = at(newGame(1), "shopping", { cash: 500 });
     const withBed = doIt(state, "shopping", "buy_bed").state;
     expect(me(withBed).equipment).toEqual({ fridge: false, bed: true, luxuryBed: false });
-    expect(me(withBed).money).toBe(380);
+    expect(me(withBed).cash).toBe(380);
     const withLux = doIt(state, "shopping", "buy_luxury_bed").state;
     expect(me(withLux).equipment).toEqual({ fridge: false, bed: false, luxuryBed: true });
-    expect(me(withLux).money).toBe(220);
+    expect(me(withLux).cash).toBe(220);
   });
 
   it("saldo ou horas insuficientes, lugar errado e compra no apartamento recusam sem mudar nada", () => {
     const base = newGame(1);
     for (const [state, placeId, actionId, reason] of [
-      [at(base, "shopping", { money: 89 }), "shopping", "buy_fridge", "insufficient_money"],
-      [at(base, "shopping", { money: 119 }), "shopping", "buy_bed", "insufficient_money"],
+      [at(base, "shopping", { cash: 89 }), "shopping", "buy_fridge", "insufficient_money"],
+      [at(base, "shopping", { cash: 119 }), "shopping", "buy_bed", "insufficient_money"],
       [at(base, "shopping", {}, 0), "shopping", "buy_fridge", "insufficient_hours"],
       [at(base, "home"), "shopping", "buy_fridge", "wrong_place"],
       [at(base, "home"), "home", "buy_fridge", "unknown_action"],
@@ -271,7 +287,7 @@ describe("Loja de móveis: bens do apartamento (valores provisórios)", () => {
     }
   });
 
-  it("sem geladeira: cesta bloqueada (no_fridge), preparar bloqueado e o Restaurante segue viável", () => {
+  it("sem geladeira: cesta bloqueada (no_fridge), preparar bloqueado e o Lanchonete segue viável", () => {
     const base = newGame(1);
     const shop = at(base, "mercado");
     for (const id of ["buy_food", "buy_food_small", "buy_food_big"]) {
@@ -289,7 +305,7 @@ describe("Loja de móveis: bens do apartamento (valores provisórios)", () => {
     let state = doIt(at(newGame(1), "shopping"), "shopping", "buy_fridge").state;
     state = walk(state, "mercado").state;
     state = doIt(state, "mercado", "buy_food").state;
-    expect(me(state)).toMatchObject({ money: 0, fridge: 4 });
+    expect(me(state)).toMatchObject({ cash: 0, fridge: 4 });
     state = walk(state, "home").state;
     state = doIt(state, "home", "cook").state;
     expect(me(state)).toMatchObject({ fridge: 3, mealsThisWeek: 1 });
@@ -297,13 +313,13 @@ describe("Loja de móveis: bens do apartamento (valores provisórios)", () => {
     const refused = doIt(empty, "home", "cook");
     expect(refused.state).toBe(empty);
     expect(refused.events[0]).toMatchObject({ reason: "no_stock" });
-    expect(doIt(at(state, "mercado", { fridge: 14, money: 99 }), "mercado", "buy_food").events[0]).toMatchObject({ reason: "fridge_full" });
+    expect(doIt(at(state, "mercado", { fridge: 14, cash: 99 }), "mercado", "buy_food").events[0]).toMatchObject({ reason: "fridge_full" });
   });
 });
 
 describe("moradia: apartamento, cobertura e mudança (regra mínima, sem aluguel)", () => {
   it("visita inicial: nada de luxo nem de equipamento grátis; descansar e cozinhar na cobertura são recusados", () => {
-    const base = at(newGame(1), "cobertura", { money: 999, ...FRIDGE, fridge: 3 });
+    const base = at(newGame(1), "cobertura", { cash: 999, ...FRIDGE, fridge: 3 });
     for (const id of ["rest", "cook"]) {
       const result = doIt(base, "cobertura", id);
       expect(result.state).toBe(base);
@@ -315,18 +331,18 @@ describe("moradia: apartamento, cobertura e mudança (regra mínima, sem aluguel
   });
 
   it("mudar-se custa $360 e 3 h, uma vez, sem dar bens; juntar dinheiro entre semanas permite pagar", () => {
-    const poor = at(newGame(1), "cobertura", { money: 359 });
+    const poor = at(newGame(1), "cobertura", { cash: 359 });
     expect(doIt(poor, "cobertura", "move_nice").events[0]).toMatchObject({ reason: "insufficient_money" });
-    const rich = at(newGame(1), "cobertura", { money: 400 });
+    const rich = at(newGame(1), "cobertura", { cash: 400 });
     const moved = doIt(rich, "cobertura", "move_nice");
-    expect(me(moved.state)).toMatchObject({ money: 40, housing: { tier: "nice", rentDueIn: 4 }, equipment: { fridge: false, bed: false, luxuryBed: false } });
+    expect(me(moved.state)).toMatchObject({ cash: 40, housing: { tier: "nice", rentDueIn: 4 }, equipment: { fridge: false, bed: false, luxuryBed: false } });
     expect(me(moved.state).hours).toBe(57);
     expect(moved.events[0]).toMatchObject({ type: "ActionDone", player: 0, moved: "nice", deltas: { money: -360 } });
     expect(doIt(moved.state, "cobertura", "move_nice").events[0]).toMatchObject({ reason: "already_owned" });
     // o saldo e a moradia sobrevivem à virada da semana
-    // (o relógio do aluguel do PR #5 segue: depois de uma virada faltam 3 semanas)
+    // (o relógio do aluguel segue: depois de uma virada faltam 3 semanas)
     const next = endWeek(moved.state);
-    expect(me(next)).toMatchObject({ money: 40, housing: { tier: "nice", rentDueIn: 3 } });
+    expect(me(next)).toMatchObject({ cash: 40, housing: { tier: "nice", rentDueIn: 3 } });
   });
 
   it("depois de se mudar a cobertura funciona e o apartamento deixa de ser a moradia", () => {
@@ -390,11 +406,11 @@ describe("sono em três níveis e bônus de tempo (valores provisórios)", () =>
     const toShop = walk(state, "shopping"); // zona 0 → 0 = 1 h
     expect(toShop.events[0]).toEqual({ type: "Walked", player: 0, from: "home", to: "shopping", hours: 1 });
     expect(me(toShop.state).restBonus).toEqual({ level: "simple", charges: 2 });
-    const meal = doIt(at(state, "fastfood", { money: 50 }), "fastfood", "eat_fast"); // 1 h
+    const meal = doIt(at(state, "fastfood", { cash: 50 }), "fastfood", "eat_fast"); // 1 h
     expect(meal.events[0]).toMatchObject({ hours: 1 });
     expect(me(meal.state).restBonus).toEqual({ level: "simple", charges: 2 });
     // um custo de 2 h cai para 1 h, nunca para 0
-    const twoH = at(state, "shopping", { money: 500 });
+    const twoH = at(state, "shopping", { cash: 500 });
     const lux = doIt(twoH, "shopping", "buy_luxury_bed");
     expect(lux.events[0]).toMatchObject({ hours: 1, saved: 1 });
     expect(me(lux.state).hours).toBe(me(state).hours - 1);
@@ -434,7 +450,7 @@ describe("sono em três níveis e bônus de tempo (valores provisórios)", () =>
 
   it("recusas e ações inválidas não gastam carga nem horas", () => {
     const state = sleep(homeWith(BED)).state;
-    const poor = at(state, "universidade", { money: 5 });
+    const poor = at(state, "universidade", { cash: 5 });
     const noMoney = doIt(poor, "universidade", "study");
     expect(noMoney.state).toBe(poor);
     expect(me(noMoney.state).restBonus?.charges).toBe(2);
@@ -478,12 +494,12 @@ describe("sono em três níveis e bônus de tempo (valores provisórios)", () =>
 describe("renda do emprego (antes um turno temporário) e caminho completo até a cobertura", () => {
   const atendente = { jobId: "atendente", xp: 0, promoted: false };
 
-  it("o turno temporário do PR #4 saiu: o turno de atendente é o emprego do PR #5 (6 h × $5, +3 de estresse)", () => {
+  it("o turno temporário saiu: o turno de atendente é o emprego (6 h × $5, +3 de estresse)", () => {
     expect(offers.some((offer) => offer.actionId === "work_shift" && offer.job === undefined)).toBe(false);
     expect(findOffer("fastfood", "work_shift")).toMatchObject({ hours: 6, kind: "work", job: "atendente", source: "provisional" });
     const result = doIt(at(newGame(1), "fastfood", { job: atendente }), "fastfood", "work_shift");
     expect(me(result.state).hours).toBe(54);
-    expect(me(result.state)).toMatchObject({ money: 150, stress: 23 });
+    expect(me(result.state)).toMatchObject({ cash: 150, stress: 23 });
     expect(result.events[0]).toMatchObject({ deltas: { money: 30, stress: 3 } });
     expect(doIt(at(newGame(1), "fastfood", { job: atendente }, 5), "fastfood", "work_shift").events[0]).toMatchObject({ reason: "insufficient_hours" });
     expect(doIt(at(newGame(1), "home"), "home", "work_shift").events[0]).toMatchObject({ reason: "unknown_action" });
@@ -492,7 +508,7 @@ describe("renda do emprego (antes um turno temporário) e caminho completo até 
   });
 
   it("a Loja de móveis (shopping) continua loja: não ativa a vaga de vendedor", () => {
-    expect(offersAt("shopping").every((offer) => offer.unlock !== undefined)).toBe(true);
+    expect(offersAt("shopping").every((offer) => offer.unlock !== undefined || offer.pet !== undefined)).toBe(true);
     expect(offers.some((offer) => offer.job === "vendedor")).toBe(false);
   });
 
@@ -508,7 +524,7 @@ describe("renda do emprego (antes um turno temporário) e caminho completo até 
     run("DoAction", "shopping", "buy_fridge");
     run("Walk", "fastfood");
     let weeks = 0;
-    while (me(state).money < 280 + 360) {
+    while (me(state).cash < 280 + 360) {
       for (let i = 0; i < 4; i++) run("DoAction", "fastfood", "work_shift");
       state = endWeek(state);
       run("Walk", "fastfood");

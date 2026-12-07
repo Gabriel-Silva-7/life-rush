@@ -8,24 +8,6 @@
   --coral: #e8664f;
 }
 
-.town-scroller {
-  position: absolute;
-  inset: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  touch-action: pan-x pan-y;
-}
-
-.town-scroller::-webkit-scrollbar {
-  display: none;
-}
-
-.town-world {
-  position: relative;
-  flex: none;
-}
-
 .town-art,
 .town-occ,
 .town-occ img,
@@ -55,26 +37,85 @@
   overflow: visible;
 }
 
-.town-hi rect {
-  filter: drop-shadow(0 3px 6px rgba(59, 42, 32, 0.35));
+/* Pinos por categoria: um por lugar, com a ponta no ponto do nome. O pino desfaz a escala da câmera para manter o
+   tamanho de tela; o alvo de toque tem pelo menos 44 px. */
+.town {
+  --pin-w: 32px;
+  --pin-h: 42px;
+  --pin-hit: max(44px, calc(var(--pin-h) + 4px));
 }
 
-.town-pin {
-  filter: drop-shadow(0 2px 2px rgba(59, 42, 32, 0.45));
+@media (min-width: 641px) {
+  .town {
+    --pin-w: 36px;
+    --pin-h: 47px;
+  }
 }
 
-/* O alvo cobre o prédio na arte; em telas pequenas nunca fica menor que 44 px. Sem rótulo permanente. */
+.town-area {
+  position: absolute;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.town-pin-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: scale(var(--cam-inv, 1));
+  transform-origin: 0 0;
+}
+
 .town .town-hit {
   position: absolute;
-  min-width: 44px;
-  min-height: 44px;
+  /* A ponta da gota fica a 90% da altura do desenho: o pé do botão desce 4 px além do ponto. */
+  top: calc(4px - var(--pin-hit));
+  left: -22px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 44px;
+  height: var(--pin-hit);
   padding: 0;
   border: 0;
-  border-radius: 16px;
+  border-radius: 12px;
   background: transparent;
   cursor: pointer;
-  transform: translate(-50%, -50%);
   -webkit-tap-highlight-color: transparent;
+}
+
+.town-pin-img {
+  display: block;
+  width: var(--pin-w);
+  height: var(--pin-h);
+  pointer-events: none;
+  transform-origin: 50% 90%;
+  transition: transform 0.2s ease-out;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.town-pin-anchor[data-selected] .town-pin-img {
+  transform: scale(1.15);
+}
+
+/* Anel do lugar selecionado e do lugar atual: centro na ponta do pino, embaixo dele. */
+.town-pin-ring {
+  position: absolute;
+  top: -32px;
+  left: -32px;
+  width: 64px;
+  height: 64px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.town-pin-anchor[data-selected] .town-pin-ring {
+  animation: town-ring-spin 14s linear infinite;
+}
+
+@keyframes town-ring-spin {
+  to { transform: rotate(360deg); }
 }
 
 .town .town-hit:focus-visible {
@@ -87,8 +128,64 @@
 }
 
 @keyframes town-nope {
-  20%, 60% { transform: translate(calc(-50% - 5px), -50%); }
-  40%, 80% { transform: translate(calc(-50% + 5px), -50%); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+
+/* Chip com o nome do pino ativo: em pixels de tela, acima do pino (ou abaixo, sem espaço no topo) e dentro da tela. */
+.town-chips {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.town-chip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 10px;
+  border: 2px solid #4a3b35;
+  border-radius: 999px;
+  background: #fff4e0;
+  box-shadow: 0 2px 0 #ebd8a7;
+  color: #4a3b35;
+  font: 600 13px/1.25 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+/* Mini-mapa: só no celular, no canto de baixo à esquerda, acima da faixa de encerrar a semana. */
+.town .town-minimap {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .town .town-minimap {
+    position: absolute;
+    z-index: 4;
+    bottom: calc(var(--town-minimap-bottom, 128px) + env(safe-area-inset-bottom));
+    left: 8px;
+    display: block;
+    width: 104px;
+    height: 62px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    cursor: pointer;
+  }
+
+  .town-minimap-svg {
+    display: block;
+    width: 104px;
+    height: 62px;
+  }
+
+  .town .town-minimap:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  }
 }
 
 /* Faixa do destino: topo, centro. Contorno forte, papel de praia e fita azul-mar. */
@@ -139,6 +236,24 @@
   white-space: nowrap;
 }
 
+.town-banner-short {
+  padding: 2px 9px;
+  border: 2px dashed #8f2a1a;
+  border-radius: 999px;
+  background: #ffd2c8;
+  color: #8f2a1a;
+  font: 700 14px/1.2 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.town .town-banner-go[aria-disabled="true"] {
+  border-color: rgba(59, 42, 32, 0.45);
+  background: #cdbfa6;
+  color: rgba(59, 42, 32, 0.7);
+  text-shadow: none;
+  cursor: not-allowed;
+}
+
 .town .town-banner-go {
   min-width: 56px;
   min-height: 44px;
@@ -172,8 +287,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .town .town-hit.is-rejected {
+  .town .town-hit.is-rejected,
+  .town-pin-anchor[data-selected] .town-pin-ring {
     animation: none;
+  }
+
+  .town-pin-img {
+    transition: none;
   }
 }
 
@@ -209,7 +329,8 @@
 .town-trip[data-sheet="true"] {
   top: auto !important;
   right: 8px;
-  bottom: calc(66px + env(safe-area-inset-bottom));
+  /* Acima da barra de baixo e da faixa de encerrar a semana. */
+  bottom: calc(116px + env(safe-area-inset-bottom));
   left: 8px !important;
   width: auto;
   max-width: none;
@@ -350,7 +471,13 @@
   }
 }
 
-.town-spacer {
-  flex: none;
-  pointer-events: none;
+/* A arte raster vem num <picture> (formato e densidade); o invólucro não cria caixa e a imagem se posiciona como antes. */
+.art-picture {
+  display: contents;
+}
+
+/* Faixa do topo. No desktop, sem espaço entre o HUD e os botões, “Você está em” some (o lugar atual tem o anel no
+   mapa) e as outras descem para baixo dos botões (posição medida na tela). */
+.town-banner[data-fit="no"][data-state="here"] {
+  visibility: hidden;
 }

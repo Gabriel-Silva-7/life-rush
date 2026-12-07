@@ -8,6 +8,7 @@ import { createSoundEngine, recipes, SOUND_STORAGE_KEY, SoundProvider } from "..
 import { makeEnv } from "./audio-doubles";
 import type { Env } from "./audio-doubles";
 import { fresh, patch } from "./helpers";
+import { endWeek } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -46,7 +47,7 @@ describe("botão Som", () => {
     }
   });
 
-  it("cidade: um único botão, no cartão do HUD em tela larga e na barra de botões no telefone", () => {
+  it("cidade: um único botão, no canto de cima em tela larga e no menu ☰ no telefone", () => {
     const original = window.matchMedia;
     try {
       for (const wide of [true, false]) {
@@ -54,8 +55,8 @@ describe("botão Som", () => {
         const { unmount } = setup({ search: "?view=cidade" });
         const buttons = screen.getAllByRole("button", { name: /^Som/ });
         expect(buttons).toHaveLength(1);
-        expect(Boolean(buttons[0].closest(".town-status"))).toBe(wide);
-        expect(Boolean(buttons[0].closest(".town-corner"))).toBe(!wide);
+        expect(Boolean(buttons[0].closest(".town-corner"))).toBe(wide);
+        expect(Boolean(buttons[0].closest(".hud-menu-panel"))).toBe(!wide);
         unmount();
       }
     } finally {
@@ -85,7 +86,7 @@ describe("botão Som", () => {
     await user.click(screen.getByRole("button", { name: /Universidade.*3 h/ }));
     expect(oscillators()).toBe(recipes.move.length);
 
-    await user.click(screen.getByRole("button", { name: /Encerrar semana/ }));
+    await endWeek(user);
     // Os bots jogaram (caminhadas e ações deles) e a semana virou: só o TurnEnded do humano soou.
     expect(oscillators()).toBe(recipes.move.length + recipes.turnEnd.length);
     expect(env.created()).toBe(1);
@@ -117,7 +118,7 @@ describe("botão Som", () => {
     const { env, engine, user, toggle } = setup();
     engine.noteGesture();
     await user.click(toggle());
-    await user.click(screen.getByRole("button", { name: /Encerrar semana/ }));
+    await endWeek(user);
     const context = env.contexts[0];
     expect(context.audible).toBe(recipes.turnEnd.length);
     await user.click(toggle());

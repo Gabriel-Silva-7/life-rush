@@ -1,0 +1,165 @@
+{
+  "source": "provisional",
+  "note": "Números PROVISÓRIOS, ainda em ajuste. Lido pelo servidor de contas (XP) e pelo jogo (critérios das conquistas). Nada disto muda as regras da partida. `end.score`: XP pela pontuação por categorias no fim (`xp` a cada `per` pontos, até `max`); `limits.maxScore` é a soma dos tetos das categorias que somam em content/scoring.json (580, com as que ainda estão “em breve”).",
+  "week": {
+    "base": 10,
+    "perItem": 2,
+    "max": 16,
+    "mealsRequired": 3,
+    "items": [
+      "meals",
+      "leisure",
+      "noBurnout",
+      "noHospital"
+    ]
+  },
+  "end": {
+    "finish": 50,
+    "objective": 30,
+    "place": {
+      "1": 40,
+      "2": 25,
+      "3": 15,
+      "4": 5
+    },
+    "score": {
+      "per": 20,
+      "xp": 1,
+      "max": 29
+    },
+    "minWeeksCredited": 4
+  },
+  "achievementXp": 25,
+  "level": {
+    "base": 100,
+    "step": 50
+  },
+  "titles": [
+    {
+      "minLevel": 1,
+      "name": "Recém-chegado"
+    },
+    {
+      "minLevel": 5,
+      "name": "Morador"
+    },
+    {
+      "minLevel": 10,
+      "name": "Veterano"
+    },
+    {
+      "minLevel": 20,
+      "name": "Lenda da cidade"
+    }
+  ],
+  "limits": {
+    "maxWeeksPerGame": 60,
+    "maxEventsPerMinute": 60,
+    "maxScore": 580
+  },
+  "criteria": {
+    "highScore": 400,
+    "balanced": {
+      "categories": [
+        "health",
+        "education",
+        "happiness"
+      ],
+      "minShare": 0.6
+    }
+  },
+  "achievements": [
+    {
+      "id": "first_shift",
+      "name": "Primeiro expediente",
+      "description": "Cumpra o primeiro turno de trabalho.",
+      "when": "game"
+    },
+    {
+      "id": "promoted",
+      "name": "Promovido",
+      "description": "Seja promovido no emprego.",
+      "when": "game"
+    },
+    {
+      "id": "nice_home",
+      "name": "Casa nova",
+      "description": "Mude-se para a moradia melhor.",
+      "when": "game"
+    },
+    {
+      "id": "car_owner",
+      "name": "Motorista",
+      "description": "Compre o carro.",
+      "when": "game"
+    },
+    {
+      "id": "bus_pass",
+      "name": "Passageiro frequente",
+      "description": "Compre o passe de ônibus.",
+      "when": "game"
+    },
+    {
+      "id": "full_fridge",
+      "name": "Geladeira cheia",
+      "description": "Deixe a geladeira cheia.",
+      "when": "game"
+    },
+    {
+      "id": "secret_goal",
+      "name": "Missão cumprida",
+      "description": "Cumpra o objetivo secreto.",
+      "when": "end"
+    },
+    {
+      "id": "first_place",
+      "name": "No topo",
+      "description": "Termine a partida em 1º lugar.",
+      "when": "end"
+    },
+    {
+      "id": "clean_run",
+      "name": "Fôlego de ferro",
+      "description": "Termine sem esgotamento e sem hospital.",
+      "when": "end"
+    },
+    {
+      "id": "never_broke",
+      "name": "Contas em dia",
+      "description": "Vire todas as semanas com o dinheiro total (em mão + no banco − dívida) maior ou igual a zero.",
+      "when": "end"
+    },
+    {
+      "id": "well_rounded",
+      "name": "Vida equilibrada",
+      "description": "Termine com 60% ou mais do teto de pontos em Saúde, Educação e Felicidade (48 de 80 em cada).",
+      "when": "end"
+    },
+    {
+      "id": "high_score",
+      "name": "Placar alto",
+      "description": "Termine a partida com 400 pontos ou mais.",
+      "when": "end"
+    },
+    {
+      "id": "maxed_category",
+      "name": "Teto batido",
+      "description": "Termine com o teto de pontos em alguma categoria.",
+      "when": "end"
+    },
+    {
+      "id": "calm_finish",
+      "name": "Cabeça fria",
+      "description": "Termine sem desconto de Estresse na pontuação.",
+      "when": "end"
+    }
+  ],
+  "pendingAchievements": [
+    {
+      "id": "long_game",
+      "name": "Maratonista",
+      "description": "Termine uma partida de 24 semanas ou mais.",
+      "blockedBy": "A duração da partida ainda não está no estado do jogo (feat/duracao-selecionavel); hoje toda partida tem 12 semanas."
+    }
+  ]
+}

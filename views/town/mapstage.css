@@ -1,0 +1,36 @@
+/* Palco do mapa: a área visível prende os gestos (o navegador não rola nem amplia a página por cima do mapa). */
+.map-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Contêiner da câmera: as camadas ficam no espaço do mapa e só ele recebe o translate + scale. */
+.map-camera {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  --cam-inv: 1;
+}
+
+.map-camera[data-moving] {
+  will-change: transform;
+}
+
+.map-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.map-sprite {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}

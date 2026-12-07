@@ -1,9 +1,10 @@
+import { scoreCategories } from "../rules";
 import type { ScoreBreakdown } from "../rules";
 import type { GameStats } from "./sim";
 
-const categories = ["money", "education", "happiness", "health"] as const;
+const categories = scoreCategories.filter((category) => category.active && !category.penalty).map((category) => category.id);
 
-type Sample = Omit<ScoreBreakdown, "objective"> & {
+type Sample = ScoreBreakdown & {
   readonly won: boolean;
 };
 
@@ -28,7 +29,7 @@ function describeScores(samples: readonly Sample[]) {
   });
   return {
     categories: Object.fromEntries(metrics),
-    stressPenalty: mean(samples.map((sample) => sample.stressPenalty)),
+    stressPenalty: mean(samples.map((sample) => -sample.stress)),
   };
 }
 
@@ -63,6 +64,6 @@ export function economySummary(runs: readonly GameStats[]) {
     objectiveByType: Object.fromEntries([...objectives].map(([id, count]) => [id, count.done / count.total])),
     stressMean: mean(stress),
     stressP90: stress[Math.ceil(stress.length * 0.9) - 1],
-    stressPenaltyRate: runs.flatMap((run) => run.final.result!.ranking).filter((row) => row.breakdown.stressPenalty > 0).length / players.length,
+    stressPenaltyRate: runs.flatMap((run) => run.final.result!.ranking).filter((row) => row.breakdown.stress < 0).length / players.length,
   };
 }

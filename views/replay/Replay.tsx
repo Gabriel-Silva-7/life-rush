@@ -1,0 +1,259 @@
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import type { ComponentType, Ref } from "react";
+import { bankOps, bankPlaceId, offersAt } from "../../rules";
+import type { GameView, TurnRecord, TurnStep } from "../../rules";
+import { destinationsFor } from "../../viewkit";
+import type { StageProps } from "../../viewkit";
+import { placeLabel } from "../../viewkit/describe";
+import type { LabelResolver } from "../../viewkit/describe";
+import { replayTiming, shirtOf, stepDurations, stepText, travelKind, turnLines } from "../../viewkit/replay";
+import type { ReplayTiming } from "../../viewkit/replay";
+import { bankOpText } from "../../viewkit/venues";
+import type { WalkAnim } from "../../viewkit/walk";
+import { Modal } from "../flow/Flow";
+import { useFeedback } from "../feedback/FeedbackLayer";
+import { PlaceGlyph, StatIcon } from "../town/icons";
+import { PlayerPortrait } from "../town/PlayerPortrait";
+import "../../src/prototype.css";
+import "../town/menu.css";
+import "../flow/flow.css";
+import "../hotseat/hotseat.css";
+import "./replay.css";
+
+// A vez de outro jogador, reproduzida: o boneco anda pela cidade com a mesma animação de viagem, o menu do lugar abre, a
+// ação escolhida fica em destaque e dispara o mesmo retorno (som e animação) da jogada do humano. Só lê a gravação
+// (`TurnRecord`, já na versão pública quando é de outro humano): nada aqui muda o jogo nem gasta horas de ninguém.
+
+export interface ReplayProps {
+  /** As vezes a mostrar, na ordem (já na versão pública). */
+  readonly turns: readonly TurnRecord[];
+  /** A vista da cidade (mapa); `null` = sem mapa, só a lista. */
+  readonly Stage: ComponentType<StageProps> | null;
+  /** Monta a projeção neutra que o mapa desenha (o boneco num lugar; nada de jogador nenhum). */
+  readonly stageView: (placeId: string) => GameView;
+  /** Movimento reduzido: sem animação, só a lista do que cada um fez. */
+  readonly reduced: boolean;
+  readonly labelOf?: LabelResolver;
+  /** Título curto do que está sendo visto (“Vez dos outros”, “Última vez”). */
+  readonly kicker: string;
+  readonly onDone: () => void;
+  readonly timing?: ReplayTiming;
+}
+
+const noop = () => undefined;
+const NO_EVENTS = [] as const;
+
+/** Onde o boneco está antes do passo `index` (a chegada da última viagem anterior). */
+function placeBefore(turn: TurnRecord, index: number): string {
+  let at = turn.startPlaceId;
+  for (const step of turn.steps.slice(0, index)) if (step.kind === "travel") at = step.to;
+  return at;
+}
+
+const kindLabel = (turn: TurnRecord) => (turn.kind === "bot" ? "bot" : "humano");
+
+export function Replay({ turns, Stage, stageView, reduced, labelOf, kicker, onDone, timing = replayTiming }: ReplayProps) {
+  // Sem mapa ou com movimento reduzido: direto para a lista de todas as vezes.
+  if (reduced || !Stage) return <ReplayList turns={turns} labelOf={labelOf} kicker={kicker} onDone={onDone} />;
+  return <ReplayWatch turns={turns} Stage={Stage} stageView={stageView} labelOf={labelOf} kicker={kicker} onDone={onDone} timing={timing} />;
+}
+
+/** Lista do que cada um fez (movimento reduzido, sem mapa). Uma tela só, um botão. */
+function ReplayList({ turns, labelOf, kicker, onDone }: Pick<ReplayProps, "turns" | "labelOf" | "kicker" | "onDone">) {
+  const title = turns.length === 1 ? `Vez de ${turns[0].name}` : "O que os outros fizeram";
+  return (
+    <div className="proto hs-screen rp-list-screen" data-screen="replay-list">
+      <Modal id="replay-list" kicker={kicker} title={title} onEscape={onDone} footer={<button type="button" className="pm-back rp-done" onClick={onDone}>Continuar</button>}>
+        {turns.map((turn) => <TurnList key={`${turn.player}:${turn.week}`} turn={turn} labelOf={labelOf} heading={turns.length > 1} />)}
+      </Modal>
+    </div>
+  );
+}
+
+function TurnList({ turn, labelOf, heading }: { turn: TurnRecord; labelOf?: LabelResolver; heading: boolean }) {
+  return (
+    <section className="rp-turn" data-player={turn.player} data-masked={turn.masked ? "true" : undefined}>
+      {heading && <h4>{turn.name} <small>({kindLabel(turn)}, semana {turn.week})</small></h4>}
+      <ol className="rp-lines">
+        {turnLines(turn, labelOf).map((line, index) => <li key={index}>{line}</li>)}
+      </ol>
+      {turn.masked && <p className="fl-small rp-masked">Dinheiro e evento pessoal de outro humano não aparecem.</p>}
+    </section>
+  );
+}
+
+function ReplayWatch({ turns, Stage, stageView, labelOf, kicker, onDone, timing }: Omit<ReplayProps, "reduced" | "Stage" | "timing"> & { Stage: ComponentType<StageProps>; timing: ReplayTiming }) {
+  const [index, setIndex] = useState(0);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [speed, setSpeed] = useState(timing.speeds[0] ?? 1);
+  const [summary, setSummary] = useState(false);
+  const [walk, setWalk] = useState<WalkAnim | null>(null);
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
+  const walkId = useRef(0);
+  const card = useRef<HTMLElement>(null);
+  const feedback = useFeedback();
+  const turn = turns[index];
+  const durations = useMemo(() => stepDurations(turn, "cidade", timing), [turn, timing]);
+  const step: TurnStep | undefined = summary ? undefined : turn.steps[stepIndex];
+  const at = summary ? placeBefore(turn, turn.steps.length) : placeBefore(turn, stepIndex);
+
+  // Cada passo: anima (viagem), dispara o retorno (resultado e banco) e agenda o próximo na velocidade escolhida.
+  useEffect(() => {
+    if (summary || !step) return;
+    const ms = Math.max(1, Math.round(durations[stepIndex] / speedRef.current));
+    if (step.kind === "travel") {
+      setWalk({ id: ++walkId.current, from: step.from, to: step.to, startedAt: performance.now(), durationMs: ms, kind: travelKind(step), reduced: false });
+    } else {
+      setWalk(null);
+    }
+    if (step.kind === "result" || step.kind === "bank") {
+      // Uma cópia do evento: o mesmo passo visto de novo volta a tocar o som.
+      const chosen = card.current?.querySelector('[data-chosen="true"]') ?? card.current ?? null;
+      feedback.fire({ events: [{ ...step.event }], player: turn.player, before: null, origin: chosen });
+    }
+    const timer = window.setTimeout(() => {
+      if (stepIndex + 1 < turn.steps.length) setStepIndex(stepIndex + 1);
+      else finish();
+    }, ms);
+    return () => window.clearTimeout(timer);
+  }, [index, stepIndex, summary]);
+
+  function finish() {
+    setWalk(null);
+    setSummary(true);
+  }
+
+  function next() {
+    if (index + 1 >= turns.length) {
+      onDone();
+      return;
+    }
+    setIndex(index + 1);
+    setStepIndex(0);
+    setSummary(false);
+  }
+
+  const view = stageView(at);
+  const destinations = destinationsFor(view);
+  const name = (id: string) => placeLabel(id, labelOf);
+  const caption = step ? stepText(step, turn, labelOf) : "Fim da vez.";
+  const remaining = turns.length - index - 1;
+
+  return (
+    <div className="proto rp" data-view="cidade" data-screen="replay" data-player={turn.player} data-step={step?.kind ?? "summary"}>
+      <section className="proto-stage" aria-label={`Mapa: vez de ${turn.name}`} inert>
+        <Suspense fallback={<p className="proto-loading" role="status">Carregando vista…</p>}>
+          <Stage state={view} events={NO_EVENTS} destinations={destinations} dispatch={noop} walk={walk} outfit="b" selectedId={null} onSelect={noop} />
+        </Suspense>
+      </section>
+
+      <header className="rp-band" aria-label={`Vez de ${turn.name}`}>
+        <PlayerPortrait outfit="b" shirt={shirtOf(turn.player)} decorative className="rp-portrait" />
+        <div className="rp-who">
+          <p className="pm-kicker">{kicker} · semana {turn.week}{turns.length > 1 ? ` · ${index + 1} de ${turns.length}` : ""}</p>
+          <h2>Vez de {turn.name} <small>({kindLabel(turn)})</small></h2>
+          <p className="rp-caption" role="status" aria-live="polite">{caption}</p>
+        </div>
+        <ReplayTargets masked={turn.masked} />
+        <div className="rp-controls" role="group" aria-label="Controles do replay">
+          {timing.speeds.map((value) => (
+            <button key={value} type="button" className="rp-speed" aria-pressed={speed === value} disabled={summary} onClick={() => setSpeed(value)}>
+              {value}x
+            </button>
+          ))}
+          <button type="button" className="rp-skip" disabled={summary} onClick={finish}>Pular</button>
+        </div>
+      </header>
+
+      {step && (step.kind === "open" || step.kind === "choose" || step.kind === "result" || step.kind === "bank") && (
+        <PlaceCard ref={card} placeId={step.kind === "open" || step.kind === "choose" ? step.placeId : step.kind === "result" ? step.event.placeId : at} step={step} name={name} who={turn.name} />
+      )}
+      {step?.kind === "event" && <EventCard ref={card} text={caption} who={turn.name} />}
+
+      {summary && (
+        <Modal
+          id="replay-summary"
+          kicker={`Vez de ${turn.name} · semana ${turn.week}`}
+          title="Resumo da vez"
+          onEscape={next}
+          footer={
+            <>
+              {remaining > 0 && <button type="button" className="rp-skip-all" onClick={onDone}>Pular todos</button>}
+              <button type="button" className="pm-back rp-done" onClick={next}>{remaining > 0 ? `Próximo: ${turns[index + 1].name}` : "Continuar"}</button>
+            </>
+          }
+        >
+          <TurnList turn={turn} labelOf={labelOf} heading={false} />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Onde os números do retorno pousam durante o replay: os mesmos alvos do HUD (mão, banco, dívida e atributos), só com o
+ * nome, sem valor. Na vez de outro humano não há alvo de dinheiro (os números de dinheiro nem existem).
+ */
+function ReplayTargets({ masked }: { masked: boolean }) {
+  const stats = ["health", "education", "happiness", "stress"] as const;
+  return (
+    <ul className="rp-targets" aria-hidden="true">
+      {!masked && (["cash", "bank", "debt"] as const).map((key) => <li key={key} className="rp-target" data-wallet={key}>{key === "cash" ? "Mão" : key === "bank" ? "Banco" : "Dívida"}</li>)}
+      {stats.map((key) => <li key={key} className="ts-meter rp-target" data-stat={key}><StatIcon kind={key} size={18} /></li>)}
+    </ul>
+  );
+}
+
+interface CardProps {
+  readonly placeId: string;
+  readonly step: Extract<TurnStep, { kind: "open" | "choose" | "result" | "bank" }>;
+  readonly name: (id: string) => string;
+  readonly who: string;
+}
+
+/** O menu do lugar como o outro o viu: as ações do lugar, a escolhida em destaque. Sem preço, mão ou bloqueios de ninguém. */
+const PlaceCard = ({ ref, placeId, step, name, who }: CardProps & { ref: Ref<HTMLElement> }) => {
+  const chosenKey = step.kind === "choose" ? `${step.actionId}:${step.jobId ?? ""}` : step.kind === "result" ? `${step.event.actionId}:${step.event.jobId ?? ""}` : null;
+  // O banco não tem ações do catálogo: o menu dele são as quatro operações.
+  const items = placeId === bankPlaceId
+    ? bankOps.map((op) => ({ key: `bank:${op}`, label: bankOpText(op).label, chosen: step.kind === "bank" && step.event.op === op }))
+    : offersAt(placeId).map((offer) => {
+        const key = `${offer.actionId}:${offer.job ?? ""}`;
+        return { key, label: offer.label, chosen: key === chosenKey };
+      });
+  return (
+    <section ref={ref} className="place-menu rp-card" data-place={placeId} aria-label={`Menu de ${name(placeId)} na vez de ${who}`}>
+      <header className="pm-head">
+        <span className="pm-glyph"><PlaceGlyph id={placeId} size={34} /></span>
+        <div className="pm-title">
+          <p className="pm-kicker">{who} em</p>
+          <h3>{name(placeId)}</h3>
+        </div>
+      </header>
+      {items.length > 0 ? (
+        <ul className="rp-offers">
+          {items.map((item) => (
+            <li key={item.key} className="rp-offer" data-chosen={item.chosen ? "true" : undefined} aria-current={item.chosen ? "true" : undefined}>
+              {item.label}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="rp-empty">Visita sem ação.</p>
+      )}
+    </section>
+  );
+};
+
+const EventCard = ({ ref, text, who }: { ref: Ref<HTMLElement>; text: string; who: string }) => (
+  <section ref={ref} className="place-menu rp-card" data-card="event" aria-label={`Evento da semana de ${who}`}>
+    <header className="pm-head">
+      <div className="pm-title">
+        <p className="pm-kicker">Abertura da semana</p>
+        <h3>{who} respondeu</h3>
+      </div>
+    </header>
+    <p className="rp-offer" data-chosen="true">{text}</p>
+  </section>
+);

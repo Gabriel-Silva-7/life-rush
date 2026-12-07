@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import map from "../content/map.json";
 import { describeEvent, effectLabels } from "../viewkit/describe";
-import { FRIDGE_PLACES, interiorStage, placeNotice, venueById, venueKind, venueText, visibleOffers } from "../viewkit/venues";
-import { findOffer, step, viewFor } from "../rules";
+import { FRIDGE_PLACES, destinationSummary, interiorStage, offerTag, placeNotice, venueById, venueKind, venueText, visibleOffers } from "../viewkit/venues";
+import { devText } from "./dev-text";
+import { findOffer, offersAt, step, viewFor } from "../rules";
 import type { Equipment, GameState, Housing, PlayerState } from "../rules";
-import { at, fresh, me, patch } from "./helpers";
+import { at, fresh, housing, me, patch } from "./helpers";
 
 describe("conteúdo dos 20 destinos", () => {
   it("todo lugar tem identidade curta e nenhum sobra", () => {
@@ -22,11 +23,9 @@ describe("conteúdo dos 20 destinos", () => {
     expect(venueKind("shopping")).toBe("store");
     expect(venueKind("agencia")).toBe("actions");
     expect(venueKind("cinema")).toBe("visit");
-    expect(venueById.agencia.future).toMatch(/mínimo de carreira/);
     for (const place of map.places) {
-      if (venueKind(place.id) === "visit") expect(venueById[place.id].future, place.id).toBeTruthy();
+      if (venueKind(place.id) === "visit") expect(venueById[place.id].about, place.id).toBeTruthy();
     }
-    expect(venueById.home.future).toMatch(/moradia/);
     expect([...FRIDGE_PLACES].sort()).toEqual(["cobertura", "home", "mercado"]);
   });
 
@@ -39,7 +38,7 @@ describe("conteúdo dos 20 destinos", () => {
 });
 
 const game = (eq: Partial<Equipment> = {}, tier: Housing["tier"] = "couch", extra: Partial<PlayerState> = {}): GameState =>
-  patch(fresh(1), { equipment: { fridge: false, bed: false, luxuryBed: false, ...eq }, housing: { tier, rentDueIn: 4 }, ...extra });
+  patch(fresh(1), { equipment: { fridge: false, bed: false, luxuryBed: false, ...eq }, housing: housing(tier, 4), ...extra });
 
 describe("estágios do interior (apartamento e cobertura)", () => {
   it("apartamento: quatro combinações independentes de geladeira e cama, uma arte por vez", () => {
@@ -96,9 +95,9 @@ describe("o que o menu lista e avisa", () => {
     expect(ids(game({ fridge: true }, "nice"), "cobertura")).toEqual(["rest", "cook", "move_nice"]);
   });
 
-  it("a loja lista os três bens e o Mercado a comida e o turno de repositor (job do #5), sempre", () => {
-    expect(ids(game(), "shopping")).toEqual(["buy_fridge", "buy_bed", "buy_luxury_bed"]);
-    expect(ids(game(), "mercado")).toEqual(["buy_food_small", "buy_food", "buy_food_big", "work_shift"]);
+  it("a loja lista os três bens (e o balcão de pets) e o Mercado a comida e o turno de repositor (job do #5), sempre", () => {
+    expect(ids(game(), "shopping")).toEqual(["buy_fridge", "buy_bed", "buy_luxury_bed", "buy_pet_gato", "buy_pet_cachorro", "buy_pet_calopsita", "buy_pet_tartaruga"]);
+    expect(ids(game(), "mercado")).toEqual(["buy_food_small", "buy_food", "buy_food_big", "odd_job", "work_shift"]);
   });
 
   it("avisos indicam onde conseguir o que falta", () => {
@@ -116,9 +115,9 @@ describe("texto dos eventos de ação", () => {
     const start = patch(at(fresh(1), "mercado"), { equipment: { fridge: true, bed: false, luxuryBed: false } });
     const done = step(start, { type: "DoAction", placeId: "mercado", actionId: "buy_food" });
     expect(describeEvent(done.events[0], viewFor(done.state, 0))).toBe("Cesta da semana: −1 h, −$30, geladeira +4 (agora 4/14).");
-    const poor = patch(start, { money: 10 });
+    const poor = patch(start, { cash: 10 });
     const refused = step(poor, { type: "DoAction", placeId: "mercado", actionId: "buy_food" });
-    expect(describeEvent(refused.events[0], viewFor(refused.state, 0))).toBe("Nada mudou. Faltam $20.");
+    expect(describeEvent(refused.events[0], viewFor(refused.state, 0))).toBe("Nada mudou. Falta dinheiro em mão: faltam $20.");
     expect(effectLabels(findOffer("home", "rest")!)).toEqual([]); // o descanso mostra os efeitos do nível do sono
     // sem geladeira: a cesta é recusada com explicação e indicação de como comprar
     const noFridge = step(at(fresh(1), "mercado"), { type: "DoAction", placeId: "mercado", actionId: "buy_food" });
@@ -139,5 +138,79 @@ describe("texto dos eventos de ação", () => {
     expect(describeEvent(walked.events[0], viewFor(walked.state, 0))).toBe("Você foi de Casa para Mercado. Custo: 1 h (−1 h pelo sono).");
     const mattress = step(game(), { type: "DoAction", placeId: "home", actionId: "rest" });
     expect(describeEvent(mattress.events[0], viewFor(mattress.state, 0))).toMatch(/colchão no chão, sem bônus de tempo/);
+  });
+});
+
+describe("subtítulo da lista de Destinos", () => {
+  const summary = (id: string, state: GameState = game()) => destinationSummary(viewFor(state, state.turn), id);
+
+  it("deriva o tipo de cada ação dos dados dela", () => {
+    const tag = (placeId: string, actionId: string) => offerTag(offersAt(placeId).find((offer) => offer.actionId === actionId)!);
+    expect(tag("agencia", "apply_job")).toBe("trabalho");
+    expect(tag("fastfood", "work_shift")).toBe("trabalho");
+    expect(tag("fastfood", "eat_fast")).toBe("comida");
+    expect(tag("mercado", "buy_food")).toBe("comida");
+    expect(tag("home", "cook")).toBe("comida");
+    expect(tag("home", "rest")).toBe("moradia");
+    expect(tag("cobertura", "move_nice")).toBe("moradia");
+    expect(tag("universidade", "study")).toBe("estudo");
+    expect(tag("parque", "walk_park")).toBe("lazer");
+    expect(tag("centro_cultural", "culture")).toBe("lazer");
+    expect(tag("academia", "train")).toBe("saude");
+    expect(tag("shopping", "buy_bed")).toBe("compras");
+    expect(tag("terminal", "buy_ticket")).toBe("transporte");
+    expect(tag("revenda", "buy_car")).toBe("transporte");
+  });
+
+  it("junta os tipos do lugar sem repetir, trabalho primeiro", () => {
+    expect(summary("agencia").text).toBe("Trabalho");
+    expect(summary("fastfood").text).toBe("Trabalho · comida");
+    expect(summary("mercado").text).toBe("Trabalho · comida");
+    expect(summary("academia").text).toBe("Trabalho · saúde");
+    expect(summary("universidade").text).toBe("Trabalho · estudo");
+    expect(summary("centro_cultural").text).toBe("Trabalho · lazer");
+    expect(summary("parque").text).toBe("Lazer · saúde");
+    expect(summary("shopping").text).toBe("Compras");
+    expect(summary("terminal").text).toBe("Transporte");
+    expect(summary("revenda").text).toBe("Transporte");
+    expect(summary("banco")).toEqual({ text: "Banco", empty: false });
+  });
+
+  it("o subtítulo não é escrito por lugar: nenhum destino guarda o seu, e todo lugar com ação ganha um", () => {
+    for (const [id, venue] of Object.entries(venueById)) expect(venue, id).not.toHaveProperty("summary");
+    for (const place of map.places) {
+      const { text, empty } = summary(place.id);
+      expect(text.length, place.id).toBeGreaterThan(0);
+      if (!empty) expect(text, place.id).toMatch(/^[A-ZÀ-Ý]/);
+    }
+  });
+
+  it("moradia e cozinha seguem o que o jogador pode usar", () => {
+    expect(summary("home").text).toBe("Moradia"); // sem geladeira, “cozinhar” não aparece
+    expect(summary("home", game({ fridge: true })).text).toBe("Comida · moradia");
+    expect(summary("cobertura").text).toBe("Moradia"); // visita: só a mudança
+    expect(summary("cobertura", game({ fridge: true }, "nice")).text).toBe("Comida · moradia");
+  });
+
+  it("o apartamento deixado para trás fica sem ações, como um lugar vazio", () => {
+    expect(summary("home", game({}, "nice"))).toEqual({ text: "Sem serviços", empty: true });
+  });
+});
+
+describe("lugares sem nenhuma ação", () => {
+  const emptyIds = ["cinema", "clinica", "padaria", "cafe", "barbearia", "floricultura", "livraria", "lavanderia"];
+
+  it("os oito lugares vazios têm o texto neutro e o estado vazio, e nenhum outro lugar (com a moradia padrão)", () => {
+    const state = game();
+    for (const place of map.places) {
+      const result = destinationSummary(viewFor(state, state.turn), place.id);
+      expect(result.empty, place.id).toBe(emptyIds.includes(place.id));
+      if (result.empty) expect(result.text).toBe("Sem serviços");
+    }
+  });
+
+  it("o texto neutro e o aviso do lugar não usam palavras de rascunho", () => {
+    expect(destinationSummary(viewFor(game(), 0), "cinema").text).not.toMatch(devText);
+    for (const id of emptyIds) expect(venueById[id].about, id).not.toMatch(devText);
   });
 });

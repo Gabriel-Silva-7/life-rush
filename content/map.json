@@ -1,10 +1,11 @@
 {
-  "version": 4,
+  "version": 6,
   "places": [
     {
       "id": "home",
       "label": "Casa",
-      "zone": 0
+      "zone": 0,
+      "building": "torre"
     },
     {
       "id": "agencia",
@@ -19,7 +20,8 @@
     {
       "id": "cobertura",
       "label": "Cobertura",
-      "zone": 0
+      "zone": 0,
+      "building": "torre"
     },
     {
       "id": "cinema",
@@ -48,7 +50,7 @@
     },
     {
       "id": "fastfood",
-      "label": "Restaurante",
+      "label": "Lanchonete",
       "zone": 2
     },
     {
@@ -100,6 +102,11 @@
       "id": "revenda",
       "label": "Revenda de carros",
       "zone": 1
+    },
+    {
+      "id": "banco",
+      "label": "Banco",
+      "zone": 2
     }
   ],
   "layout": {
@@ -203,5 +210,5 @@
       }
     ]
   },
-  "placesNote": "Zonas dos lugares novos (cobertura e seguintes) são provisórias, só para o protótipo; o custo continua 1 + |zonaA - zonaB|. A cobertura e home (apartamento) ficam na mesma zona (0). `shopping` (Loja de móveis) é o 19º lugar, zona 0 (a mesma da torre): fica numa casinha decorativa que já existia na arte, a um quarteirão da torre. `revenda` (Revenda de carros) é o 20º lugar, zona 1, noutra casinha decorativa da arte (entre a Padaria e o Restaurante, perto do Terminal). Zonas provisórias."
+  "placesNote": "Zonas dos lugares novos (cobertura e seguintes) são provisórias, só para o protótipo; o custo continua 1 + |zonaA - zonaB|. A cobertura e home (apartamento) ficam na mesma zona (0) e no mesmo prédio (`building`: \"torre\"): ir de um a outro não custa horas de deslocamento, não sofre clima e não usa ônibus nem carro. `shopping` (Loja de móveis) é o 19º lugar, zona 0 (a mesma da torre): fica numa casinha decorativa que já existia na arte, a um quarteirão da torre. `revenda` (Revenda de carros) é o 20º lugar, zona 1, noutra casinha decorativa da arte (entre a Padaria e o Restaurante, perto do Terminal). Zonas provisórias. `banco` (Banco) é o 21º lugar, zona 2, noutra casinha decorativa da arte (entre o Terminal e a Clínica). Zona provisória."
 }

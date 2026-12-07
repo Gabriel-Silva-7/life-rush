@@ -10,6 +10,7 @@ import type { GameState } from "../rules";
 import { App } from "../src/App";
 import { createSoundEngine, recipes, SOUND_STORAGE_KEY, SoundProvider } from "../viewkit/sound";
 import { makeEnv } from "./audio-doubles";
+import { acceptPass as acceptPassUi, endWeek } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -44,10 +45,9 @@ function setup(initial: GameState) {
   return { env, engine, user, oscillators, toggle, hasToggle, ...utils };
 }
 
-const acceptPass = async (user: UserEvent, name: string) =>
-  user.click(within(await screen.findByRole("dialog", { name: `Passe o aparelho para ${name}` })).getByRole("button", { name: `Sou ${name}, começar` }));
+const acceptPass = (user: UserEvent, name: string) => acceptPassUi(user, name);
 const walkToUniversity = (user: UserEvent) => user.click(screen.getByRole("button", { name: /Universidade/ }));
-const endTurn = (user: UserEvent) => user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+const endTurn = (user: UserEvent) => endWeek(user);
 
 describe("som no hot-seat (2 humanos intercalados por bots)", () => {
   it("toca para o humano que está com o aparelho, nunca para bots, e a preferência e o contexto passam de um humano para o outro", async () => {
@@ -94,6 +94,7 @@ describe("som no hot-seat (2 humanos intercalados por bots)", () => {
   });
 
   it("resumo público e passagem de nova semana não tocam nem têm botão; o fim do turno do humano toca uma vez", async () => {
+    // semana 2 na rotação: Bot (lugar 2), Jogador 3, Bot (lugar 4), Jogador 1. O Jogador 3 fecha a semana 1 e abre a 2.
     const { user, oscillators, engine, toggle, hasToggle } = setup(states.open());
     engine.noteGesture();
     await user.click(toggle());
@@ -104,8 +105,13 @@ describe("som no hot-seat (2 humanos intercalados por bots)", () => {
     const summary = await screen.findByRole("dialog", { name: /Resumo da semana 1/ });
     expect(hasToggle()).toBe(false);
     await user.click(within(summary).getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText(/Vez de/).textContent).toBe("Vez de Jogador 3");
+    expect(oscillators()).toBe(2 * recipes.turnEnd.length); // resumo: silêncio
+    await user.click(document.querySelector<HTMLElement>('.fl-choice:not([aria-disabled="true"])')!); // evento da semana 2 (escolher não toca)
+    await endTurn(user); // Jogador 3 na semana 2
+    expect(oscillators()).toBe(3 * recipes.turnEnd.length);
     await acceptPass(user, "Jogador 1");
-    expect(oscillators()).toBe(2 * recipes.turnEnd.length); // resumo e passagem: silêncio
+    expect(oscillators()).toBe(3 * recipes.turnEnd.length); // passagem: silêncio
   });
 
   it("jogada recusada (sem horas) não toca para nenhum dos humanos", async () => {
@@ -124,8 +130,10 @@ describe("som no hot-seat (2 humanos intercalados por bots)", () => {
     await endTurn(user); // Jogador 1 na semana 12: a partida segue (falta o Jogador 3)
     expect(oscillators()).toBe(recipes.turnEnd.length);
     await acceptPass(user, "Jogador 3");
+    // o aviso da última semana abre para o Jogador 3 com a chamada de abertura (uma vez)
+    expect(oscillators()).toBe(recipes.turnEnd.length + recipes.finalWeek.length);
     await endTurn(user); // Jogador 3: o bot fecha a semana 12 e a partida acaba
-    expect(oscillators()).toBe(recipes.turnEnd.length + recipes.gameEnd.length);
+    expect(oscillators()).toBe(recipes.turnEnd.length + recipes.finalWeek.length + recipes.gameEnd.length);
     expect(await screen.findByRole("dialog", { name: /Fim de jogo/ })).toBeTruthy();
   });
 });

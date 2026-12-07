@@ -214,29 +214,20 @@
 }
 
 .pm-about,
-.pm-visit,
-.pm-future,
-.pm-note {
+.pm-visit {
   margin: 0;
   font: 600 14px/1.35 var(--font-body);
 }
 
-.pm-visit,
-.pm-future {
+.pm-visit {
   padding: 0.5rem 0.65rem;
   border: 2px dashed var(--ink);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.5);
 }
 
-.pm-visit strong,
-.pm-future strong {
+.pm-visit strong {
   font-family: var(--font-display);
-}
-
-.pm-note {
-  font-size: 12px;
-  opacity: 0.75;
 }
 
 .pm-offers {
@@ -332,6 +323,12 @@
   cursor: not-allowed;
 }
 
+/* Primeiro toque de dedo: o botão fica armado (a prévia está no relógio) e o segundo toque confirma. */
+.proto .pm-do[data-armed="true"] {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
 .proto .pm-do:not([aria-disabled="true"]):hover,
 .proto .pm-back:hover {
   filter: brightness(1.06);
@@ -425,7 +422,7 @@
     align-items: stretch;
   }
 
-  .pm-offer.is-product svg {
+  .pm-offer.is-product > svg {
     display: none;
   }
 
@@ -668,4 +665,472 @@
 .pm-transport-stat[data-owned="false"] dd {
   color: #a8341f;
   font-weight: 800;
+}
+
+/* Seções do menu (Trabalho / Comer…) e vagas da Agência */
+.pm-section {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.pm-section-title {
+  margin: 0.2rem 0 0;
+  font: 600 0.95rem/1.1 var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pm-hired {
+  color: #1f6b3a;
+}
+
+.pm-hired-go {
+  display: grid;
+  gap: 0.3rem;
+  justify-items: start;
+}
+
+.proto .pm-go-there {
+  min-width: 11rem;
+  padding: 0 1rem;
+}
+
+.pm-confirm {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: #ffe4d6;
+}
+
+.pm-offer-info .pm-confirm p {
+  margin: 0;
+  font: 800 13px/1.35 var(--font-body);
+}
+
+.pm-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.proto .pm-confirm-go,
+.proto .pm-confirm-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 6.5rem;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  font: 600 15px/1.1 var(--font-display);
+  text-align: center;
+}
+
+.proto .pm-confirm-go {
+  background: var(--coral);
+  color: #fff;
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+.proto .pm-confirm-cancel {
+  background: #fff9e6;
+  color: var(--ink);
+}
+
+.proto .pm-confirm-go:focus-visible,
+.proto .pm-confirm-cancel:focus-visible,
+.proto .pm-go-there:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Banco: cada operação tem um campo de valor e um botão de máximo. */
+.pm-offer.is-bank {
+  background: #f1f6ff;
+}
+
+.pm-bank-field {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.pm-bank-field label {
+  font: 700 12px/1 var(--font-body);
+}
+
+.pm-bank-field input {
+  width: 6.5rem;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: 600 16px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-bank-field input:focus-visible,
+.pm-bank-max:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.pm-bank-max {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: #f7d99a;
+  color: var(--ink);
+  font: 700 13px/1 var(--font-body);
+  cursor: pointer;
+}
+
+.pm-wallet-money[data-wallet="debt"] {
+  background: #ffe3dc;
+}
+
+.pm-wallet-money[data-wallet="bank"] {
+  background: #e3efff;
+}
+
+/* Anula o `li button` global da vista Null para o botão de máximo. */
+.proto .pm-bank-max {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 3.4rem;
+}
+
+.pm-bank-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+@media (max-width: 760px) {
+  .pm-bank-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+  }
+}
+
+/* Balcão de pets (dentro do Shopping) */
+.pm-pet-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  font-size: 40px;
+  line-height: 1;
+}
+
+.pm-pet-notice {
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  border: 2px dashed #3b2a20;
+  border-radius: 10px;
+  background: #fff3c4;
+  font: 700 13px/1.35 var(--font-body);
+}
+
+/* Banca do Zoeiro (balcão dentro do Terminal). */
+.pm-prank-rules {
+  margin: 0;
+  padding: 0.4rem 0.6rem 0.4rem 1.4rem;
+  border: 2px dashed #3b2a20;
+  border-radius: 10px;
+  background: #ffe7f0;
+  font: 600 13px/1.35 var(--font-body);
+}
+
+.pm-prank-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pm-prank-target {
+  min-height: 44px;
+  padding: 0.3rem 0.7rem;
+  border: 2px solid #3b2a20;
+  border-radius: 999px;
+  background: #fffaf0;
+  font: 700 14px/1.2 var(--font-body);
+  color: #3b2a20;
+  cursor: pointer;
+}
+
+.pm-prank-target[aria-checked="true"] {
+  background: #3b2a20;
+  color: #fffaf0;
+}
+
+.pm-prank-target[aria-checked="true"]::before {
+  content: "✓ ";
+}
+
+.pm-prank-price,
+.pm-prank-note {
+  margin: 0.2rem 0 0;
+  font: 600 12px/1.35 var(--font-body);
+  color: #5a4636;
+}
+
+.pm-prank-place {
+  display: block;
+  margin-top: 0.3rem;
+  font: 700 13px/1.3 var(--font-body);
+}
+
+.pm-prank-place select {
+  min-height: 36px;
+  margin-left: 0.2rem;
+  border: 2px solid #3b2a20;
+  border-radius: 8px;
+  background: #fffaf0;
+  font: inherit;
+}
+
+/* --- Prévia de ação: botão “i”, efeitos com seta e o cartão com horas, dinheiro, efeitos e requisitos --- */
+.pm-act {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.proto .pm-info {
+  display: grid;
+  flex: none;
+  place-content: center;
+  place-items: center;
+  min-height: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: #fff9e6;
+  color: var(--ink);
+  font: 700 19px/1 var(--font-display);
+}
+
+.proto .pm-info[aria-expanded="true"] {
+  background: var(--sea);
+  color: #fff;
+}
+
+.proto .pm-info:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* O toque longo abre a prévia: sem seleção de texto nem menu do sistema sobre o botão. */
+.proto .pm-do {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.pm-chip.is-effect[data-tone="good"] {
+  background: #c9efd4;
+}
+
+.pm-chip.is-effect[data-tone="bad"] {
+  background: #ffd6cc;
+}
+
+.pm-preview {
+  grid-column: 1 / -1;
+}
+
+.ap {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.55rem 0.65rem;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #fffdf5;
+  box-shadow: 0 3px 0 var(--sea);
+  font: 700 13px/1.3 var(--font-body);
+}
+
+.ap-title {
+  margin: 0;
+  font: 600 0.95rem/1.15 var(--font-display);
+}
+
+.ap-cost {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.ap-cost .week-clock {
+  --wc-size: 44px;
+}
+
+.ap-numbers {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.ap-numbers > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.4rem;
+}
+
+.ap-numbers dt {
+  min-width: 4.6rem;
+  opacity: 0.75;
+}
+
+.ap-numbers dd {
+  margin: 0;
+  font: 800 14px/1.3 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-numbers small {
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.ap-effects,
+.ap-reqs {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ap-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ap-effect {
+  padding: 1px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #f7d99a;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-effect[data-tone="good"] {
+  background: #c9efd4;
+}
+
+.ap-effect[data-tone="bad"] {
+  background: #ffd6cc;
+}
+
+.ap-req {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+}
+
+/* Selo do requisito: o caractere (✅/❌) fica no texto; o desenho é feito aqui para sair igual em qualquer aparelho,
+   mesmo sem fonte de emoji. O significado nunca depende só dele: a linha sempre diz o que é preciso. */
+.ap-req-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 6px;
+  font-size: 0;
+  line-height: 1;
+  transform: translateY(3px);
+}
+
+.ap-req-mark::before {
+  color: #fff;
+  font: 900 13px/1 var(--font-body);
+}
+
+.ap-req[data-ok="true"] .ap-req-mark {
+  background: #2f9e5a;
+}
+
+.ap-req[data-ok="true"] .ap-req-mark::before {
+  content: "✓";
+}
+
+.ap-req[data-ok="false"] .ap-req-mark {
+  background: #c4412c;
+}
+
+.ap-req[data-ok="false"] .ap-req-mark::before {
+  content: "✕";
+}
+
+.ap-req[data-ok="true"] {
+  color: #1f6b3a;
+}
+
+.ap-req[data-ok="false"] {
+  color: #a8341f;
+}
+
+/* Telas largas com mouse: a prévia flutua sob a linha (passar o mouse de uma ação para outra não empurra a lista). */
+@media (hover: hover) and (min-width: 761px) {
+  .pm-offer {
+    position: relative;
+  }
+
+  .pm-preview {
+    position: absolute;
+    z-index: 4;
+    top: calc(100% - 6px);
+    right: 0.5rem;
+    width: min(25rem, calc(100% - 1rem));
+    min-width: min(17rem, calc(100vw - 3rem));
+  }
+}
+
+/* Telefone: alvo de toque de 44 px no “i”, e o botão de ação ocupa o resto da linha. */
+@media (max-width: 760px) {
+  .proto .pm-info {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pm-act {
+    width: 100%;
+  }
+
+  .proto .pm-act .pm-do {
+    flex: 1;
+    width: auto;
+  }
+
+  .pm-offers.is-shop .pm-act {
+    width: auto;
+  }
+}
+
+.proto .pm-offers.is-shop .pm-act {
+  align-self: end;
+}
+
+.proto .pm-offers.is-shop .pm-act .pm-do {
+  flex: 1;
 }

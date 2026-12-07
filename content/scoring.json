@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "note": "Pontuação por categoria. Toda conta é inteira e arredonda para baixo. `max` é o teto da categoria; o total possível mostrado soma só os tetos das categorias ativas. `how` é o texto da tela “Como se ganha”. A penalidade de Estresse desconta do total.",
+  "order": ["money", "health", "education", "happiness", "career", "home", "punctuality", "missions", "role", "pet", "stress"],
+  "categories": {
+    "money": {
+      "label": "Dinheiro",
+      "active": true,
+      "per": 20,
+      "points": 1,
+      "max": 90,
+      "how": "1 ponto a cada $20 que você tem (em mão + no banco − dívida), até 90 pontos ($1.800)."
+    },
+    "health": {
+      "label": "Saúde",
+      "active": true,
+      "per": 5,
+      "points": 4,
+      "max": 80,
+      "how": "4 pontos a cada 5 de Saúde. Com Saúde 100, 80 pontos."
+    },
+    "education": {
+      "label": "Educação",
+      "active": true,
+      "per": 5,
+      "points": 4,
+      "max": 80,
+      "how": "4 pontos a cada 5 de Educação. Com Educação 100, 80 pontos."
+    },
+    "happiness": {
+      "label": "Felicidade",
+      "active": true,
+      "per": 5,
+      "points": 4,
+      "max": 80,
+      "how": "4 pontos a cada 5 de Felicidade. Com Felicidade 100, 80 pontos."
+    },
+    "career": {
+      "label": "Carreira",
+      "active": true,
+      "perLevel": 15,
+      "promotion": 15,
+      "maxLevel": 3,
+      "max": 60,
+      "how": "15 pontos por nível do cargo (nível 1: Atendente e Repositor; nível 2: Instrutor e Monitor; nível 3: Produtor) e +15 se você foi promovido."
+    },
+    "home": {
+      "label": "Casa",
+      "active": true,
+      "housing": { "couch": 0, "cheap": 10, "nice": 20 },
+      "perItem": 4,
+      "itemsMax": 20,
+      "max": 40,
+      "how": "Moradia: Quarto 0, Kitnet 10, Cobertura 20. Mais 4 pontos por item de casa, até 20. Sem-teto conta 0, e itens bloqueados pelo despejo não contam."
+    },
+    "punctuality": {
+      "label": "Pontualidade",
+      "active": true,
+      "perRent": 10,
+      "rents": 3,
+      "max": 30,
+      "how": "10 pontos por aluguel pago em dia (são 3 na partida): pago em casa na semana do vencimento ou cobrado na virada sem multa."
+    },
+    "missions": {
+      "label": "Missões",
+      "active": true,
+      "objective": 20,
+      "perGlobal": 10,
+      "globals": 3,
+      "globalsActive": false,
+      "max": 50,
+      "how": "20 pontos pelo seu objetivo secreto e 10 por missão global que você vencer (são 3, quando as missões globais existirem)."
+    },
+    "role": {
+      "label": "Papel",
+      "active": true,
+      "max": 40,
+      "how": "Pontos do papel que você escolheu no começo da partida, até 40. Cada papel diz o que dá ponto."
+    },
+    "pet": {
+      "label": "Pet",
+      "active": true,
+      "max": 30,
+      "how": "Pet do Only Patinhas (no Shopping): 3 pontos por semana que termina com o pet de humor 3 e 1 ponto com humor 2, até 30. Sem cuidado o humor cai; com humor 0 o pet vai morar com a vizinha e para de pontuar."
+    },
+    "stress": {
+      "label": "Estresse",
+      "active": true,
+      "penalty": true,
+      "threshold": 10,
+      "per": 2,
+      "points": 1,
+      "max": 45,
+      "how": "Perde 1 ponto a cada 2 de Estresse acima de 10, até −45."
+    }
+  }
+}

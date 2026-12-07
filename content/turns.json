@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "note": "Ordem do turno e regras da última semana. `rotation`: a cada semana a ordem gira um lugar a partir da ordem inicial dos lugares (semana 1: 1, 2, 3, 4; semana 2: 2, 3, 4, 1; e assim por diante). `finalWeek.order` = `standings`: na última semana da partida (`weeks` em balance.json) a ordem segue o placar provisório do começo da semana, com o líder primeiro e o último colocado por último. Empate no placar: mais dinheiro (mão mais banco, menos dívida), depois mais Saúde, depois a posição que o jogador teria na rotação daquela semana.",
+  "rotation": true,
+  "finalWeek": {
+    "order": "standings"
+  }
+}

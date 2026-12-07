@@ -59,14 +59,14 @@ describe("passe de ônibus: compra", () => {
     expect(bought.events).toEqual([
       expect.objectContaining({ type: "ActionDone", player: 0, actionId: "buy_pass", hours: 0, pass: 3, deltas: expect.objectContaining({ money: -48 }) }),
     ]);
-    expect(me(bought.state).money).toBe(me(start).money - 48);
+    expect(me(bought.state).cash).toBe(me(start).cash - 48);
     expect(me(bought.state).transport.pass).toBe(3);
     expect(me(bought.state).hours).toBe(me(start).hours);
     expect(me(bought.state).transport.ticket).toBe(false);
   });
 
   it("saldo insuficiente recusa sem mutação (dinheiro, horas, passe, bilhete e carga de sono)", () => {
-    const start = withTransport(at(fresh(1), "terminal", { money: 47, restBonus: simple() }), { ticket: true });
+    const start = withTransport(at(fresh(1), "terminal", { cash: 47, restBonus: simple() }), { ticket: true });
     const result = step(start, { type: "DoAction", placeId: "terminal", actionId: "buy_pass" });
     expect(result.state).toBe(start);
     expect(result.events).toEqual([{ type: "ActionRejected", player: 0, placeId: "terminal", actionId: "buy_pass", reason: "insufficient_money" }]);
@@ -74,7 +74,7 @@ describe("passe de ônibus: compra", () => {
 
   it("com passe ativo (2 semanas ou mais) comprar é recusado (pass_active) sem mutação, sem empilhar", () => {
     for (const weeks of [2, 3]) {
-      const start = withTransport(at(fresh(1), "terminal", { money: 500, restBonus: simple() }), { pass: weeks, ticket: true });
+      const start = withTransport(at(fresh(1), "terminal", { cash: 500, restBonus: simple() }), { pass: weeks, ticket: true });
       expect(offerBlocker(me(start), PASS)).toBe("pass_active");
       const result = step(start, { type: "DoAction", placeId: "terminal", actionId: "buy_pass" });
       expect(result.state).toBe(start);
@@ -83,18 +83,18 @@ describe("passe de ônibus: compra", () => {
   });
 
   it("na última semana de validade a renovação reinicia a duração para o valor cheio, nunca soma", () => {
-    const start = withTransport(at(fresh(1), "terminal", { money: 500 }), { pass: 1 });
+    const start = withTransport(at(fresh(1), "terminal", { cash: 500 }), { pass: 1 });
     expect(offerBlocker(me(start), PASS)).toBeNull();
     const renewed = step(start, { type: "DoAction", placeId: "terminal", actionId: "buy_pass" });
     expect(me(renewed.state).transport.pass).toBe(3); // não 4
-    expect(me(renewed.state).money).toBe(500 - 48);
+    expect(me(renewed.state).cash).toBe(500 - 48);
     expect(renewed.events[0]).toMatchObject({ type: "ActionDone", player: 0, pass: 3 });
     // logo em seguida já está ativo de novo: sem segunda compra
     expect(offerBlocker(me(renewed.state), PASS)).toBe("pass_active");
   });
 
   it("só se compra no Terminal", () => {
-    const start = at(fresh(1), "home", { money: 500 });
+    const start = at(fresh(1), "home", { cash: 500 });
     const result = step(start, { type: "DoAction", placeId: "terminal", actionId: "buy_pass" });
     expect(result.state).toBe(start);
     expect(result.events[0]).toMatchObject({ reason: "wrong_place" });
@@ -118,9 +118,9 @@ describe("passe de ônibus: validade nas viradas de semana", () => {
   });
 
   it("vale nas semanas 1, 2 e 3 e a semana 4 volta a pagar a tarifa", () => {
-    let state = withTransport(at(fresh(1), "home"), {}, { money: 200 });
+    let state = withTransport(at(fresh(1), "home"), {}, { cash: 200 });
     state = buyPass(state).state;
-    const money = me(state).money;
+    const money = me(state).cash;
     for (let week = 1; week <= 3; week++) {
       state = at(state, "home");
       const ride = walk(state, "terminal", "bus");
@@ -129,11 +129,11 @@ describe("passe de ônibus: validade nas viradas de semana", () => {
       // No jogo integrado o fim de semana também cobra fome e hospital; o jogador come e descansa para o saldo isolar só a tarifa.
       state = endWeek(patch(ride.state, { health: 100, mealsThisWeek: 3, leisureThisWeek: 1 }));
     }
-    expect(me(state).money).toBe(money); // 3 viagens, nenhuma tarifa
+    expect(me(state).cash).toBe(money); // 3 viagens, nenhuma tarifa
     expect(state.week).toBe(4);
     const fourth = walk(at(state, "home"), "terminal", "bus");
     expect(fourth.events[0]).toMatchObject({ fare: busFare });
-    expect(me(fourth.state).money).toBe(money - busFare);
+    expect(me(fourth.state).cash).toBe(money - busFare);
   });
 
   it("zera em partida nova e a pé/carro não tocam no passe", () => {
@@ -149,7 +149,7 @@ describe("passe de ônibus: viagem", () => {
     const state = withTransport(fresh(1), { pass: 3 });
     const ride = walk(state, "terminal", "bus");
     expect(ride.events).toEqual([{ type: "Walked", player: 0, from: "home", to: "terminal", hours: 2, mode: "bus", modeSaved: 1, pass: true }]);
-    expect(me(ride.state).money).toBe(me(state).money);
+    expect(me(ride.state).cash).toBe(me(state).cash);
     expect(me(ride.state).hours).toBe(me(state).hours - 2);
     expect(me(ride.state).transport.pass).toBe(3); // usar não gasta semana
     // sem passe o mesmo trecho custa 2 h e $8: o passe não dá desconto de tempo extra
@@ -167,10 +167,10 @@ describe("passe de ônibus: viagem", () => {
   });
 
   it("saldo negativo nunca impede a viagem com passe ativo (tarifa $0)", () => {
-    const state = withTransport(at(fresh(1), "home", { money: -50 }), { pass: 2 });
+    const state = withTransport(at(fresh(1), "home", { cash: -50 }), { pass: 2 });
     const ride = walk(state, "terminal", "bus");
     expect(ride.events[0]).toMatchObject({ type: "Walked", player: 0, pass: true });
-    expect(me(ride.state).money).toBe(-50);
+    expect(me(ride.state).cash).toBe(-50);
     // com o passe vencido, o mesmo saldo recusa a tarifa
     const expired = walk(withTransport(state, { pass: 0 }), "terminal", "bus");
     expect(expired.events[0]).toMatchObject({ reason: "insufficient_money" });
@@ -180,14 +180,14 @@ describe("passe de ônibus: viagem", () => {
     const state = withTransport(fresh(1), { pass: 3, ticket: true });
     const ride = walk(state, "terminal", "bus");
     expect(me(ride.state).transport.ticket).toBe(true);
-    expect(me(ride.state).money).toBe(me(state).money);
+    expect(me(ride.state).cash).toBe(me(state).cash);
     // mesmo pedindo o bilhete ou pagar na hora: com passe ativo o passe paga e nada mais é consumido
     for (const pay of ["ticket", "cash"] as const) {
       const result = walk(state, "terminal", "bus", pay);
       expect(result.events[0]).toMatchObject({ pass: true });
       expect(result.events[0]).not.toHaveProperty("ticket");
       expect(me(result.state).transport.ticket).toBe(true);
-      expect(me(result.state).money).toBe(me(state).money);
+      expect(me(result.state).cash).toBe(me(state).cash);
     }
     // passe vencido: o bilhete pendente é usado como antes
     const expired = walk(withTransport(state, { pass: 0 }), "terminal", "bus");

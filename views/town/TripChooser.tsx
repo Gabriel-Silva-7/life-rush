@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 import type { TravelMode } from "../../rules";
-import { goLabel, goText, modeNames, quoteSavings, sleepTravelRule } from "../../viewkit/travel";
+import { chosenOption, goLabel, goText, modeNames, quoteSavings, sleepTravelRule } from "../../viewkit/travel";
 import type { TripOption, TripOptions } from "../../viewkit/travel";
 import { TransportIcon } from "./icons";
 
@@ -36,7 +36,7 @@ function costText(option: TripOption): string {
  */
 export function TripChooser({ placeName, trip, mode, onMode, onConfirm, onCancel, sleepActive, sheet, style }: TripChooserProps) {
   const go = useRef<HTMLButtonElement>(null);
-  const chosen = trip.options.find((option) => option.mode === mode && option.actionable) ?? trip.options.find((option) => option.actionable);
+  const chosen = chosenOption(trip, mode);
 
   // Enter no destino e Enter aqui = ir a pé (o padrão); as outras opções ficam logo antes, nas setas ou no Shift+Tab.
   useEffect(() => {

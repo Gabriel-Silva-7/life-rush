@@ -1,4 +1,5 @@
 import balance from "../content/balance.json";
+import { moneyOf } from "./core";
 import { drawBelow, nextRandom } from "./rng";
 import type { ObjectiveId, PlayerState } from "./types";
 
@@ -41,8 +42,8 @@ function repeatedHolder(seed: number): number {
 
 /**
  * Sorteio dos objetivos (2 amostras do PRNG, antes da semana 1): embaralhamento de Fisher–Yates dos três tipos. Os três
- * primeiros jogadores recebem os três tipos, distintos (a spec de design). A partida tem 4 participantes,
- * então o 4º repete exatamente UM dos três tipos, escolhido pela semente (`repeatedHolder`),
+ * primeiros jogadores recebem os três tipos, distintos (spec de design). A partida tem 4 participantes, então o 4º
+ * repete exatamente UM dos três tipos, escolhido pela semente (`repeatedHolder`),
  * sem gastar amostra do RNG principal. Com 3 jogadores ou menos o resultado é o de sempre.
  */
 export function assignObjectives(rngState: number, count: number): { readonly ids: readonly ObjectiveId[]; readonly rngState: number } {
@@ -66,5 +67,6 @@ export function objectiveTarget(id: ObjectiveId): ObjectiveTarget {
 /** Checagem da semana 12: valor final do atributo-alvo ≥ limiar. */
 export function objectiveMet(player: PlayerState): boolean {
   const def = objectiveDefs[player.objective.id];
-  return player[def.attribute] >= def.threshold;
+  const value = def.attribute === "money" ? moneyOf(player) : player[def.attribute];
+  return value >= def.threshold;
 }

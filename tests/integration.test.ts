@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import balance from "../content/balance.json";
+import catalog from "../content/catalog.json";
+import eventsData from "../content/events.json";
+import jobsData from "../content/jobs.json";
+import map from "../content/map.json";
 import {
   autoplay,
   botChoose,
@@ -9,13 +13,12 @@ import {
   newGame,
   places,
   step,
-  stepBot,
   travelQuote,
 } from "../rules";
 import type { Action, GameState, PlayerState } from "../rules";
 import { drawBelow, nextRandom } from "../rules/rng";
 import { maintain } from "../rules/week";
-import { at, endWeek, fresh, me, patch } from "./helpers";
+import { at, endWeek, fresh, housing, me, patch } from "./helpers";
 
 // Integração do motor solo (#5) com a progressão do apartamento (#4) e o transporte (#6): tudo é estado de cada
 // jogador (`players[i]`) e humano e bots usam a MESMA `step`.
@@ -31,9 +34,9 @@ const turnOf = (state: GameState, index: number): GameState => ({ ...state, turn
 describe("4 jogadores com passe, carro e equipamento independentes", () => {
   it("comprar o passe, o carro e a geladeira muda só o jogador que age; os outros ficam intactos", () => {
     let state = fresh(1);
-    state = patch(state, { money: 500 }, 0);
-    state = patch(state, { money: 500 }, 1);
-    state = patch(state, { money: 500 }, 2);
+    state = patch(state, { cash: 500 }, 0);
+    state = patch(state, { cash: 500 }, 1);
+    state = patch(state, { cash: 500 }, 2);
     const before = state.players;
 
     // humano compra o passe no Terminal
@@ -78,7 +81,7 @@ describe("4 jogadores com passe, carro e equipamento independentes", () => {
 });
 
 describe("recusas sem mutação valem para humano e bot", () => {
-  const rich = (state: GameState) => patch(patch(patch(state, { money: 300 }, 0), { money: 300 }, 1), { money: 300 }, 2);
+  const rich = (state: GameState) => patch(patch(patch(state, { cash: 300 }, 0), { cash: 300 }, 1), { cash: 300 }, 2);
 
   // cada caso: estado do jogador ativo + ação + motivo; o estado devolvido é o MESMO objeto
   const cases: [string, (s: GameState) => GameState, Action, string][] = [
@@ -86,7 +89,7 @@ describe("recusas sem mutação valem para humano e bot", () => {
     ["ônibus em trecho curto", (s) => at(s, "home"), { type: "Walk", to: "mercado", mode: "bus", pay: "cash" }, "no_service"],
     ["passe que não existe", (s) => at(s, "home"), { type: "Walk", to: "terminal", mode: "bus", pay: "pass" }, "no_pass"],
     ["bilhete que não existe", (s) => at(s, "home"), { type: "Walk", to: "terminal", mode: "bus", pay: "ticket" }, "no_ticket"],
-    ["saldo da tarifa", (s) => at(s, "home", { money: 5 }), { type: "Walk", to: "terminal", mode: "bus", pay: "cash" }, "insufficient_money"],
+    ["saldo da tarifa", (s) => at(s, "home", { cash: 5 }), { type: "Walk", to: "terminal", mode: "bus", pay: "cash" }, "insufficient_money"],
     ["horas", (s) => at(s, "home", {}, 1), { type: "Walk", to: "terminal" }, "insufficient_hours"],
     ["modo desconhecido", (s) => at(s, "home"), { type: "Walk", to: "terminal", mode: "teleport" as never }, "unknown_mode"],
     ["pagamento desconhecido", (s) => at(s, "home"), { type: "Walk", to: "terminal", mode: "bus", pay: "fiado" as never }, "unknown_payment"],
@@ -94,7 +97,7 @@ describe("recusas sem mutação valem para humano e bot", () => {
     ["carro repetido", (s) => at(s, "revenda", { transport: { car: true, ticket: false, pass: 0 } }), { type: "DoAction", placeId: "revenda", actionId: "buy_car" }, "already_owned"],
     ["sem geladeira", (s) => at(s, "mercado"), { type: "DoAction", placeId: "mercado", actionId: "buy_food" }, "no_fridge"],
     ["não mora na cobertura", (s) => at(s, "cobertura"), { type: "DoAction", placeId: "cobertura", actionId: "rest" }, "not_resident"],
-    ["saldo da compra", (s) => at(s, "revenda", { money: 100 }), { type: "DoAction", placeId: "revenda", actionId: "buy_car" }, "insufficient_money"],
+    ["saldo da compra", (s) => at(s, "revenda", { cash: 100 }), { type: "DoAction", placeId: "revenda", actionId: "buy_car" }, "insufficient_money"],
   ];
 
   for (const index of [0, 1]) {
@@ -127,7 +130,7 @@ describe("clima: só a pé", () => {
   const rainy = (state: GameState): GameState => ({ ...state, weather: "rain" });
 
   it("na chuva o tempo a pé ganha +1 h; ônibus e carro não mudam; a tarifa e o passe também não", () => {
-    const base = patch(fresh(1), { transport: { car: true, ticket: false, pass: 0 }, money: 100 });
+    const base = patch(fresh(1), { transport: { car: true, ticket: false, pass: 0 }, cash: 100 });
     const rain = rainy(base);
     const q = (s: GameState, mode: "foot" | "bus" | "car", pay?: "cash" | "pass") => travelQuote(me(s), s.weather, place("home"), place("terminal"), mode, pay);
     expect(q(base, "foot").hours).toBe(3);
@@ -158,7 +161,7 @@ describe("clima: só a pé", () => {
     // rota longa a pé na chuva com sono: 3 + 1 − 1 = 3 h (nunca abaixo de 1 h)
     expect(walk(rain, "terminal").events[0]).toMatchObject({ hours: 3, saved: 1 });
     // ônibus na chuva com sono: 2 − 1 = 1 h
-    expect(walk(patch(rain, { money: 50 }), "terminal", "bus", "cash").events[0]).toMatchObject({ hours: 1, saved: 1, fare: 8 });
+    expect(walk(patch(rain, { cash: 50 }), "terminal", "bus", "cash").events[0]).toMatchObject({ hours: 1, saved: 1, fare: 8 });
   });
 
   function rainyBase(): GameState {
@@ -166,7 +169,7 @@ describe("clima: só a pé", () => {
   }
 
   it("legalWalks e a interface veem a mesma cotação com chuva (a pé 4 h, ônibus 2 h)", () => {
-    const state = patch(rainyBase(), { money: 50 });
+    const state = patch(rainyBase(), { cash: 50 });
     const walks = legalWalks(state).filter((a) => a.type === "Walk" && a.to === "terminal");
     expect(walks).toEqual([
       { type: "Walk", to: "terminal" },
@@ -214,17 +217,18 @@ describe("EndWeek: passe, sono, aluguel e hospital na manutenção de todos", ()
     // mesmo PRNG: a manutenção não gasta amostras
     expect(b.rngState).toBe(a.rngState);
     // e a manutenção dos seis passos dá o mesmo resultado nos números do jogador
-    for (const key of ["money", "health", "education", "happiness", "stress", "clothes"] as const) expect(me(b)[key]).toBe(me(a)[key]);
-    // ordem do RNG na abertura da semana 2: clima (1 amostra) e depois o evento de cada jogador (1 cada), nada mais
+    for (const key of ["cash", "bank", "debt", "health", "education", "happiness", "stress", "clothes"] as const) expect(me(b)[key]).toBe(me(a)[key]);
+    // ordem do RNG na abertura da semana 2: clima (1 amostra), o evento de cada jogador (1 cada) e a manchete (1), nada mais
     let s = drawBelow(plain.rngState, 10_000).rngState;
     for (let i = 0; i < plain.players.length; i++) s = nextRandom(s);
+    s = nextRandom(s);
     expect(a.rngState).toBe(s);
   });
 
-  it("aluguel: a cobertura (nice) cobra $480 no fim da semana 4 e o apartamento (couch) não cobra; moveu-se depois, o relógio segue", () => {
+  it("aluguel: a cobertura (nice) cobra $400 no fim da semana 4 e o Quarto (couch) cobra $80", () => {
     let state = fresh(1);
-    state = patch(state, { money: 2000, housing: { tier: "nice", rentDueIn: 4 } }, 0);
-    state = patch(state, { money: 2000 }, 1);
+    state = patch(state, { cash: 2000, housing: housing("nice", 4) }, 0);
+    state = patch(state, { cash: 2000 }, 1);
     let rent = 0;
     for (let week = 1; week <= 4; week++) {
       let closing = step(state, { type: "EndWeek" });
@@ -236,54 +240,55 @@ describe("EndWeek: passe, sono, aluguel e hospital na manutenção de todos", ()
       state = {
         ...closing.state,
         weather: "normal",
-        players: closing.state.players.map((p) => ({ ...p, pendingEvent: null, hours: 60, health: 100, money: Math.max(p.money, 0) })),
+        players: closing.state.players.map((p) => ({ ...p, pendingEvent: null, hours: 60, health: 100, cash: p.cash })),
       };
       if (week < 4) expect(rent).toBe(0);
     }
     expect(rent).toBe(balance.rent.byTier.nice);
-    expect(rent).toBe(480);
-    // o apartamento não paga aluguel
-    const couch = maintain(me(fresh(1)));
-    expect(couch.report.rentPaid).toBe(0);
+    expect(rent).toBe(400);
+    // o Quarto inicial cobra $80 no vencimento
+    const couch = maintain({ ...me(fresh(1)), housing: housing("couch", 1), cash: 500 });
+    expect(couch.report.rentPaid).toBe(80);
   });
 
   it("mudar-se para a cobertura (move_nice $360 e 3 h) respeita housing {tier, rentDueIn}: o relógio do aluguel não reinicia", () => {
-    let state = at(fresh(1), "cobertura", { money: 1000, housing: { tier: "couch", rentDueIn: 2 } });
+    let state = at(fresh(1), "cobertura", { cash: 1000, housing: housing("couch", 2) });
     state = doIt(state, "cobertura", "move_nice").state;
-    expect(me(state)).toMatchObject({ money: 640, housing: { tier: "nice", rentDueIn: 2 } });
+    expect(me(state)).toMatchObject({ cash: 640, housing: { tier: "nice", rentDueIn: 2 } });
     expect(me(state).hours).toBe(57);
-    // duas viradas: o aluguel nice ($480) cai no fim da 2ª, não 4 semanas depois da mudança
+    // duas viradas: o aluguel nice ($400) cai no fim da 2ª, não 4 semanas depois da mudança
     const first = endWeek(state);
     expect(me(first).housing.rentDueIn).toBe(1);
     const report = maintain(me(first));
-    expect(report.report.rentPaid).toBe(480);
-    expect(report.player.money).toBe(me(first).money - 480 - (report.report.hospital ? 60 : 0));
+    expect(report.report.rentPaid).toBe(400);
+    expect(report.player.cash).toBe(me(first).cash - 400 - (report.report.hospital ? 60 : 0));
   });
 
   it("hospital: saúde zerada interna (−$60, 30 h na semana seguinte) mesmo com passe e carro; o passe também envelhece", () => {
     let state = fresh(1);
-    state = patch(state, { health: 1, mealsThisWeek: 0, transport: { car: true, ticket: false, pass: 3 }, money: 200 }, 0);
+    state = patch(state, { health: 1, mealsThisWeek: 0, transport: { car: true, ticket: false, pass: 3 }, cash: 200 }, 0);
     const next = endWeek(state);
     expect(me(next)).toMatchObject({ hospitalCount: 1, hospitalNext: true, hours: 30, health: 40 });
-    expect(me(next).money).toBe(140);
+    expect(me(next).cash).toBe(140);
     expect(me(next).transport).toEqual({ car: true, ticket: false, pass: 2 });
   });
 });
 
 describe("bots usam a mesma cotação: ônibus, bilhete, passe e carro por legalActions", () => {
   const botState = (profile: string, fields: Partial<PlayerState>, week = 1): GameState => {
-    const base = patch({ ...fresh(1), week }, { kind: "bot", profile, ...fields });
+    // PRNG fixo cuja primeira amostra fica fora do ε: a escolha testada é sempre a de maior score.
+    const base = patch({ ...fresh(1), week, rngState: 0 }, { kind: "bot", profile, ...fields });
     return base;
   };
 
   it("legalWalks expõe modo e pagamento; com passe ativo, pay: 'pass'", () => {
-    const withPass = at(botState("bot_grana", { transport: { car: false, ticket: false, pass: 3 }, money: 0 }), "home");
+    const withPass = at(botState("bot_grana", { transport: { car: false, ticket: false, pass: 3 }, cash: 0 }), "home");
     const bus = legalWalks(withPass).filter((a) => a.type === "Walk" && a.mode === "bus");
     expect(bus.length).toBeGreaterThan(0);
     for (const action of bus) expect(action).toMatchObject({ pay: "pass" });
-    const cash = at(botState("bot_grana", { money: 50 }), "home");
+    const cash = at(botState("bot_grana", { cash: 50 }), "home");
     expect(legalWalks(cash).some((a) => a.type === "Walk" && a.mode === "bus" && a.pay === "cash")).toBe(true);
-    const ticket = at(botState("bot_grana", { transport: { car: false, ticket: true, pass: 0 }, money: 0 }), "home");
+    const ticket = at(botState("bot_grana", { transport: { car: false, ticket: true, pass: 0 }, cash: 0 }), "home");
     expect(legalWalks(ticket).some((a) => a.type === "Walk" && a.mode === "bus" && a.pay === "ticket")).toBe(true);
     // a mesma lista entra em legalActions (sem atalho)
     for (const action of legalWalks(cash)) expect(legalActions(cash)).toContainEqual(action);
@@ -291,7 +296,7 @@ describe("bots usam a mesma cotação: ônibus, bilhete, passe e carro por legal
 
   it("o bot só escolhe viagem que a regra aceita e o custo do ônibus entra no score (tarifa e tempo reais)", () => {
     // sem dinheiro para a tarifa o ônibus nem existe como candidato; a viagem escolhida é executável por `step`
-    const state = at(botState("bot_estudo", { money: 5 }), "home");
+    const state = at(botState("bot_estudo", { cash: 5 }), "home");
     const choice = botChoose(state);
     const result = step({ ...state, rngState: choice.rngState }, { ...choice.action, by: 0 });
     expect(result.events[0].type).not.toMatch(/Rejected/);
@@ -300,54 +305,57 @@ describe("bots usam a mesma cotação: ônibus, bilhete, passe e carro por legal
 
   it("o bot compra o passe quando o histórico de ônibus passa de 2 viagens por semana", () => {
     const heavy = at(
-      botState("bot_grana", { money: 200, tripLog: { now: { trips: 4, bus: 4, hours: 8 }, prev: { trips: 4, bus: 4, hours: 8 } } }, 3),
+      botState("bot_grana", { cash: 100, tripLog: { now: { trips: 4, bus: 4, hours: 8 }, prev: { trips: 4, bus: 4, hours: 8 } } }, 3),
       "terminal",
     );
-    const choice = botChoose(heavy);
+    // sem a Banca do Zoeiro (o passe é vendido no mesmo Terminal): só a regra do passe
+    const choice = botChoose(heavy, undefined, { pranks: false });
     expect(choice.action).toEqual({ type: "DoAction", placeId: "terminal", actionId: "buy_pass" });
-    const bought = stepBot(heavy);
+    const bought = step({ ...heavy, rngState: choice.rngState }, { ...choice.action, by: heavy.turn });
     expect(me(bought.state).transport.pass).toBe(3);
-    expect(me(bought.state).money).toBe(200 - 48);
+    expect(me(bought.state).cash).toBe(100 - 48);
     // com 2 viagens por semana empata e com menos não compensa: não compra
     for (const bus of [0, 1, 2]) {
-      const light = at(botState("bot_grana", { money: 200, tripLog: { now: { trips: bus, bus, hours: 0 }, prev: { trips: bus, bus, hours: 0 } } }, 3), "terminal");
+      const light = at(botState("bot_grana", { cash: 200, tripLog: { now: { trips: bus, bus, hours: 0 }, prev: { trips: bus, bus, hours: 0 } } }, 3), "terminal");
       expect(botChoose(light).action).not.toEqual({ type: "DoAction", placeId: "terminal", actionId: "buy_pass" });
     }
     // no fim da partida já não há semanas para pagar o passe
-    const late = at(botState("bot_grana", { money: 200, tripLog: { now: { trips: 4, bus: 4, hours: 8 }, prev: { trips: 4, bus: 4, hours: 8 } } }, 12), "terminal");
+    const late = at(botState("bot_grana", { cash: 200, tripLog: { now: { trips: 4, bus: 4, hours: 8 }, prev: { trips: 4, bus: 4, hours: 8 } } }, 12), "terminal");
     expect(botChoose(late).action).not.toEqual({ type: "DoAction", placeId: "terminal", actionId: "buy_pass" });
   });
 
   it("com passe ativo e a partir do Terminal o bot pode ir de ônibus sem tarifa (pay: pass) e o passe segue ativo", () => {
-    const state = at(botState("bot_estudo", { transport: { car: false, ticket: false, pass: 3 }, money: 0 }), "home");
+    const state = at(botState("bot_estudo", { transport: { car: false, ticket: false, pass: 3 }, cash: 0 }), "home");
     const walks = legalActions(state).filter((a) => a.type === "Walk" && a.mode === "bus");
     expect(walks.length).toBeGreaterThan(0);
     const ride = step(state, { ...walks[0], by: 0 });
     expect(ride.events[0]).toMatchObject({ type: "Walked", mode: "bus", pass: true });
-    expect(me(ride.state).money).toBe(0);
+    expect(me(ride.state).cash).toBe(0);
     expect(me(ride.state).transport.pass).toBe(3);
   });
 
   it("o bot compra o carro pela mesma regra quando o histórico mostra horas que ele teria poupado", () => {
     const state = at(
-      botState("bot_grana", { money: 400, tripLog: { now: { trips: 6, bus: 0, hours: 18 }, prev: { trips: 6, bus: 0, hours: 18 } } }, 2),
+      botState("bot_grana", { cash: 240, tripLog: { now: { trips: 6, bus: 0, hours: 18 }, prev: { trips: 6, bus: 0, hours: 18 } } }, 2),
       "revenda",
     );
-    const choice = botChoose(state);
+    // sem a compra do pet (que também cabe nesta mão): só a regra do carro
+    const choice = botChoose(state, undefined, { pets: false });
     expect(choice.action).toEqual({ type: "DoAction", placeId: "revenda", actionId: "buy_car" });
-    const bought = stepBot(state);
+    const bought = step({ ...state, rngState: choice.rngState }, { ...choice.action, by: state.turn });
     expect(me(bought.state).transport.car).toBe(true);
-    expect(me(bought.state).money).toBe(160);
+    expect(me(bought.state).cash).toBe(0);
     // sem dinheiro a compra é recusada pela regra e nem aparece em legalActions
-    const poor = at(botState("bot_grana", { money: 100 }), "revenda");
+    const poor = at(botState("bot_grana", { cash: 100 }), "revenda");
     expect(legalActions(poor).some((a) => a.type === "DoAction" && a.actionId === "buy_car")).toBe(false);
     expect(findOffer("revenda", "buy_car")?.price).toBe(240);
   });
 
   it("o bot usa o carro que tem: viagens de carro entram nas candidatas e custam 1 h", () => {
-    const state = at(botState("bot_estudo", { money: 100, transport: { car: true, ticket: false, pass: 0 } }), "home");
+    const state = at(botState("bot_estudo", { cash: 100, transport: { car: true, ticket: false, pass: 0 } }), "home");
     const cars = legalWalks(state).filter((a) => a.type === "Walk" && a.mode === "car");
-    expect(cars.length).toBe(places.length - 1);
+    // Todo lugar menos o próprio e a cobertura (mesma torre: sem ônibus nem carro).
+    expect(cars.length).toBe(places.length - 2);
     const choice = botChoose(state);
     const result = step({ ...state, rngState: choice.rngState }, { ...choice.action, by: 0 });
     expect(result.events[0].type).not.toMatch(/Rejected/);
@@ -362,7 +370,7 @@ describe("12 semanas exatas com humano e bots na mesma regra", () => {
     expect(final.result?.ranking).toHaveLength(4);
     for (const player of final.players) {
       expect(player.hours).toBe(0);
-      expect(player.money).toBeGreaterThanOrEqual(-200);
+      expect(player.cash).toBeGreaterThanOrEqual(-200);
       expect(player.transport.pass).toBeGreaterThanOrEqual(0);
     }
     // determinística com a mesma semente
@@ -378,6 +386,6 @@ describe("12 semanas exatas com humano e bots na mesma regra", () => {
   });
 
   it("contentVersion registra as três frentes juntas", () => {
-    expect(newGame(1).contentVersion).toEqual({ balance: balance.version, map: 4, catalog: 7, events: 2, jobs: 3 });
+    expect(newGame(1).contentVersion).toEqual({ balance: balance.version, map: map.version, catalog: catalog.version, events: eventsData.version, jobs: jobsData.version });
   });
 });

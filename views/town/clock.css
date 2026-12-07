@@ -1,0 +1,207 @@
+/* Relógio da semana: pizza das horas (gastas, restantes e a prévia de uma ação). Cores sempre acompanhadas de forma:
+   a caminhada é listrada, a ação é cheia e o "não cabe" ganha borda tracejada e texto. */
+
+.week-clock {
+  --wc-size: 62px;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--wc-size);
+  height: var(--wc-size);
+  flex: none;
+  vertical-align: middle;
+}
+
+.week-clock > svg {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wc-face {
+  fill: #efe6cf;
+}
+
+.wc-rim {
+  fill: none;
+  stroke: var(--ink, #3b2a20);
+  stroke-width: 5;
+}
+
+.wc-tick {
+  stroke: var(--ink, #3b2a20);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  opacity: 0.45;
+}
+
+.wc-slice {
+  stroke: var(--ink, #3b2a20);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.wc-slice[data-slice="spent"] {
+  fill: #d4c4a0;
+  stroke-opacity: 0.35;
+}
+
+.wc-slice[data-slice="left"] {
+  fill: #5cc489;
+  stroke-opacity: 0.35;
+}
+
+.wc-slice[data-slice="action"] {
+  fill: #e8664f;
+  stroke-width: 2.8;
+}
+
+.wc-slice[data-slice="walk"] {
+  stroke-width: 2.8;
+}
+
+.wc-hatch-bg {
+  fill: #f6c84c;
+}
+
+.wc-hatch-bar {
+  fill: #c98a1c;
+}
+
+/* A prévia aparece com um pulso curto; quem pede menos movimento a recebe parada. */
+.wc-slice[data-slice="walk"],
+.wc-slice[data-slice="action"] {
+  transform-origin: 50px 50px;
+  animation: wc-pop 0.18s ease-out;
+}
+
+@keyframes wc-pop {
+  from {
+    opacity: 0.2;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Não cabe: a borda fica tracejada e vermelha (e o texto diz quantas horas faltam). */
+.week-clock[data-fit="short"] .wc-rim {
+  stroke: #b8382a;
+  stroke-dasharray: 9 5;
+}
+
+.week-clock[data-fit="short"] .wc-slice[data-slice="action"] {
+  fill: #b8382a;
+}
+
+/* Número no miolo: só as horas que restam. */
+.wc-num {
+  position: relative;
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  min-width: 42%;
+  height: 31%;
+  padding: 0 3px;
+  border: 2px solid var(--ink, #3b2a20);
+  border-radius: 999px;
+  background: var(--sand, #fff1cc);
+  color: var(--ink, #3b2a20);
+  font: 600 10.5px/1 var(--font-display, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Etiqueta da prévia. No HUD ela flutua sob o relógio (`.wc-slot`), sem ocupar linha: o cartão não muda de tamanho. */
+.wc-note {
+  display: inline-block;
+  max-width: 17rem;
+  padding: 1px 8px;
+  border: 2px solid var(--ink, #3b2a20);
+  border-radius: 10px;
+  background: #ffe1a8;
+  color: var(--ink, #3b2a20);
+  font: 700 12px/1.3 var(--font-body, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Na coluna do retrato o relógio vem logo abaixo dele; os efeitos ativos descem para depois (a ordem no DOM é retrato, efeitos, relógio). */
+.ts-clock {
+  order: 1;
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+
+.ts-who .ts-effects {
+  order: 2;
+}
+
+.ts-clock .wc-slot {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% - 2px);
+  left: 6px;
+  width: max-content;
+}
+
+.town-status .wc-note {
+  box-shadow: 0 3px 8px rgba(59, 42, 32, 0.3);
+}
+
+.wc-note[data-fit="short"] {
+  border-style: dashed;
+  background: #ffd2c8;
+}
+
+/* Menu do lugar: o relógio (a barra do HUD fica sob a cortina) com a etiqueta da prévia ao lado; sem prévia, diz as horas. */
+.pm-clock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border: 2px solid var(--ink, #3b2a20);
+  border-radius: 14px;
+  background: #fff9e6;
+}
+
+.pm-clock .week-clock {
+  --wc-size: 48px;
+}
+
+.pm-hours-note {
+  min-width: 0;
+  margin: 0;
+  font: 700 13px/1.3 var(--font-body, system-ui, sans-serif);
+}
+
+.pm-hours-idle {
+  opacity: 0.8;
+}
+
+.pm-hours-note .wc-note {
+  max-width: 100%;
+  white-space: normal;
+}
+
+@media (max-width: 640px) {
+  .town-status .week-clock {
+    --wc-size: 54px;
+  }
+
+  .wc-num {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wc-slice[data-slice="walk"],
+  .wc-slice[data-slice="action"] {
+    animation: none;
+  }
+}

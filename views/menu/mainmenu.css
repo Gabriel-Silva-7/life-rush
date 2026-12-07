@@ -1,0 +1,239 @@
+/* Menu inicial. Mesma paleta, contorno (#4A3B35) e relevo do jogo (tokens em views/town/relief.css), Fredoka nos
+   títulos e botões, Nunito no texto. A cidade aparece ao fundo, clareada, só como cenário. */
+.mm-screen {
+  --ink: #3b2a20;
+  --sand: #fff1cc;
+  --sea: #1f8fae;
+  --coral: #e8664f;
+  display: grid;
+  grid-template-rows: none;
+  /* Uma coluna que nunca passa da tela (o conteúdo não alarga o cartão no telefone). */
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+  background:
+    linear-gradient(180deg, rgba(251, 235, 208, 0.78), rgba(247, 226, 196, 0.92)),
+    url("../../src/assets/town/litoral.webp") center / cover no-repeat,
+    var(--paper);
+  /* Com suporte a image-set por tipo, o fundo usa o mesmo AVIF do mapa (já em cache ao entrar na cidade). */
+  background:
+    linear-gradient(180deg, rgba(251, 235, 208, 0.78), rgba(247, 226, 196, 0.92)),
+    image-set(url("../../src/assets/town/litoral.avif") type("image/avif"), url("../../src/assets/town/litoral.webp") type("image/webp")) center / cover no-repeat,
+    var(--paper);
+}
+
+.mm-card {
+  display: grid;
+  gap: 1rem;
+  width: min(30rem, 100%);
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 1.25rem 1rem 1rem;
+  border: 3px solid var(--relief-outline);
+  border-radius: 22px;
+  background: var(--sand);
+  color: var(--ink);
+  box-shadow:
+    inset 0 2px 0 var(--relief-shine),
+    0 var(--relief-depth) 0 var(--relief-base-sea),
+    var(--relief-cast-x) calc(var(--relief-depth) + 3px) var(--relief-cast-blur) var(--relief-cast);
+}
+
+.mm-head {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  text-align: center;
+}
+
+/* Logo em texto: Fredoka grossa, contorno #4A3B35 desenhado por baixo do preenchimento e uma sombra curta sólida. */
+.mm-logo {
+  margin: 0;
+  font: 700 clamp(2.6rem, 11vw, 3.6rem) / 1 var(--font-display);
+  letter-spacing: 0.01em;
+}
+
+.mm-logo-word {
+  display: inline-block;
+  color: #ffd36e;
+  -webkit-text-stroke: 7px var(--relief-outline);
+  paint-order: stroke fill;
+  text-shadow: 3px 4px 0 var(--relief-outline);
+}
+
+.mm-logo-word.is-rush {
+  color: var(--coral);
+}
+
+.mm-tagline {
+  margin: 0;
+  font: 600 1rem/1.3 var(--font-body);
+}
+
+.mm-nav {
+  min-width: 0;
+}
+
+.mm-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mm-list li {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.proto .mm-button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.55rem 1rem;
+  border: 3px solid var(--relief-outline);
+  border-radius: var(--relief-radius);
+  background: #fff9e6;
+  color: var(--ink);
+  font: 600 1.05rem/1.15 var(--font-display);
+  text-align: center;
+  box-shadow: inset 0 2px 0 var(--relief-shine), 0 var(--relief-depth) 0 var(--relief-base-sand);
+}
+
+.proto .mm-button.is-primary {
+  background: var(--coral);
+  color: #fff;
+  text-shadow: 0 1px 0 var(--ink);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 var(--relief-depth) 0 var(--relief-base-coral);
+}
+
+.proto .mm-button:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.proto .mm-button:active:not(:disabled) {
+  transform: translateY(var(--relief-press));
+  box-shadow: inset 0 2px 0 var(--relief-shine), 0 calc(var(--relief-depth) - var(--relief-press)) 0 var(--relief-base-sand);
+}
+
+.proto .mm-button:disabled {
+  cursor: not-allowed;
+  background: #eee4cf;
+  color: #6b5a4c;
+  box-shadow: 0 var(--relief-depth) 0 var(--relief-base-muted);
+}
+
+.mm-soon {
+  padding: 0.1rem 0.5rem;
+  border: 2px solid var(--relief-outline);
+  border-radius: 999px;
+  background: #ffd36e;
+  color: var(--ink);
+  font: 700 0.75rem/1.2 var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mm-note {
+  margin: 0;
+  font-size: 0.85rem;
+  text-align: center;
+  color: #5a4636;
+}
+
+.mm-account {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.7rem 0.8rem;
+  border: 3px solid var(--relief-outline);
+  border-radius: var(--relief-radius);
+  background: #eef3e4;
+}
+
+.mm-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.proto .mm-small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 3px solid var(--relief-outline);
+  border-radius: 999px;
+  background: var(--creme);
+  color: var(--ink);
+  font: 600 0.95rem/1.1 var(--font-display);
+  box-shadow: inset 0 2px 0 var(--relief-shine), 0 var(--relief-depth) 0 var(--relief-base-sand);
+}
+
+.proto .mm-small[aria-pressed="true"] {
+  background: var(--verde);
+  color: #fff;
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+.proto .mm-button:focus-visible,
+.proto .mm-small:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* Telas largas: o cartão ganha respiro e os botões, um pouco mais de altura. */
+@media (min-width: 900px) {
+  .mm-card {
+    width: min(34rem, 100%);
+    padding: 1.75rem 1.75rem 1.25rem;
+    gap: 1.2rem;
+  }
+}
+
+/* Só com movimento liberado: o cartão sobe ao abrir e o logo balança de leve uma vez. */
+@media (prefers-reduced-motion: no-preference) {
+  .mm-card {
+    animation: mm-rise 0.32s ease-out;
+  }
+
+  .mm-logo-word {
+    animation: mm-bob 0.9s ease-out 0.15s 1 both;
+  }
+
+  .mm-logo-word.is-rush {
+    animation-delay: 0.27s;
+  }
+
+  .proto .mm-button {
+    transition: filter 0.12s ease, transform 0.08s ease;
+  }
+}
+
+@keyframes mm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mm-bob {
+  0% {
+    transform: translateY(-10px) rotate(-3deg);
+  }
+  55% {
+    transform: translateY(2px) rotate(1deg);
+  }
+  100% {
+    transform: none;
+  }
+}

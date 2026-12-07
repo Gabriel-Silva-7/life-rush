@@ -1,33 +1,63 @@
 {
- "version": 3,
- "note": "Cidade litoral de Life Rush (arte autoral 'life-rush-litoral', 1672×941 px, sem peão). Todas as coordenadas estão em pixels dessa imagem. Só apresentação: as regras não leem este arquivo; lugares, zonas e custos ficam em content/map.json (zonas provisórias, mesma fórmula 1 + |zonaA - zonaB|). O apartamento simples (home) e a cobertura ficam na mesma torre e na mesma zona. Grafo de ruas gerado a partir das ruas da arte (script fora do repo) e conferido por testes.",
+ "version": 4,
+ "note": "Cidade litoral de Life Rush (arte autoral 'life-rush-litoral', 1672×941 px, sem peão). Todas as coordenadas estão em pixels dessa imagem. `lift` é a subida pela torre entre os lugares do mesmo prédio (duração e tamanho da cabine). Só apresentação: as regras não leem este arquivo; lugares, zonas e custos ficam em content/map.json (zonas provisórias, mesma fórmula 1 + |zonaA - zonaB|). O apartamento simples (home) e a cobertura ficam na mesma torre e na mesma zona. Os dois acessos da torre se ligam pela calçada da base. Grafo de ruas gerado a partir das ruas da arte (script fora do repo) e conferido por testes.",
  "image": {"file":"src/assets/town/litoral.webp","width":1672,"height":941},
  "spawn": "home",
  "pawnHeight": 44,
  "walkSpeed": 380,
+ "lift": {"ms": 700, "cabin": [30, 40]},
+ "vehicles": {
+  "note": "Veículos da viagem de ônibus e de carro: só tamanho no mapa (pixels da imagem). O desenho fica em views/town/Vehicle.tsx; trocar pela arte final é trocar esse componente.",
+  "bus": {"width": 96, "height": 42},
+  "car": {"width": 62, "height": 30}
+ },
  "destinations": [
-  {"id":"home","label":"Apartamento","rect":[502,215,654,348],"body":[502,215,654,348],"door":"n_home","zone":0,"pinAt":[578,300],"note":"apartamento simples, andares de baixo da torre"},
-  {"id":"cobertura","label":"Cobertura","rect":[502,108,654,215],"body":[502,108,654,215],"door":"n_cobertura","zone":0,"pinAt":[578,132],"note":"cobertura de alto padrão, estufa no topo da mesma torre"},
-  {"id":"universidade","label":"Universidade","rect":[283,148,440,296],"body":[283,148,440,296],"door":"n_universidade","zone":2,"pinAt":[362,215]},
-  {"id":"cinema","label":"Cinema","rect":[772,160,912,282],"body":[772,160,912,282],"door":"n_cinema","zone":1,"pinAt":[842,230]},
-  {"id":"terminal","label":"Terminal","rect":[1030,150,1220,285],"body":[1030,150,1220,258],"door":"n_terminal","zone":2,"pinAt":[1125,215]},
-  {"id":"clinica","label":"Clínica","rect":[1288,172,1396,268],"body":[1288,172,1396,268],"door":"n_clinica","zone":2,"pinAt":[1342,215]},
-  {"id":"academia","label":"Academia","rect":[1477,157,1632,296],"body":[1477,157,1632,296],"door":"n_academia","zone":2,"pinAt":[1555,225]},
-  {"id":"mercado","label":"Mercado","rect":[183,392,412,530],"body":[183,392,366,530],"door":"n_mercado","zone":1,"pinAt":[300,460]},
-  {"id":"centro_cultural","label":"Centro cultural","rect":[497,400,640,512],"body":[498,426,634,512],"door":"n_centro_cultural","zone":1,"pinAt":[568,455]},
-  {"id":"parque","label":"Praça","rect":[700,440,960,625],"body":[745,498,915,615],"door":"n_parque","zone":1,"pinAt":[830,520]},
-  {"id":"padaria","label":"Padaria","rect":[890,338,1040,432],"body":[890,338,1040,432],"door":"n_padaria","zone":0,"pinAt":[965,385]},
-  {"id":"fastfood","label":"Restaurante","rect":[1160,365,1332,520],"body":[1190,415,1332,520],"door":"n_fastfood","zone":2,"pinAt":[1245,440]},
-  {"id":"agencia","label":"Agência de empregos","rect":[1460,350,1595,505],"body":[1460,393,1595,505],"door":"n_agencia","zone":1,"pinAt":[1528,430]},
-  {"id":"livraria","label":"Livraria","rect":[243,598,386,742],"body":[243,645,386,742],"door":"n_livraria","zone":1,"pinAt":[318,665]},
-  {"id":"floricultura","label":"Floricultura","rect":[487,668,642,792],"body":[487,668,642,792],"door":"n_floricultura","zone":1,"pinAt":[565,735]},
-  {"id":"barbearia","label":"Barbearia","rect":[752,676,912,822],"body":[752,724,912,822],"door":"n_barbearia","zone":0,"pinAt":[832,750]},
-  {"id":"lavanderia","label":"Lavanderia","rect":[1025,650,1160,780],"body":[1025,650,1160,780],"door":"n_lavanderia","zone":2,"pinAt":[1095,720]},
-  {"id":"cafe","label":"Café","rect":[1277,592,1452,775],"body":[1288,592,1452,768],"door":"n_cafe","zone":0,"pinAt":[1365,690]},
-  {"id":"shopping","label":"Loja de móveis","rect":[400,352,456,412],"body":[388,372,444,408],"door":"n_shopping","zone":0,"pinAt":[418,376],"note":"casinha decorativa ao lado da torre, vira a loja de móveis (sem arte nova do mapa)"},
-  {"id":"revenda","label":"Revenda de carros","rect":[1080,336,1150,394],"body":[1085,343,1145,388],"door":"n_revenda","zone":1,"pinAt":[1112,372],"note":"casinha decorativa entre a Padaria e o Restaurante, perto do Terminal, vira a revenda de carros (sem arte nova do mapa)"}
+  {"id":"home","label":"Apartamento","rect":[502,215,654,348],"body":[502,215,654,348],"door":"n_home","zone":0,"category":"casa","pinAt":[578,300],"note":"apartamento simples, andares de baixo da torre"},
+  {"id":"cobertura","label":"Cobertura","rect":[502,108,654,215],"body":[502,108,654,215],"door":"n_cobertura","zone":0,"category":"casa","pinAt":[578,132],"labelAt":[722,205],"pinTip":[578,132],"note":"cobertura de alto padrão, estufa no topo da mesma torre"},
+  {"id":"universidade","label":"Universidade","rect":[283,148,440,296],"body":[283,148,440,296],"door":"n_universidade","zone":2,"category":"estudo","pinAt":[362,215]},
+  {"id":"cinema","label":"Cinema","rect":[772,160,912,282],"body":[772,160,912,282],"door":"n_cinema","zone":1,"category":"lazer","pinAt":[842,230]},
+  {"id":"terminal","label":"Terminal","rect":[1030,150,1220,285],"body":[1030,150,1220,258],"door":"n_terminal","zone":2,"category":"servicos","pinAt":[1125,215]},
+  {"id":"clinica","label":"Clínica","rect":[1288,172,1396,268],"body":[1288,172,1396,268],"door":"n_clinica","zone":2,"category":"saude","pinAt":[1342,215]},
+  {"id":"academia","label":"Academia","rect":[1477,157,1632,296],"body":[1477,157,1632,296],"door":"n_academia","zone":2,"category":"saude","pinAt":[1555,225]},
+  {"id":"mercado","label":"Mercado","rect":[183,392,412,530],"body":[183,392,366,530],"door":"n_mercado","zone":1,"category":"comida","pinAt":[300,460]},
+  {"id":"centro_cultural","label":"Centro cultural","rect":[497,400,640,512],"body":[498,426,634,512],"door":"n_centro_cultural","zone":1,"category":"lazer","pinAt":[568,455]},
+  {"id":"parque","label":"Praça","rect":[700,440,960,625],"body":[745,498,915,615],"door":"n_parque","zone":1,"category":"lazer","pinAt":[830,520]},
+  {"id":"padaria","label":"Padaria","rect":[890,338,1040,432],"body":[890,338,1040,432],"door":"n_padaria","zone":0,"category":"comida","pinAt":[965,385]},
+  {"id":"fastfood","label":"Lanchonete","rect":[1160,365,1332,520],"body":[1190,415,1332,520],"door":"n_fastfood","zone":2,"category":"comida","pinAt":[1245,440]},
+  {"id":"agencia","label":"Agência de empregos","rect":[1460,350,1595,505],"body":[1460,393,1595,505],"door":"n_agencia","zone":1,"category":"trabalho","pinAt":[1528,430]},
+  {"id":"livraria","label":"Livraria","rect":[243,598,386,742],"body":[243,645,386,742],"door":"n_livraria","zone":1,"category":"estudo","pinAt":[318,665]},
+  {"id":"floricultura","label":"Floricultura","rect":[487,668,642,792],"body":[487,668,642,792],"door":"n_floricultura","zone":1,"category":"compras","pinAt":[565,735]},
+  {"id":"barbearia","label":"Barbearia","rect":[752,676,912,822],"body":[752,724,912,822],"door":"n_barbearia","zone":0,"category":"servicos","pinAt":[832,750]},
+  {"id":"lavanderia","label":"Lavanderia","rect":[1025,650,1160,780],"body":[1025,650,1160,780],"door":"n_lavanderia","zone":2,"category":"servicos","pinAt":[1095,720]},
+  {"id":"cafe","label":"Café","rect":[1277,592,1452,775],"body":[1288,592,1452,768],"door":"n_cafe","zone":0,"category":"comida","pinAt":[1365,690]},
+  {"id":"shopping","label":"Loja de móveis","rect":[400,352,456,412],"body":[388,372,444,408],"door":"n_shopping","zone":0,"category":"compras","pinAt":[418,376],"note":"casinha decorativa ao lado da torre, vira a loja de móveis (sem arte nova do mapa)"},
+  {"id":"revenda","label":"Revenda de carros","rect":[1080,336,1150,394],"body":[1085,343,1145,388],"door":"n_revenda","zone":1,"category":"compras","pinAt":[1112,372],"note":"casinha decorativa entre a Padaria e o Restaurante, perto do Terminal, vira a revenda de carros (sem arte nova do mapa)"},
+  {"id":"banco","label":"Banco","rect":[1208,270,1286,334],"body":[1214,280,1282,326],"door":"n_banco","zone":2,"category":"servicos","pinAt":[1246,300],"note":"casinha decorativa entre o Terminal e a Clínica, vira o banco (sem arte nova do mapa)"}
  ],
  "blockers": [],
+ "stage": {
+  "note": "Palco do mapa em camadas, todas no espaço do mapa (pixels da imagem base). A câmera é um único translate + scale no contêiner. Só `pins` recebe toque. `lotes`, `props` e `atores` são ordenados pelo y do pé (âncora). `qualidade` diz o que cada nível anima; o nível cai sozinho quando o aparelho não aguenta.",
+  "layers": [
+   {"id": "base", "z": 0, "kind": "image", "pointerEvents": "none"},
+   {"id": "lotes", "z": 1, "kind": "sprites", "pointerEvents": "none", "order": "y"},
+   {"id": "props", "z": 2, "kind": "sprites", "pointerEvents": "none", "order": "y"},
+   {"id": "ambiente", "z": 3, "kind": "effects", "pointerEvents": "none", "motion": "reducible"},
+   {"id": "atores", "z": 4, "kind": "sprites", "pointerEvents": "none", "order": "y", "occlusion": "cutouts"},
+   {"id": "estados", "z": 5, "kind": "sprites", "pointerEvents": "none", "anchoredTo": "place"},
+   {"id": "luz", "z": 6, "kind": "overlay", "pointerEvents": "none", "blend": "multiply"},
+   {"id": "pins", "z": 7, "kind": "dom", "pointerEvents": "auto"}
+  ],
+  "camera": {"maxScale": 2, "focusMs": 400},
+  "quality": {
+   "alta": {"pedestres": true, "ondas": true, "nuvens": true, "maxElementosAnimados": 60},
+   "media": {"pedestres": true, "ondas": false, "nuvens": true, "maxElementosAnimados": 30},
+   "baixa": {"pedestres": false, "ondas": false, "nuvens": false, "maxElementosAnimados": 12}
+  },
+  "pins": {"note": "Pino de cada lugar: a ponta fica em `pinTip` do lugar, se houver, ou no ponto do nome (labelAt, ou logo abaixo do prédio). Tamanho de tela em pixels (largura, altura).", "phone": [32, 42], "desktop": [36, 47], "collide": 28},
+  "minimap": {"note": "Mini-mapa do celular: miniatura 96×54. `playerColors`: uma cor por lugar na mesa (índice do jogador), a mesma do anel do retrato no HUD.", "size": [96, 54], "playerColors": ["#E89B7A", "#5B7C99", "#F2C14E", "#7BAE7F"]},
+  "cutouts": {"enabled": false, "polygons": []},
+  "sprites": []
+ },
  "occluders": [
   {"id":"cerejeira-praca","points":[[718,445],[732,427],[758,422],[782,427],[796,445],[792,468],[775,478],[762,480],[760,497],[752,497],[750,480],[733,476],[720,462]]},
   {"id":"poste-origami","points":[[685,395],[701,395],[701,411],[697,411],[697,432],[689,432],[689,411],[685,411]]},
@@ -76,6 +106,8 @@
   "e_shopping": [432,426],
   "n_revenda": [1128,402],
   "e_revenda": [1150,418],
+  "n_banco": [1246,338],
+  "e_banco": [1246,356],
   "p0": [514,394],
   "p1": [498,394],
   "p2": [486,382],
@@ -826,7 +858,7 @@
   "p747": [1366,822]
  },
  "edges": [
-  ["n_home","e_home"],["n_cobertura","e_cobertura"],["n_universidade","e_universidade"],["n_cinema","e_cinema"],["n_terminal","e_terminal"],["n_clinica","e_clinica"],
+  ["n_home","e_home"],["n_cobertura","e_cobertura"],["e_home","e_cobertura"],["n_universidade","e_universidade"],["n_cinema","e_cinema"],["n_terminal","e_terminal"],["n_clinica","e_clinica"],
   ["n_academia","e_academia"],["n_mercado","e_mercado"],["n_centro_cultural","e_centro_cultural"],["n_parque","e_parque"],["n_padaria","e_padaria"],["n_fastfood","e_fastfood"],
   ["n_agencia","e_agencia"],["n_livraria","e_livraria"],["n_floricultura","e_floricultura"],["n_barbearia","e_barbearia"],["n_lavanderia","e_lavanderia"],["n_cafe","e_cafe"],
   ["e_home","p0"],["p0","p1"],["p1","p2"],["p2","p3"],["p3","p4"],["p4","p5"],
@@ -964,6 +996,7 @@
   ["p736","p737"],["p737","p738"],["p738","p739"],["p739","p740"],["p740","p741"],["p741","p742"],
   ["p742","p743"],["p743","p744"],["p744","p745"],["p745","p746"],["p746","p747"],["p747","e_cafe"],
   ["n_shopping","e_shopping"],["e_shopping","p11"],["e_shopping","p157"],
-  ["n_revenda","e_revenda"],["e_revenda","p300"],["e_revenda","p301"]
+  ["n_revenda","e_revenda"],["e_revenda","p300"],["e_revenda","p301"],
+  ["n_banco","e_banco"],["e_banco","p261"],["e_banco","p262"]
  ]
 }

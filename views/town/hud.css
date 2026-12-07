@@ -1,0 +1,450 @@
+/* HUD da cidade: nomes visíveis nos números, o que pontua em destaque, emprego, efeitos ativos e contadores da semana. */
+
+/* Cartão em grade: retrato e informações em cima; emprego e semana embaixo, na largura toda. */
+.proto[data-view="cidade"] .town-status {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 5px 0.55rem;
+  max-width: min(27rem, calc(100% - 16px));
+}
+
+/* Retrato, relógio da semana e efeitos ficam na coluna da esquerda, ao lado das duas partes da direita. */
+.ts-who {
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Nomes dos números: dinheiro e horas na linha de cima, atributos em cima de cada barra. */
+.town-status .proto-stats dt {
+  color: var(--ink);
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.ts-meter {
+  grid-template-areas: "label label" "icon value" "bar bar";
+}
+
+.ts-meter-label {
+  grid-area: label;
+  color: var(--ink);
+  font: 700 12px/1.1 var(--font-body);
+  white-space: nowrap;
+}
+
+/* Emprego e contadores da semana. */
+.ts-extra {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.ts-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin: 0;
+  padding: 1px 9px 1px 4px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #e5f4f6;
+  color: var(--ink);
+  font: 700 12px/1.25 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-chip > svg {
+  flex: none;
+}
+
+/* O nome do cargo e do local nunca se parte no meio de uma palavra; se faltar largura, quebra entre as palavras. */
+.ts-job {
+  min-width: 0;
+  background: #ffe9c2;
+}
+
+/* Cabe inteiro; se faltar largura, corta com reticências no fim (o texto completo fica no title). */
+.ts-job-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ts-job[data-job="none"] {
+  border-style: dashed;
+  background: #efe6cf;
+}
+
+.ts-job[data-promoted="true"] {
+  background: #dff3d7;
+}
+
+.ts-week,
+.ts-gear {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ts-count {
+  white-space: nowrap;
+}
+
+.ts-count[data-met="true"] {
+  background: #dff3d7;
+}
+
+/* Selo do aluguel: a palavra escrita diz o estado; a cor só reforça. */
+.ts-rent {
+  white-space: nowrap;
+}
+
+.ts-rent-seal {
+  margin-left: 4px;
+  padding: 0 5px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+}
+
+.ts-rent[data-rent="due"] {
+  background: #fff1c7;
+}
+
+.ts-rent[data-rent="paid"] {
+  background: #dff3d7;
+}
+
+.ts-rent[data-rent="late"] {
+  background: #f8d4cc;
+}
+
+@media (max-width: 640px) {
+  .proto[data-view="cidade"] .town-status {
+    max-width: none;
+  }
+
+  .ts-meter-label {
+    font-size: 11px;
+  }
+
+  /* A faixa do destino e o aviso ficam logo abaixo do HUD, que muda de altura com o conteúdo (a altura real vem em
+     --town-hud-bottom, medida na tela). */
+  .proto[data-view="cidade"] .town-banner {
+    top: calc(var(--town-hud-bottom, 236px) + 4px);
+  }
+
+  .proto[data-view="cidade"] .town-toast {
+    top: calc(var(--town-hud-bottom, 236px) + 62px);
+  }
+
+  .proto[data-view="cidade"] .proto-destinos {
+    max-height: calc(100% - var(--town-hud-bottom, 236px) - 60px);
+  }
+}
+
+/* Barra de baixo no telefone: ícone e texto em cada botão (Local, Destinos, Placar, Semana, Som), dividindo a largura. */
+@media (max-width: 640px) {
+  .proto[data-view="cidade"] .town-corner {
+    gap: 6px;
+  }
+
+  .proto[data-view="cidade"] .town-corner .town-icon-button {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 3px 2px 2px;
+    font: 600 11px/1.1 var(--font-display);
+    white-space: nowrap;
+  }
+
+  .proto[data-view="cidade"] .town-corner .town-icon-button svg {
+    flex: none;
+  }
+
+  .proto[data-view="cidade"] .town-corner .proto-menu-button {
+    flex: 0 0 44px;
+    min-height: 44px;
+  }
+}
+
+.ts-rent[data-rent="notice"] {
+  background: #ffd9a8;
+}
+
+.ts-rent[data-rent="homeless"] {
+  background: #e6c9a0;
+}
+
+/* Sem-teto: o retrato ganha um fundo de caixa de papelão (faixas e fita). */
+.town-status[data-homeless="true"] .ts-who {
+  background:
+    linear-gradient(90deg, transparent 46%, rgba(120, 82, 40, 0.35) 46%, rgba(120, 82, 40, 0.35) 54%, transparent 54%),
+    repeating-linear-gradient(0deg, #c9a06a 0 6px, #c2985f 6px 7px);
+  border-radius: 8px;
+}
+
+/* --- Hierarquia do HUD: o que pontua em destaque, dinheiro em tamanho normal, posição sempre à vista --- */
+/* Linha do dinheiro mais justa, para o selo dos pontos caber nela. */
+.proto[data-view="cidade"] .town-status .proto-stats {
+  gap: 0.3rem;
+}
+
+/* Chip da posição na partida (texto completo, nunca só a medalha). */
+.ts-standing {
+  justify-self: start;
+  padding-right: 10px;
+  background: #fff0b8;
+  font-size: 13px;
+}
+
+.ts-standing[data-rank="1"] {
+  background: #ffd970;
+}
+
+.ts-standing strong {
+  font-weight: 800;
+}
+
+/* Dinheiro em tamanho normal; o selo diz quanto ele rende em pontos. */
+.town-status .ts-money dd {
+  font: 700 13px/1.2 var(--font-body);
+}
+
+.ts-points {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: #fff6d8;
+  color: var(--ink);
+  font: 800 11px/1.35 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ts-points[data-tone="minus"] {
+  background: #ffe3dc;
+}
+
+.town-status .ts-money-points {
+  align-self: flex-end;
+}
+
+.town-status .ts-money-points dd {
+  border-style: dashed;
+  background: transparent;
+}
+
+/* Os quatro números que pontuam: cartões maiores em 2×2, com nome, valor, barra e os pontos de cada um. */
+.ts-scored {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ts-score {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-areas: "label label points" "icon value bar";
+  column-gap: 5px;
+  row-gap: 2px;
+  min-width: 0;
+  padding: 3px 6px 4px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fffaf0;
+}
+
+.ts-score .ts-meter-label {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ts-score .ts-points {
+  grid-area: points;
+  justify-self: end;
+}
+
+.ts-score .ts-meter-value {
+  font-size: 18px;
+}
+
+.ts-score .ts-meter-bar {
+  height: 8px;
+}
+
+/* Carreira: o valor é o cargo (texto), sem barra; corta com reticências se faltar largura. */
+.ts-score[data-stat="career"] .ts-meter-value {
+  grid-column: 2 / 4;
+  min-width: 0;
+  overflow: hidden;
+  font: 700 13px/1.3 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ts-score[data-stat="career"] {
+  background: #fff3df;
+}
+
+/* O estresse não pontua (só desconta): chip pequeno, junto dos contadores da semana. */
+.ts-stress {
+  display: inline-flex;
+  min-width: 0;
+  background: #ece4fb;
+  white-space: nowrap;
+}
+
+.ts-stress .ts-meter-label {
+  font-size: 12px;
+}
+
+.ts-stress .ts-meter-value {
+  font: 700 12px/1.25 var(--font-body);
+}
+
+/* Efeitos ativos: ícone e nome escritos, na linha do emprego. */
+.ts-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* O cartão não recebe toque, mas cada efeito sim (o detalhe aparece no title). */
+.ts-effect {
+  pointer-events: auto;
+}
+
+.ts-effect[data-effect="burnout"] { background: #ffe1a8; }
+.ts-effect[data-effect="hospital"] { background: #dff1f4; }
+.ts-effect[data-effect="debt"] { background: #ffd2c8; }
+
+/* Aviso que fica até o jogador fechar: texto e botão “Fechar” lado a lado. */
+.proto[data-view="cidade"] .town-toast[data-sticky] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 12px;
+  pointer-events: auto;
+}
+
+.town-toast[data-sticky] p {
+  margin: 0;
+}
+
+.proto .town-toast-close {
+  flex: none;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: 700 13px/1 var(--font-body);
+  cursor: pointer;
+}
+
+.proto .town-toast-close:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .ts-standing {
+    font-size: 12px;
+  }
+
+  .ts-score {
+    padding: 2px 5px 3px;
+  }
+
+  .ts-score .ts-meter-label {
+    font-size: 12px;
+  }
+
+  .ts-score .ts-meter-value {
+    font-size: 16px;
+  }
+}
+
+/* Telefone: emprego, estresse e contadores usam a largura toda do cartão (embaixo do relógio também). */
+@media (max-width: 640px) {
+  .proto[data-view="cidade"] .ts-extra {
+    grid-column: 1 / -1;
+  }
+
+  .town-status .proto-stats {
+    gap: 0.35rem;
+  }
+
+  /* Emprego e geladeira na primeira linha; estresse e contadores da semana na segunda. */
+  .proto[data-view="cidade"] .ts-gear {
+    order: 1;
+  }
+
+  .proto[data-view="cidade"] .ts-week {
+    order: 2;
+  }
+
+  /* Os quatro que pontuam lado a lado, cada um com nome, valor, pontos e barra. */
+  .ts-scored {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .ts-score {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "label label" "icon value" "points points" "bar bar";
+    padding: 2px 4px 3px;
+    border-radius: 9px;
+  }
+
+  .ts-score .ts-points {
+    justify-self: start;
+    font-size: 10px;
+  }
+
+  .ts-score[data-stat="career"] .ts-meter-value {
+    grid-area: value;
+    font-size: 11px;
+    line-height: 1.15;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  /* Carreira: nome, cargo e o selo de pontos embaixo, como nos outros três. */
+  .ts-score[data-stat="career"] {
+    grid-template-areas: "label label" "value value" "points points";
+    align-content: start;
+  }
+
+  .ts-score[data-stat="career"] > svg {
+    display: none;
+  }
+
+  .proto[data-view="cidade"] .ts-week .ts-chip {
+    padding-right: 7px;
+    font-size: 11px;
+  }
+}

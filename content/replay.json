@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "note": "Replay da vez de outro jogador (bot ou humano). Durações em milissegundos, na velocidade 1x. `budgetMs` é o alvo de uma vez inteira: se a soma natural dos passos passar disso, todos encolhem na mesma proporção, sem ficar abaixo de `minStepMs`. `steps` é quanto cada passo fica na tela (abrir o lugar, escolher a ação, mostrar o resultado, operação do banco, evento da semana, fim da vez). `travelFactor` multiplica a duração da animação de viagem da cidade. `speeds` são as velocidades oferecidas. `shirts` é a cor da camiseta do retrato de cada lugar da partida, na ordem dos lugares.",
+  "budgetMs": 10000,
+  "minStepMs": 120,
+  "steps": {
+    "open": 550,
+    "choose": 700,
+    "result": 1000,
+    "bank": 1100,
+    "event": 1400,
+    "end": 700
+  },
+  "travelFactor": 1,
+  "speeds": [1, 2],
+  "shirts": ["#406681", "#855268", "#4f7a3a", "#b5762a"]
+}

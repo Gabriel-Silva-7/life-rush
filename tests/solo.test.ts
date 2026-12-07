@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import balance from "../content/balance.json";
 import eventsData from "../content/events.json";
 import jobsData from "../content/jobs.json";
-import { applyChange, eventDefs, jobs, legalActions, objectiveDefs, rankPlayers, scoreOf, shiftPay, step, viewFor, wageOf } from "../rules";
+import { applyChange, eventDefs, isOncePerGame, jobs, nextEventHistory, legalActions, objectiveDefs, rankPlayers, shiftPay, step, viewFor, wageOf } from "../rules";
 import type { GameState, PlayerState } from "../rules";
 import { at, fresh, me, patch } from "./helpers";
 import { drawEvent, recentEventLimit } from "../rules/events";
@@ -12,15 +12,15 @@ const doIt = (state: GameState, placeId: string, actionId: string, jobId?: strin
   step(state, { type: "DoAction", placeId, actionId, ...(jobId ? { params: { jobId } } : {}) });
 
 describe("eventos pessoais (content/events.json, provisórios)", () => {
-  it("tem 20 eventos únicos, pesos positivos somando 100 e uma opção sem custo em dinheiro", () => {
+  it("tem 29 eventos únicos, pesos fixos positivos somando 100 nas cartas sem janela (o assalto pesa pela mão) e uma opção sem custo em dinheiro", () => {
     const ids = eventsData.events.map((e) => e.id);
-    expect(new Set(ids).size).toBe(20);
+    expect(new Set(ids).size).toBe(29);
     expect(ids).toEqual(expect.arrayContaining(["vizinho_barulhento", "convite_festa", "bonus_surpresa"]));
-    expect(eventDefs.reduce((total, event) => total + event.weight, 0)).toBe(100);
-    expect(eventDefs.every((e) => e.weight > 0 && e.options.some((option) => (option.money ?? 0) >= 0))).toBe(true);
+    expect(eventDefs.filter((event) => !event.weeks).reduce((total, event) => total + (event.weight ?? 0), 0)).toBe(100);
+    expect(eventDefs.every((e) => ((e.weight ?? 0) > 0 || (e.cashWeights?.length ?? 0) > 0) && e.options.some((option) => (option.money ?? 0) >= 0))).toBe(true);
   });
 
-  it("sorteia deterministicamente entre eventos elegíveis e guarda só os quatro mais recentes por jogador", () => {
+  it("sorteia deterministicamente entre eventos elegíveis e guarda as quatro mais recentes (mais as cartas com janela) por jogador", () => {
     let state = fresh(7);
     for (let week = 1; week <= 12; week++) {
       const first = beginWeek(state, week).state;
@@ -28,13 +28,14 @@ describe("eventos pessoais (content/events.json, provisórios)", () => {
       for (const [index, player] of first.players.entries()) {
         const previous = state.players[index].recentEvents;
         expect(previous).not.toContain(player.pendingEvent);
-        expect(player.recentEvents).toEqual([...previous, player.pendingEvent].slice(-recentEventLimit));
+        expect(player.recentEvents).toEqual(nextEventHistory(previous, player.pendingEvent!));
+        expect(player.recentEvents.filter((id) => !isOncePerGame(id)).length).toBeLessThanOrEqual(recentEventLimit);
       }
       state = first;
     }
     expect(viewFor(state, 0).player).not.toHaveProperty("recentEvents");
     const blocked = eventDefs.slice(0, 4).map(({ id }) => id);
-    expect(blocked).not.toContain(drawEvent(1, blocked).id);
+    expect(blocked).not.toContain(drawEvent(1, blocked, balance.start.cash, 1).id);
   });
 
   it("aplica cada opção com clamp e horas/dinheiro/lazer", () => {
@@ -42,18 +43,18 @@ describe("eventos pessoais (content/events.json, provisórios)", () => {
     const choose = (state: GameState, eventId: string, optionIndex: number) => step(state, { type: "ChooseEvent", eventId, optionIndex });
     expect(me(choose(base, "vizinho_barulhento", 0).state)).toMatchObject({ hours: 58, stress: 23, pendingEvent: null });
     expect(me(choose(base, "vizinho_barulhento", 1).state)).toMatchObject({ health: 66, hours: 60, stress: 24 });
-    expect(me(choose(base, "vizinho_barulhento", 2).state)).toMatchObject({ money: 110, health: 70 });
+    expect(me(choose(base, "vizinho_barulhento", 2).state)).toMatchObject({ cash: 110, health: 70 });
     const party = patch(fresh(1), { pendingEvent: "convite_festa" });
-    expect(me(choose(party, "convite_festa", 0).state)).toMatchObject({ hours: 56, money: 105, happiness: 66, stress: 16, leisureThisWeek: 1 });
+    expect(me(choose(party, "convite_festa", 0).state)).toMatchObject({ hours: 56, cash: 105, happiness: 66, stress: 16, leisureThisWeek: 1 });
     expect(me(choose(party, "convite_festa", 1).state)).toMatchObject({ stress: 22, hours: 60 });
     const bonus = patch(fresh(1), { pendingEvent: "bonus_surpresa" });
-    expect(me(choose(bonus, "bonus_surpresa", 0).state)).toMatchObject({ money: 160 });
-    expect(me(choose(bonus, "bonus_surpresa", 1).state)).toMatchObject({ happiness: 64, leisureThisWeek: 1, money: 140 });
+    expect(me(choose(bonus, "bonus_surpresa", 0).state)).toMatchObject({ cash: 160 });
+    expect(me(choose(bonus, "bonus_surpresa", 1).state)).toMatchObject({ happiness: 64, leisureThisWeek: 1, cash: 140 });
     expect(me(choose(patch(bonus, { happiness: 98 }), "bonus_surpresa", 1).state).happiness).toBe(100);
   });
 
   it("recusa opção inexistente, evento errado e opção sem dinheiro (sem mudar o estado); sempre sobra uma opção", () => {
-    const poor = patch(fresh(1), { pendingEvent: "convite_festa", money: 14 });
+    const poor = patch(fresh(1), { pendingEvent: "convite_festa", cash: 14 });
     for (const [eventId, optionIndex, reason] of [
       ["convite_festa", 0, "insufficient_money"],
       ["convite_festa", 7, "unknown_option"],
@@ -66,7 +67,7 @@ describe("eventos pessoais (content/events.json, provisórios)", () => {
     }
     expect(legalActions(poor)).toEqual([{ type: "ChooseEvent", eventId: "convite_festa", optionIndex: 1 }]);
     for (const event of eventDefs) {
-      const broke = patch(fresh(1), { pendingEvent: event.id, money: 0, hours: 30 });
+      const broke = patch(fresh(1), { pendingEvent: event.id, cash: 0, hours: 30 });
       expect(legalActions(broke).length).toBeGreaterThan(0);
     }
   });
@@ -93,9 +94,9 @@ describe("faixa alta e limite de lazer", () => {
   it("eventos também passam pela faixa alta e pelo limite de lazer", () => {
     const base = patch(fresh(1), { pendingEvent: "bonus_surpresa", happiness: 70 });
     const action = { type: "ChooseEvent", eventId: "bonus_surpresa", optionIndex: 1 } as const;
-    expect(me(step(base, action).state)).toMatchObject({ happiness: 72, money: 140 });
+    expect(me(step(base, action).state)).toMatchObject({ happiness: 72, cash: 140 });
     const atLimit = patch(base, { leisureThisWeek: balance.gains.leisureLimit });
-    expect(me(step(atLimit, action).state)).toMatchObject({ happiness: 70, money: 140 });
+    expect(me(step(atLimit, action).state)).toMatchObject({ happiness: 70, cash: 140 });
   });
 });
 
@@ -125,10 +126,10 @@ describe("renda mínima: apply_job e work_shift (provisória; ids e promoção d
     let state = worker;
     const pays: number[] = [];
     for (let i = 0; i < 8; i++) {
-      const before = me(state).money;
+      const before = me(state).cash;
       state = patch(state, { hours: 60, repeat: null });
       state = doIt(state, "fastfood", "work_shift").state;
-      pays.push(me(state).money - before);
+      pays.push(me(state).cash - before);
     }
     const base = jobs.find((j) => j.id === "atendente")!.wage;
     const raised = Math.floor((base * 125) / 100);
@@ -175,59 +176,22 @@ describe("objetivos e pontuação", () => {
     expect(viewFor(state, 1).canAct).toBe(false);
   });
 
-  it("converte dinheiro com o teto e arredonda os pesos por categoria", () => {
-    const player: PlayerState = { ...me(fresh(1)), money: 3100, health: 80, education: 50, happiness: 90, stress: 0 };
-    const { weights, moneyDivisor } = balance.score;
-    const breakdown = {
-      money: weights.money, health: Math.floor(80 * weights.health / 100),
-      education: Math.floor(50 * weights.education / 100), happiness: Math.floor(90 * weights.happiness / 100),
-      objective: 0, stressPenalty: 0,
-    };
-    expect(scoreOf(player)).toEqual({ score: Object.values(breakdown).reduce((a, b) => a + b), breakdown });
-    expect(scoreOf({ ...player, money: -50 }).breakdown.money).toBe(0);
-    expect(scoreOf({ ...player, money: 3 * moneyDivisor - 1 }).breakdown.money).toBe(Math.floor(2 * weights.money / 100));
-    expect(scoreOf({ ...player, objective: { ...player.objective, done: true } }).breakdown.objective).toBe(20);
-  });
-
-  it.each([[0, 0], [10, 0], [11, 0], [30, 10], [31, 10], [60, 25], [100, 45]])("desconta os pontos inteiros de estresse (%i → %i)", (stress, stressPenalty) => {
-    const player = me(fresh(1));
-    const withObjective = { ...player, objective: { ...player.objective, done: true } };
-    const baseline = scoreOf({ ...withObjective, stress: 0 });
-    expect(scoreOf({ ...withObjective, stress })).toEqual({
-      score: baseline.score - stressPenalty,
-      breakdown: { ...baseline.breakdown, objective: 20, stressPenalty },
-    });
-  });
-
-  it("a penalidade muda a colocação quando reduz o total", () => {
-    const player = me(fresh(1));
-    const result = rankPlayers([{ ...player, stress: 60 }, { ...player, stress: 10 }]);
-    expect(result.winner).toBe(1);
-    expect(result.ranking.map(({ score, breakdown }) => [score, breakdown.stressPenalty])).toEqual([
-      [scoreOf({ ...player, stress: 0 }).score, 0],
-      [scoreOf({ ...player, stress: 0 }).score - 25, 25],
-    ]);
-  });
-
   it("desempate: pontuação, objetivo cumprido, dinheiro, saúde, menor índice", () => {
     const p = me(fresh(1));
     const make = (fields: Partial<PlayerState>): PlayerState => ({ ...p, ...fields });
-    const tied = (a: Partial<PlayerState>, b: Partial<PlayerState>) => rankPlayers([make(a), make(b), make({ health: 0, happiness: 0, education: 0, money: 0 })]).ranking.map((r) => r.player);
+    const tied = (a: Partial<PlayerState>, b: Partial<PlayerState>) => rankPlayers([make(a), make(b), make({ health: 0, happiness: 0, education: 0, cash: 0 })]).ranking.map((r) => r.player);
     // 1) pontuação
-    expect(tied({ money: 0, health: 50, education: 50, happiness: 50 }, { money: 0, health: 60, education: 50, happiness: 50 })).toEqual([1, 0, 2]);
-    const exact = (weight: number, tries: number) => Array.from({ length: 101 }, (_, v) => v)
-      .find((v) => Math.floor(v * weight / 100) === tries)!;
-    // 2) objetivo cumprido em empate de pontos.
-    const { weights } = balance.score;
-    const withoutObjective = { money: 0, health: exact(weights.health, 20), education: 0, happiness: 0 };
+    expect(tied({ cash: 0, health: 50, education: 50, happiness: 50 }, { cash: 0, health: 60, education: 50, happiness: 50 })).toEqual([1, 0, 2]);
+    // 2) objetivo cumprido em empate de pontos (Saúde 25 = 20 pontos, o mesmo do objetivo).
+    const withoutObjective = { cash: 0, health: 25, education: 0, happiness: 0 };
     const withObjective = { ...withoutObjective, health: 0, objective: { ...p.objective, done: true } };
     expect(tied(withoutObjective, withObjective)).toEqual([1, 0, 2]);
     // 3) mais dinheiro bruto (os dois valores valem zero pontos).
-    expect(tied({ money: 0, health: 10 }, { money: 1, health: 10 }).slice(0, 2)).toEqual([1, 0]);
-    // 4) mais saúde em empate de pontos.
-    expect(tied({ money: 0, health: 0, education: exact(weights.education, 11) }, { money: 0, health: exact(weights.health, 11), education: 0 }).slice(0, 2)).toEqual([1, 0]);
+    expect(tied({ cash: 0, health: 10 }, { cash: 1, health: 10 }).slice(0, 2)).toEqual([1, 0]);
+    // 4) mais saúde em empate de pontos (Educação 10 e Saúde 10 valem 8 cada).
+    expect(tied({ cash: 0, health: 0, education: 10 }, { cash: 0, health: 10, education: 0 }).slice(0, 2)).toEqual([1, 0]);
     // 5) menor índice
-    expect(tied({ money: 0, health: 10 }, { money: 0, health: 10 }).slice(0, 2)).toEqual([0, 1]);
+    expect(tied({ cash: 0, health: 10 }, { cash: 0, health: 10 }).slice(0, 2)).toEqual([0, 1]);
     expect(rankPlayers([make({}), make({})]).ranking.map((r) => r.rank)).toEqual([1, 2]);
   });
 

@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "note": "Sabotagem entre jogadores (Banca do Zoeiro). Todos os números são provisórios e são conferidos no harness. Balcão: `counter.placeId` (um balcão dentro do Terminal, sem lugar novo no mapa). Comprar uma pegadinha custa `counter.hours` h, o preço em dinheiro (da mão) e dá `counter.buyerStress` de Estresse a quem compra. Todo efeito vale na semana seguinte inteira do alvo (abre na virada), nunca na semana da compra. Preço final = (preço base + `limits.escalation` × pegadinhas que o atacante já mandou na partida) × `limits.behindMultiplier` quando o alvo está atrás do atacante no placar, mais a variação do papel (`prankCost` em content/roles.json), nunca abaixo de 0. Efeitos (`kind`): `stress` soma `stress` ao Estresse na abertura; `tripTax` soma `hours` às `trips` primeiras viagens da semana (modos em `modes`); `slowTrips` soma `hours` a cada viagem nos `modes`, até `maxHours` na semana; `tripTax` e `slowTrips` não se somam (vale o maior); `fine`: na abertura o alvo escolhe pagar `amount` (mão → banco → dívida, até o teto) ou perder `contestHours` h; `pickpocket`: perde floor(`percent`% da mão), até `max`, nunca do banco, e o dinheiro some (só se o alvo tinha `minCash` ou mais em mão na compra); `closePlace`: um lugar escolhido por quem manda fica fechado para o alvo na semana (nunca os de `protectedPlaces.ids` nem o local de trabalho atual do alvo). Modos de viagem desta versão: a pé, ônibus e carro (não há bicicleta nem aplicativo). `weeks`: `closeBlockedLastWeeks` = nas últimas N semanas da partida não se compra Fechar lugar; `shopClosedLastWeeks` = nas últimas N semanas nada é vendido (nem o seguro). `insurance`: bloqueia a próxima pegadinha recebida e é consumido; um por vez; quem mandou paga mesmo assim. `limits`: `sentPerWeek` por atacante e `receivedPerWeek` por alvo (tentativas bloqueadas contam); `noRepeatTarget` impede o mesmo alvo em duas semanas seguidas do mesmo atacante; `leader`: o 1º do placar com `lead` pontos ou mais sobre o 2º é líder isolado e, depois de ser alvo em `maxStreak` semanas seguidas como líder isolado, fica imune. `bots`: a partir de `fromWeek`, chance `chanceBps` (em centésimos de %) por semana, com `minCash` em mão e preço final até `maxShareBps` da mão; alvo = o líder do placar (fora o próprio bot), senão o 2º; efeito pela ordem do perfil (`effects`, chave = perfil de bot do conteúdo ou estratégia do harness); perfis fora da tabela sorteiam uma das `fallback` (as 1ªs opções dos três perfis) e seguem a ordem do perfil que a tem; um efeito que já tem `overusedShareBps` ou mais das pegadinhas compradas na partida passa para depois das outras opções da lista; `closeChanceBps` das compras vira Fechar lugar, no lugar permitido que o alvo mais visitou na semana anterior; o seguro é comprado depois de ser alvo `insurance.afterHits` vezes, com `insurance.minCash` em mão; multa: paga quando mão + banco cobrem, senão contesta.",
+  "counter": { "placeId": "terminal", "label": "Banca do Zoeiro", "hours": 1, "buyerStress": 3 },
+  "pranks": [
+    {
+      "id": "trote",
+      "label": "Trote no celular",
+      "emoji": "📱",
+      "price": 15,
+      "kind": "stress",
+      "stress": 8,
+      "blurb": "Ligação às 3 da manhã oferecendo plano de saúde para cacto.",
+      "effectText": "Começa a semana com Estresse +8."
+    },
+    {
+      "id": "chiclete",
+      "label": "Chiclete no tênis",
+      "emoji": "🍬",
+      "price": 20,
+      "kind": "tripTax",
+      "trips": 2,
+      "hours": 1,
+      "modes": ["foot", "bus", "car"],
+      "blurb": "Sabor tutti-frutti, grudado com carinho na sola.",
+      "effectText": "As 2 primeiras viagens da semana custam +1 h (qualquer modo)."
+    },
+    {
+      "id": "lentidao",
+      "label": "Lentidão",
+      "emoji": "🐌",
+      "price": 40,
+      "kind": "slowTrips",
+      "hours": 1,
+      "maxHours": 4,
+      "modes": ["foot"],
+      "blurb": "Cadarço amarrado um no outro. Ônibus e carro passam ilesos.",
+      "effectText": "Cada viagem a pé custa +1 h, até +4 h na semana. Ônibus e carro escapam."
+    },
+    {
+      "id": "multa",
+      "label": "Multa-surpresa",
+      "emoji": "🧾",
+      "price": 30,
+      "kind": "fine",
+      "amount": 25,
+      "contestHours": 2,
+      "blurb": "Infração gravíssima: assobiar desafinado em via pública.",
+      "effectText": "Na abertura, o alvo paga $25 ou perde 2 h contestando."
+    },
+    {
+      "id": "mao_leve",
+      "label": "Mão leve",
+      "emoji": "🫳",
+      "price": 30,
+      "kind": "pickpocket",
+      "percent": 30,
+      "max": 40,
+      "minCash": 20,
+      "blurb": "Um esbarrão simpático e a carteira fica mais leve.",
+      "effectText": "Perde 30% do dinheiro em mão (até $40). O banco fica a salvo."
+    },
+    {
+      "id": "fechar",
+      "label": "Fechar lugar",
+      "emoji": "🚧",
+      "price": 45,
+      "kind": "closePlace",
+      "blurb": "Placa de \"fechado para dedetização\" só para uma pessoa.",
+      "effectText": "Um lugar escolhido fica fechado para o alvo durante a semana."
+    }
+  ],
+  "insurance": {
+    "label": "Seguro de pegadinha",
+    "emoji": "🛡️",
+    "price": 40,
+    "hours": 1,
+    "blurb": "Apólice anti-zoeira: barra a próxima pegadinha que chegar para você."
+  },
+  "weeks": { "closeBlockedLastWeeks": 2, "shopClosedLastWeeks": 1 },
+  "limits": {
+    "sentPerWeek": 1,
+    "receivedPerWeek": 1,
+    "noRepeatTarget": true,
+    "leader": { "lead": 20, "maxStreak": 2 },
+    "escalation": 10,
+    "behindMultiplier": 2
+  },
+  "protectedPlaces": {
+    "note": "Nunca podem ser fechados. Casa = home e cobertura; Restaurante = fastfood (a Lanchonete, o único lugar de refeição pronta do mapa). Agência, Banco, Mercado, Padaria, Café, Clínica e Parque (a Praça) com os ids do mapa. O local de trabalho atual do alvo também nunca fecha.",
+    "ids": ["home", "cobertura", "agencia", "banco", "mercado", "fastfood", "padaria", "cafe", "clinica", "parque"]
+  },
+  "bots": {
+    "fromWeek": 3,
+    "chanceBps": 3500,
+    "minCash": 80,
+    "maxShareBps": 3000,
+    "closeChanceBps": 1000,
+    "effects": {
+      "bot_grana": ["mao_leve", "multa"],
+      "bot_estudo": ["lentidao", "multa"],
+      "bot_zen": ["chiclete", "trote"]
+    },
+    "fallback": ["mao_leve", "lentidao", "chiclete"],
+    "overusedShareBps": 3000,
+    "insurance": { "afterHits": 2, "minCash": 80 }
+  },
+  "text": {
+    "hitTitle": "Você caiu numa pegadinha!",
+    "blockedTitle": "Seu seguro trabalhou",
+    "blockedBody": "{from} mandou {effect} para você, mas o seguro barrou tudo. O seguro foi usado.",
+    "blockedAttacker": "Bloqueada pelo seguro de {target}. A Banca não devolve o dinheiro.",
+    "fineAsk": "Pagar $25 agora ou perder 2 h na fila da contestação?",
+    "closedPlace": "Fechado para você nesta semana: pegadinha de {from}."
+  }
+}

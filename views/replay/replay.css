@@ -1,0 +1,201 @@
+/* Replay da vez de outro jogador: o mapa da cidade em sangria, uma faixa no topo (quem joga, o passo, os controles) e o
+   menu do lugar embaixo. Reusa a paleta do `.proto` e o cartão `.place-menu` do menu do lugar. */
+.rp .proto-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.rp-band {
+  position: absolute;
+  z-index: 6;
+  top: 8px;
+  left: 50%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "portrait who controls" "targets targets targets";
+  align-items: center;
+  gap: 0.35rem 0.7rem;
+  width: min(52rem, calc(100% - 16px));
+  padding: 6px 10px 6px 6px;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  background: linear-gradient(to bottom, var(--sand) 0 72%, #f7d99a 72%);
+  box-shadow: 0 4px 0 var(--sea), 0 7px 12px rgba(59, 42, 32, 0.3);
+  color: var(--ink);
+  transform: translateX(-50%);
+}
+
+.rp-portrait {
+  grid-area: portrait;
+  width: 54px;
+  height: 61px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: #8fd6df;
+}
+
+.rp-who {
+  grid-area: who;
+  min-width: 0;
+}
+
+.rp-who h2 {
+  margin: 0;
+  font: 600 1.15rem/1.15 var(--font-display);
+}
+
+.rp-who h2 small {
+  font: 700 12px/1 var(--font-body);
+  opacity: 0.7;
+}
+
+.rp-caption {
+  margin: 0.1rem 0 0;
+  font: 700 14px/1.3 var(--font-body);
+}
+
+.rp-controls {
+  grid-area: controls;
+  display: flex;
+  gap: 0.3rem;
+}
+
+.proto .rp-controls button {
+  padding: 0.3rem 0.7rem;
+  border: 3px solid var(--ink);
+  font: 700 14px/1 var(--font-body);
+}
+
+.proto .rp-controls button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--sand);
+}
+
+.proto .rp-controls .rp-skip {
+  background: var(--coral);
+  color: #fff;
+}
+
+.rp-targets {
+  grid-area: targets;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A faixa do replay já diz onde o boneco está: a faixa do destino do mapa fica escondida. */
+.rp .town-banner {
+  display: none;
+}
+
+/* Alvo dos números que voam: só o nome ou o ícone, sem valor. */
+.rp-target,
+.rp .rp-targets .rp-target.ts-meter {
+  flex: none;
+  width: auto;
+  min-width: 0;
+  grid-template-areas: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 26px;
+  padding: 0 0.5rem;
+  border: 2px solid rgba(59, 42, 32, 0.35);
+  border-radius: 999px;
+  background: #fff9e6;
+  font: 700 12px/1 var(--font-body);
+}
+
+.rp-card {
+  position: absolute;
+  z-index: 6;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: min(24rem, calc(100% - 24px));
+  max-height: 55%;
+  animation: pm-fade 0.18s ease-out;
+}
+
+.rp-offers {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0.55rem;
+  overflow: auto;
+  list-style: none;
+}
+
+.rp-offer {
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  border: 2px solid rgba(59, 42, 32, 0.25);
+  border-radius: 12px;
+  background: #fff9e6;
+  font: 700 15px/1.25 var(--font-body);
+}
+
+.rp-card > .rp-offer {
+  margin: 0.55rem;
+}
+
+.rp-offer[data-chosen="true"] {
+  border: 3px solid var(--ink);
+  background: #ffe08a;
+  box-shadow: 0 3px 0 var(--coral);
+  transform: scale(1.02);
+}
+
+.rp-empty {
+  margin: 0;
+  padding: 0.7rem;
+  font: 700 14px/1.3 var(--font-body);
+}
+
+.rp-turn h4 {
+  margin: 0.4rem 0 0.2rem;
+  font: 600 1.05rem/1.2 var(--font-display);
+}
+
+.rp-lines {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.4rem;
+  font: 600 15px/1.35 var(--font-body);
+}
+
+.rp-masked {
+  margin-top: 0.4rem;
+}
+
+.proto .rp-skip-all {
+  margin-right: auto;
+}
+
+/* Telefone: a faixa ocupa a largura toda e o menu vira uma folha embaixo. */
+@media (max-width: 640px) {
+  .rp-band {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "portrait who" "controls controls" "targets targets";
+    padding: 6px;
+  }
+
+  .rp-portrait {
+    width: 44px;
+    height: 50px;
+  }
+
+  .rp-controls {
+    justify-content: flex-end;
+  }
+
+  .rp-card {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: 42%;
+  }
+}

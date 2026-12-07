@@ -58,6 +58,7 @@ Handy URL options: `?seed=N` replays the same match; `?view=null` opens the text
 - Transport: walk, bus (fare or 3-week pass) and car.
 - Secret goals, a public scoreboard, and weekly summaries.
 - Local save and resume for the solo match (stored on your device, no account, no network).
+- Optional account (email and password) with XP, levels and achievements. The game stays fully playable as a guest.
 - Small synthesized sound effects (Web Audio, no audio files).
 - A balancing simulator that plays hundreds of bot-only matches to check that no profile wins too often.
 - Keyboard and touch support, responsive from a 375 px phone to desktop.
@@ -78,6 +79,7 @@ viewkit/   view-model helpers shared by the views (routes, travel, walk, scene, 
 views/     React views (town, hot-seat, flow, text-only, prototypes a and c)
 src/       app entry, styles and art assets
 tests/     unit, integration, UI and simulation tests
+server/    optional account API (Node + Postgres): sign-up, sessions, XP and achievements
 ```
 
 ## Run it locally
@@ -102,7 +104,7 @@ npm run sim       # balance report (SIM_GAMES=300 npm run sim for more matches)
 
 ## Tests
 
-`npm test` runs the whole suite: rules, bots, scoring, save and resume, hot-seat privacy, UI flows with Testing Library, and the simulation checks. It reports 496 passing tests (1 skipped) across 28 files.
+`npm test` runs the whole suite: rules, bots, scoring, save and resume, hot-seat privacy, UI flows with Testing Library, and the simulation checks. It reports 1423 passing tests (1 skipped) across 90 files. The account API has its own suite (`cd server && npm ci && npm test`, which needs a Postgres database in `TEST_DATABASE_URL`).
 
 ## Built with AI agents
 
@@ -119,7 +121,7 @@ Life Rush is my entry for the Vibe Jam Dezembro 2026 season (registrations from 
 
 - The numbers (prices, scoring weights, event effects) are provisional and are being balanced with the simulator.
 - The in-game text is in Brazilian Portuguese.
-- Optional accounts, XP and achievements, and a selectable match length (12 to 60 weeks), are in development and are not part of this release yet. TODO: update this list before publishing.
+- Optional accounts (email and password), XP and achievements are live. Sign-in with Google, a selectable match length (12 to 60 weeks) and live online matches with friends are in development.
 
 ## Credits and licenses
 

@@ -10,7 +10,7 @@ export default tseslint.config(
         "error",
         {
           patterns: [{
-            regex: "^(?!\\./[\\w-]+(?:\\.[\\w-]+)*$|\\.\\./content/(balance|map|catalog|events|jobs)\\.json$)",
+            regex: "^(?!\\./[\\w-]+(?:\\.[\\w-]+)*$|\\.\\./content/(balance|map|catalog|events|jobs|save|scoring|roles|pets|sabotage|newspaper|turns|names|online)\\.json$)",
             message: "rules/ só pode importar módulos no mesmo diretório e JSONs de conteúdo.",
           }],
         },
@@ -22,6 +22,22 @@ export default tseslint.config(
         "TSImportType",
       ],
       "no-restricted-globals": ["error", "window", "document", "navigator", "globalThis"],
+    },
+  },
+  {
+    // rules/online/ (protocolo e sala): o mesmo limite, um nível abaixo. Importa módulos do próprio diretório, de rules/
+    // e os JSONs de conteúdo; nada de rede, DOM ou servidor.
+    files: ["rules/online/**/*.{js,mjs,cjs,ts,tsx,mts,cts}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [{
+            regex: "^(?!\\.\\.?/[\\w-]+(?:\\.[\\w-]+)*$|\\.\\./\\.\\./content/(balance|map|catalog|events|jobs|save|scoring|roles|pets|sabotage|newspaper|turns|names|online)\\.json$)",
+            message: "rules/online/ só pode importar módulos dele mesmo, de rules/ e JSONs de conteúdo.",
+          }],
+        },
+      ],
     },
   },
 );

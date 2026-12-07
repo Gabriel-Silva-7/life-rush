@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import balance from "../../content/balance.json";
-import { assignBots, defaultBotName, defaultHumanName, seatCount } from "../../rules";
+import { assignBots, botStyle, defaultHumanName, isDrawnBotName, nameBots, seatCount } from "../../rules";
 import type { GameView, Handoff, SaveInfo, Seats, SeatsRefusal, WeekSummary } from "../../rules";
+import { blockedTitle } from "../../viewkit/save";
 import { FlowDialogs, Modal, SummaryPanel } from "../flow/Flow";
+import { SlotsPanel } from "../save/Saves";
+import { PlayerPortrait } from "../town/PlayerPortrait";
+import { shirtOf } from "../../viewkit/replay";
+import type { SlotsPanelProps } from "../save/Saves";
 import "../../src/prototype.css";
 import "../town/menu.css";
 import "../flow/flow.css";
 import "./hotseat.css";
+import "../town/relief.css";
 
 // Telas do hot-seat (vários humanos no mesmo aparelho): configuração, passagem, resumo público e resultado de todos.
 // São só apresentação: leem `screenOf(session)` (rules/hotseat.ts), nunca o estado do jogo. A passagem recebe SÓ o nome
@@ -31,44 +37,62 @@ const refusalText: Readonly<Record<SeatsRefusal, string>> = {
   bad_profile: "Perfil de bot inválido.",
 };
 
-const profileLabel = (profile: string | null) => (profile ? `perfil ${profile.replace(/^bot_/, "")}` : "");
-
 /**
  * O que a configuração sabe do salvamento (só existe o da partida solo): apenas a semana, nunca nomes, eventos ou
- * objetivos. Ausente (`undefined`) = sem salvamento nesta build (testes, partida solo direta): nada aparece.
+ * objetivos. Ausente (`undefined`) = sem salvamento nesta build (testes, partida solo direta): nada aparece. Um save
+ * que não abre traz os motivos já em frases.
  */
 export type SetupSave =
-  | { readonly kind: "none" | "unavailable" | "corrupt" | "unsupported" | "not_solo" }
-  | { readonly kind: "ok"; readonly info: SaveInfo };
+  | { readonly kind: "none" | "unavailable" }
+  | { readonly kind: "ok"; readonly info: SaveInfo }
+  | { readonly kind: "corrupt" | "unsupported" | "not_solo"; readonly reasons: readonly string[] };
 
-const saveNotes: Readonly<Record<"unavailable" | "corrupt" | "unsupported" | "not_solo", string>> = {
-  unavailable: "Este navegador não deixa guardar a partida: ela vale só enquanto esta aba estiver aberta.",
-  corrupt: "O salvamento anterior está danificado e não pôde ser lido. Ele só será substituído quando você começar uma nova partida solo.",
-  unsupported: "Há um salvamento de outra versão do jogo, que esta versão não consegue abrir. Ele só será substituído se você começar uma nova partida solo.",
-  not_solo: "O salvamento anterior é de uma partida com mais de um humano, que não pode ser continuada. Ele só será substituído quando você começar uma nova partida solo.",
-};
+const unavailableNote = "Este navegador não deixa guardar a partida: ela vale só enquanto esta aba estiver aberta.";
 
 /** Aviso da configuração com 2+ humanos: só a partida solo (1 humano + 3 bots) é salva. */
 export const notSavedHint = "Partidas com mais de um humano não são salvas.";
 
 export interface SetupScreenProps {
   readonly seats: Seats;
+  /** Semente da próxima partida: sorteia o nome de um bot novo (trocar um lugar de Humano para Bot). */
+  readonly seed?: number;
   readonly refusal: SeatsRefusal | null;
   readonly save?: SetupSave;
+  /** Os três espaços de jogos salvos; ausente = sem salvamento nesta build. */
+  readonly slots?: SlotsPanelProps;
   readonly onChange: (seats: Seats) => void;
   readonly onStart: () => void;
   readonly onResume?: () => void;
+  /** Baixa o texto do salvamento automático (quando ele não abre). */
+  readonly onDownload?: () => void;
+  /** Volta ao menu inicial (só quando a configuração veio de lá). */
+  readonly onMenu?: () => void;
 }
 
 /** Configuração: cada lugar é Humano ou Bot (com o perfil do lugar) e tem um nome editável; ao menos 1 humano. */
-export function SetupScreen({ seats, refusal, save, onChange, onStart, onResume }: SetupScreenProps) {
+export function SetupScreen({ seats, seed = 0, refusal, save, slots, onChange, onStart, onResume, onDownload, onMenu }: SetupScreenProps) {
   const [confirming, setConfirming] = useState(false);
   const startButton = useRef<HTMLButtonElement>(null);
+  const resumeButton = useRef<HTMLButtonElement>(null);
   const wasConfirming = useRef(false);
   // Só uma nova partida SOLO grava (e portanto substitui). Substituir uma partida em andamento (ou um save que esta
   // versão não abre, talvez útil em outra) pede confirmação; o hot-seat nunca grava, então nunca pede.
   const humans = seats.filter((seat) => seat.kind === "human").length;
-  const replaces = humans === 1 && (save?.kind === "unsupported" || (save?.kind === "ok" && !save.info.ended));
+  const blocked = save?.kind === "corrupt" || save?.kind === "unsupported" || save?.kind === "not_solo" ? save : null;
+  const replaces = humans === 1 && (blocked !== null || (save?.kind === "ok" && !save.info.ended));
+  // Ao abrir: com uma partida em andamento, o foco vai para “Continuar partida” (a ação principal); sem nada a continuar
+  // (partida concluída ou salvamento que não abre), vai para começar uma nova partida. O foco não volta a ser tomado
+  // depois: editar os lugares não o move.
+  const resumable = save?.kind === "ok" && !save.info.ended;
+  useEffect(() => {
+    if (resumable) resumeButton.current?.focus();
+    else if (onMenu || (save && save.kind !== "none")) startButton.current?.focus();
+  }, []);
+  function submit() {
+    if (refusal) return;
+    if (replaces) setConfirming(true);
+    else onStart();
+  }
   useEffect(() => {
     if (wasConfirming.current && !confirming) startButton.current?.focus();
     wasConfirming.current = confirming;
@@ -76,13 +100,16 @@ export function SetupScreen({ seats, refusal, save, onChange, onStart, onResume 
   function setKind(slot: number, kind: "human" | "bot") {
     const current = seats[slot];
     if (current.kind === kind) return;
-    // Nome ainda no padrão do tipo anterior (ou vazio): passa para o padrão do novo tipo; nome digitado fica. Os perfis
-    // dos bots seguem a ordem dos bots (`assignBots`): ao trocar um lugar, os outros bots podem mudar de perfil e de nome-padrão.
-    const wasDefault = current.name.trim() === "" || current.name === (current.kind === "human" ? defaultHumanName(slot) : defaultBotName(current.profile));
-    onChange(assignBots(seats.map((seat, index) => (index === slot ? { ...seat, kind, profile: null, name: wasDefault ? "" : seat.name } : seat))));
+    // Nome ainda no padrão do tipo anterior (ou vazio): o humano volta a "Jogador N" e o bot novo recebe um nome
+    // sorteado livre; nome digitado fica. Os perfis dos bots seguem a ordem dos bots (`assignBots`): ao trocar um
+    // lugar, os outros bots podem mudar de perfil, mas não de nome.
+    const wasDefault = current.kind === "human" ? current.name.trim() === "" || current.name === defaultHumanName(slot) : isDrawnBotName(current.name);
+    onChange(assignBots(seats.map((seat, index) => (index === slot ? { ...seat, kind, profile: null, name: wasDefault ? "" : seat.name } : seat)), seed));
   }
   function setName(slot: number, event: ChangeEvent<HTMLInputElement>) {
-    onChange(seats.map((seat, index) => (index === slot ? { ...seat, name: event.target.value } : seat)));
+    const edited = seats.map((seat, index) => (index === slot ? { ...seat, name: event.target.value } : seat));
+    // Um humano com o nome sorteado de um bot: o bot recebe outro nome. Um bot com o campo vazio fica vazio até começar.
+    onChange(seats[slot].kind === "human" ? nameBots(edited, seed, { fillEmpty: false }) : edited);
   }
 
   return (
@@ -93,9 +120,7 @@ export function SetupScreen({ seats, refusal, save, onChange, onStart, onResume 
         inert={confirming}
         onSubmit={(event) => {
           event.preventDefault();
-          if (refusal) return;
-          if (replaces) setConfirming(true);
-          else onStart();
+          submit();
         }}
       >
         <header className="pm-head">
@@ -103,14 +128,19 @@ export function SetupScreen({ seats, refusal, save, onChange, onStart, onResume 
             <p className="pm-kicker">Life Rush · 12 semanas</p>
             <h1 id="hs-setup-title">Quem joga?</h1>
           </div>
+          {onMenu && (
+            <button type="button" className="pm-back hs-menu-back" onClick={onMenu}>
+              Menu
+            </button>
+          )}
         </header>
         <div className="fl-body hs-form">
           <p className="fl-small hs-intro">
             São {seatCount} lugares, nenhum vago: cada um é de um humano ou de um bot, com ao menos 1 humano. Humanos jogam no mesmo aparelho, na ordem dos lugares, passando o aparelho a cada vez.
           </p>
           {save?.kind === "ok" && (
-            <section className="hs-resume" aria-label="Partida salva">
-              <button type="button" className="pm-back hs-resume-button" aria-describedby="hs-resume-info" onClick={onResume}>
+            <section className="hs-resume" aria-label="Partida salva" data-primary={resumable ? "true" : undefined}>
+              <button ref={resumeButton} type="button" className="pm-back hs-resume-button" aria-describedby="hs-resume-info" onClick={onResume}>
                 {save.info.ended ? "Ver resultado" : "Continuar partida"}
               </button>
               <p id="hs-resume-info" className="fl-small">
@@ -118,7 +148,18 @@ export function SetupScreen({ seats, refusal, save, onChange, onStart, onResume 
               </p>
             </section>
           )}
-          {save && save.kind !== "none" && save.kind !== "ok" && <p className="fl-small hs-save-note" role="note">{saveNotes[save.kind]}</p>}
+          {save?.kind === "unavailable" && <p className="fl-small hs-save-note" role="note">{unavailableNote}</p>}
+          {blocked && (
+            <section className="hs-blocked" role="note" aria-label="Jogo salvo que não abre" data-kind={blocked.kind}>
+              <p className="hs-blocked-title">{blockedTitle[blocked.kind]}</p>
+              {blocked.reasons.map((reason) => <p key={reason} className="fl-small">{reason}</p>)}
+              <div className="hs-blocked-actions">
+                <button type="button" className="pm-back" onClick={onDownload}>Baixar o save (JSON)</button>
+                <button type="button" className="pm-back" disabled={refusal !== null} onClick={submit}>Começar nova partida</button>
+              </div>
+            </section>
+          )}
+          {slots && <SetupSlots {...slots} />}
           <div className="hs-seats">
             {seats.map((seat, slot) => (
               <fieldset key={slot} className="hs-seat" data-slot={slot} data-kind={seat.kind}>
@@ -137,13 +178,13 @@ export function SetupScreen({ seats, refusal, save, onChange, onStart, onResume 
                     type="text"
                     value={seat.name}
                     maxLength={balance.hotSeat.nameMaxLength}
-                    placeholder={seat.kind === "human" ? defaultHumanName(slot) : defaultBotName(seat.profile)}
+                    placeholder={seat.kind === "human" ? defaultHumanName(slot) : "Nome do bot"}
                     autoComplete="off"
                     spellCheck={false}
                     onChange={(event) => setName(slot, event)}
                   />
                 </label>
-                {seat.kind === "bot" && <p className="fl-small hs-profile">Bot com {profileLabel(seat.profile)}</p>}
+                {seat.kind === "bot" && <p className="fl-small hs-profile">{botStyle(seat.profile)}</p>}
               </fieldset>
             ))}
           </div>
@@ -152,7 +193,7 @@ export function SetupScreen({ seats, refusal, save, onChange, onStart, onResume 
           </p>
         </div>
         <footer className="pm-foot hs-foot">
-          <button ref={startButton} type="submit" className="pm-back hs-start" disabled={refusal !== null}>
+          <button ref={startButton} type="submit" className={`pm-back hs-start${resumable ? " is-secondary" : ""}`} disabled={refusal !== null}>
             Começar a partida
           </button>
         </footer>
@@ -183,12 +224,25 @@ export function SetupScreen({ seats, refusal, save, onChange, onStart, onResume 
           <p>
             {save?.kind === "ok"
               ? `Há uma partida solo em andamento guardada neste aparelho (semana ${save.info.week} de ${save.info.weeks}).`
-              : "Há um salvamento de outra versão do jogo guardado neste aparelho."}{" "}
-            Começar uma nova partida a substitui e não dá para desfazer.
+              : "O jogo salvo guardado neste aparelho não pode ser continuado."}{" "}
+            Começar uma nova partida {save?.kind === "ok" ? "a" : "o"} substitui e não dá para desfazer.
+            {blocked && " Se quiser guardar uma cópia, cancele e use “Baixar o save (JSON)”."}
           </p>
         </Modal>
       )}
     </Frame>
+  );
+}
+
+/** Os três espaços na tela inicial: um bloco que abre e fecha (aberto quando já há algum jogo guardado). */
+function SetupSlots(props: SlotsPanelProps) {
+  const used = props.entries.filter((entry) => entry.kind !== "empty" && entry.kind !== "unavailable").length;
+  const [open, setOpen] = useState(used > 0);
+  return (
+    <details className="hs-slots" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>Jogos salvos ({used} de {props.entries.length})</summary>
+      <SlotsPanel {...props} />
+    </details>
   );
 }
 
@@ -206,7 +260,8 @@ export interface PassScreenProps {
 
 /**
  * Tela de passagem: diálogo modal que cobre TUDO. É a única coisa na tela: não há mapa, HUD, resumo nem placar atrás
- * (nem no DOM). O foco inicial vai para o botão; Tab fica preso nele e Esc não fecha.
+ * (nem no DOM). Mostra só o nome e o retrato de quem recebe o aparelho; “Sou eu” abre a vez dele. O foco inicial vai
+ * para o botão; Tab fica preso nele e Esc não fecha.
  */
 export function PassScreen({ to, reason, onAccept }: PassScreenProps) {
   return (
@@ -216,11 +271,9 @@ export function PassScreen({ to, reason, onAccept }: PassScreenProps) {
         kicker={passKicker[reason]}
         title={`Passe o aparelho para ${to.name}`}
         focusButton
-        footer={<button type="button" className="pm-back hs-accept" onClick={onAccept}>{`Sou ${to.name}, começar`}</button>}
+        footer={<button type="button" className="pm-back hs-accept" onClick={onAccept}>Sou eu</button>}
       >
-        <svg className="hs-hand" viewBox="0 0 64 40" width="64" height="40" aria-hidden="true" focusable="false">
-          <path d="M6 20h46M38 8l14 12-14 12" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <PlayerPortrait outfit="a" shirt={shirtOf(to.index)} decorative className="hs-portrait" />
       </Modal>
     </Frame>
   );
@@ -230,11 +283,13 @@ export interface SummaryScreenProps {
   readonly week: number;
   readonly weeks: number;
   readonly summary: WeekSummary;
+  /** Lugares dos bots (selo "bot" ao lado do nome). */
+  readonly bots?: readonly number[];
   readonly onContinue: () => void;
 }
 
 /** Resumo público da semana (os números do placar), mostrado a quem está com o aparelho antes da passagem. */
-export function SummaryScreen({ week, weeks, summary, onContinue }: SummaryScreenProps) {
+export function SummaryScreen({ week, weeks, summary, bots, onContinue }: SummaryScreenProps) {
   return (
     <Frame screen="summary">
       <Modal
@@ -245,7 +300,7 @@ export function SummaryScreen({ week, weeks, summary, onContinue }: SummaryScree
         footer={<button type="button" className="pm-back" onClick={onContinue}>Continuar</button>}
       >
         <p className="fl-small">Resumo público: os mesmos números do placar, para todos que estão jogando.</p>
-        <SummaryPanel summary={summary} />
+        <SummaryPanel summary={summary} bots={bots} />
       </Modal>
     </Frame>
   );

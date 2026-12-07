@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { eventDefs, newGame, objectiveIds, step, viewFor } from "../rules";
+import { eventDefs, eventWeight, inEventWindow, newGame, objectiveIds, step, viewFor } from "../rules";
+import type { PlayerState } from "../rules";
 import { assignObjectives, maxObjectiveHolders, objectiveMet } from "../rules/objectives";
 import { drawBelow, nextRandom } from "../rules/rng";
 import { seedAt } from "./sim";
 
-// Sorteio dos objetivos com 4 participantes: os três primeiros distintos (spec do
-// spec de design) e a 4ª vaga repete exatamente UM dos três tipos, escolhido pela semente, sem lugar fixo e sem gastar RNG.
+// Sorteio dos objetivos com 4 participantes: os três primeiros distintos (spec de
+// design) e a 4ª vaga repete exatamente UM dos três tipos, escolhido pela semente, sem lugar fixo e sem gastar RNG.
 
 const seeds = (n: number) => Array.from({ length: n }, (_, i) => seedAt(i));
 
@@ -71,13 +72,17 @@ describe("objetivos de 4 participantes", () => {
       expect(state.weather).toBe(weather.value < 7500 ? "normal" : "rain");
       let s = weather.rngState;
       for (const player of state.players) {
-        const draw = drawBelow(s, 100);
+        // Cada evento entra com o peso que a mão do jogador dá a ele (0 = fora do sorteio).
+        const eligible = eventDefs.filter((def) => inEventWindow(def, 1)).map((def) => ({ id: def.id, weight: eventWeight(def, player.cash) })).filter((def) => def.weight > 0);
+        const draw = drawBelow(s, eligible.reduce((total, def) => total + def.weight, 0));
         s = draw.rngState;
         let remaining = draw.value;
-        const event = eventDefs.find(({ weight }) => (remaining -= weight) < 0);
+        const event = eligible.find(({ weight }) => (remaining -= weight) < 0);
         expect(player.pendingEvent).toBe(event?.id);
         expect(player.recentEvents).toEqual([event?.id]);
       }
+      // por fim, a manchete do jornal (uma amostra)
+      s = nextRandom(s);
       expect(state.rngState).toBe(s);
       expect(state.players).toHaveLength(4);
     }
@@ -90,8 +95,14 @@ describe("objetivos de 4 participantes", () => {
   ] as const)("valida o limiar do objetivo %s", (id, field, threshold) => {
     const player = newGame(1).players[0];
     const state = { ...player, objective: { ...player.objective, id } };
-    expect(objectiveMet({ ...state, [field]: threshold - 1 })).toBe(false);
-    expect(objectiveMet({ ...state, [field]: threshold })).toBe(true);
+    // O dinheiro do objetivo de poupar é mão mais banco, menos dívida.
+    const set = (value: number): PlayerState => (field === "money" ? { ...state, cash: value, bank: 0, debt: 0 } : { ...state, [field]: value });
+    expect(objectiveMet(set(threshold - 1))).toBe(false);
+    expect(objectiveMet(set(threshold))).toBe(true);
+    if (field === "money") {
+      expect(objectiveMet({ ...state, cash: 100, bank: threshold, debt: 100 })).toBe(true);
+      expect(objectiveMet({ ...state, cash: 0, bank: threshold, debt: 1 })).toBe(false);
+    }
   });
 
   it("recusa mais de 4 participantes (só um objetivo pode se repetir)", () => {

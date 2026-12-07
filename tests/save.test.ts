@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  ackSummary, act, acceptHandoff, decodeSave, encodeSave, isSolo, legalActions, saveInfo, SAVE_SCHEMA_VERSION, seatsOfKinds, setupSession,
+  ackSummary, act, acceptHandoff, decodeSave, encodeSave, isSolo, legalActions, rankPlayers, saveInfo, SAVE_VERSION, seatsOfKinds, setupSession,
   startSession,
 } from "../rules";
 import type { Action, Session } from "../rules";
 import { createSaveStore, SAVE_STORAGE_KEY } from "../viewkit/save";
 import { MemoryStorage } from "./audio-doubles";
+import { withLegacyMoney } from "./helpers";
 
-// Salvar e retomar no nível das regras. Só a partida solo off-line (1 humano + 3 bots) é salva e
+// Salvar e retomar no nível das regras. Regra: só a partida solo off-line (1 humano + 3 bots) é salva e
 // retomada; partidas com 2+ humanos nunca são gravadas e um save assim em disco é recusado (`not_solo`).
 
 const solo = seatsOfKinds(["human", "bot", "bot", "bot"]);
@@ -52,7 +53,7 @@ function soloWithSummary(seats = solo): Session {
 }
 
 /** Como a versão anterior deste recurso gravaria um hot-seat (o formato v1 com a sessão inteira). */
-const legacyEnvelope = (session: Session, seenWeek = 0) => JSON.stringify({ schemaVersion: SAVE_SCHEMA_VERSION, seenWeek, session });
+const legacyEnvelope = (session: Session, seenWeek = 0) => JSON.stringify({ schemaVersion: 1, seenWeek, session: withLegacyMoney(session) });
 
 const roundTrip = (session: Session, seenWeek = 0) => {
   const parsed = decodeSave(encodeSave(session, seenWeek)!);
@@ -61,11 +62,12 @@ const roundTrip = (session: Session, seenWeek = 0) => {
 };
 
 describe("formato do save (só a partida solo)", () => {
-  it("é só a Session serializável + schemaVersion + seenWeek; a configuração não gera save", () => {
+  it("é a Session serializável + saveVersion + contentVersion + nome + seenWeek; a configuração não gera save", () => {
     const session = start();
     const text = encodeSave(session, 2)!;
-    expect(JSON.parse(text)).toEqual({ schemaVersion: SAVE_SCHEMA_VERSION, seenWeek: 2, session });
-    expect(SAVE_SCHEMA_VERSION).toBe(1);
+    expect(JSON.parse(text)).toEqual({ saveVersion: SAVE_VERSION, contentVersion: session.game!.contentVersion, name: null, seenWeek: 2, session });
+    expect(JSON.parse(encodeSave(session, 2, "  Antes   do aluguel ")!).name).toBe("Antes do aluguel");
+    expect(SAVE_VERSION).toBe(11);
     expect(encodeSave(setupSession(solo, 1), 0)).toBeNull();
   });
 
@@ -131,14 +133,15 @@ describe("recusa (nunca lança)", () => {
     return parsed.ok ? "ok" : parsed.refusal;
   };
 
-  it("texto que não é save: corrupt; versão desconhecida: unknown_version (sem migrar); conteúdo de outra versão: content_changed", () => {
-    for (const text of ["", "{", "null", "[]", "42", '"x"', "{}", '{"schemaVersion":"1"}', '{"schemaVersion":1}']) expect(refusal(text)).toBe("corrupt");
-    expect(refusal({ ...good(), schemaVersion: 2 })).toBe("unknown_version");
-    expect(refusal({ ...good(), schemaVersion: 0 })).toBe("unknown_version");
-    expect(refusal({ schemaVersion: 99 })).toBe("unknown_version");
-    const changed = good();
-    changed.session.game.contentVersion.balance += 1;
-    expect(refusal(changed)).toBe("content_changed");
+  it("texto que não é save: corrupt; versão sem caminho: unknown_version; versão mais nova: newer_version; versões de conteúdo que se contradizem: corrupt", () => {
+    for (const text of ["", "{", "null", "[]", "42", '"x"', "{}", '{"schemaVersion":"1"}', '{"schemaVersion":1}', '{"saveVersion":1.5}']) expect(refusal(text)).toBe("corrupt");
+    expect(refusal({ ...good(), saveVersion: SAVE_VERSION + 1 })).toBe("newer_version");
+    expect(refusal({ saveVersion: 99 })).toBe("newer_version");
+    expect(refusal({ ...good(), saveVersion: 0 })).toBe("unknown_version");
+    expect(refusal({ ...good(), saveVersion: -3 })).toBe("unknown_version");
+    const contradiction = good();
+    contradiction.contentVersion.balance += 1; // a raiz diz uma coisa e o jogo outra
+    expect(refusal(contradiction)).toBe("corrupt");
     expect(refusal(good())).toBe("ok");
   });
 
@@ -152,10 +155,10 @@ describe("recusa (nunca lança)", () => {
       save.session.game.players[0].recentEvents = history;
       expect(refusal(save)).toBe("corrupt");
     }
-    const legacy = good();
-    legacy.session.game.contentVersion = { balance: 8, map: 4, catalog: 6, events: 1, jobs: 1 };
+    const legacy = good(); // um save de um conteúdo que ainda não tinha o histórico de eventos: não cabe no de hoje
+    legacy.session.game.contentVersion = legacy.contentVersion = { balance: 8, map: 4, catalog: 6, events: 1, jobs: 1 };
     delete legacy.session.game.players[0].recentEvents;
-    expect(refusal(legacy)).toBe("content_changed");
+    expect(refusal(legacy)).toBe("incompatible");
   });
 
   it("save de 2+ humanos (de uma versão anterior): not_solo em toda fase, sem lançar; lugares malformados continuam corrupt", () => {
@@ -192,7 +195,7 @@ describe("recusa (nunca lança)", () => {
     expect(edit((s) => { s.session.game.players.pop(); })).toBe("corrupt");
     expect(edit((s) => { s.session.game.players[0].placeId = "atlantida"; })).toBe("corrupt");
     expect(edit((s) => { s.session.game.players[0].pendingEvent = "nao_existe"; })).toBe("corrupt");
-    expect(edit((s) => { s.session.game.players[0].money = "muito"; })).toBe("corrupt");
+    expect(edit((s) => { s.session.game.players[0].cash = "muito"; })).toBe("corrupt");
     expect(edit((s) => { s.session.game.players[1].name = "Outro"; })).toBe("corrupt"); // nome do jogador ≠ nome do lugar
     expect(edit((s) => { s.seenWeek = 99; })).toBe("corrupt");
     expect(edit((s) => { s.session.seed = 1.5; })).toBe("corrupt");
@@ -206,13 +209,12 @@ describe("recusa (nunca lança)", () => {
     expect(edit((s) => { s.session.game.lastSummary = "x"; }, withSummary())).toBe("corrupt");
     const ended = () => JSON.parse(encodeSave(playToEnd(start(solo, 7)), 12)!) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(refusal(ended())).toBe("ok");
-    expect(edit((s) => { delete s.session.game.result.ranking[0].breakdown.stressPenalty; }, ended())).toBe("corrupt");
-    expect(edit((s) => { s.session.game.result.ranking[0].breakdown.stressPenalty = -1; }, ended())).toBe("corrupt");
-    expect(edit((s) => { s.session.game.result.ranking[0].breakdown.stressPenalty = 45; }, ended())).toBe("ok");
-    expect(edit((s) => { s.session.game.result.ranking[0].breakdown.stressPenalty = 46; }, ended())).toBe("corrupt");
-    expect(edit((s) => { s.session.game.contentVersion = { balance: 9, map: 4, catalog: 7, events: 2, jobs: 2 }; }, ended())).toBe("content_changed");
+    // O detalhamento salvo só precisa ter números: o resultado é recalculado dos jogadores ao abrir.
+    expect(edit((s) => { s.session.game.result.ranking[0].breakdown = { money: 1, objective: 20, stressPenalty: 3 }; }, ended())).toBe("ok");
+    expect(edit((s) => { s.session.game.result.ranking[0].breakdown.money = "x"; }, ended())).toBe("corrupt");
+    expect(edit((s) => { s.session.game.result.ranking[0].breakdown = "x"; }, ended())).toBe("corrupt");
+    expect(edit((s) => { s.session.game.contentVersion = s.contentVersion = { balance: 9, map: 4, catalog: 7, events: 2, jobs: 2 }; }, ended())).toBe("ok"); // conteúdo anterior, mas o resultado cabe no de hoje
     expect(edit((s) => { s.session.game.result.ranking.pop(); }, ended())).toBe("corrupt");
-    expect(edit((s) => { s.session.game.result.ranking[0].breakdown = {}; }, ended())).toBe("corrupt");
     expect(edit((s) => { s.session.game.result.ranking[1].player = s.session.game.result.ranking[0].player; }, ended())).toBe("corrupt");
     expect(edit((s) => { s.session.game.result = null; }, ended())).toBe("corrupt");
     expect(edit((s) => { s.session.game.phase = "playing"; }, ended())).toBe("corrupt");
@@ -278,6 +280,7 @@ describe("armazenamento (viewkit/save)", () => {
     const spy = {
       getItem: (key: string) => { calls.push(`get:${key}`); return storage.getItem(key); },
       setItem: (key: string, value: string) => { calls.push(`set:${key}`); storage.setItem(key, value); },
+      removeItem: (key: string) => { calls.push(`remove:${key}`); storage.removeItem(key); },
     };
     const store = createSaveStore(() => spy);
     expect(store.write(session, 0)).toBe("saved");
@@ -298,31 +301,28 @@ describe("armazenamento (viewkit/save)", () => {
   it("corrompido, versão desconhecida e 2+ humanos: não são apagados na leitura e a leitura não lança", () => {
     const rows = [
       ["{lixo", "corrupt"],
-      [JSON.stringify({ schemaVersion: 7 }), "unsupported"],
-      [JSON.stringify({ ...JSON.parse(encodeSave(session, 0)!), schemaVersion: 2 }), "unsupported"],
+      [JSON.stringify({ schemaVersion: SAVE_VERSION + 1 }), "unsupported"],
+      [JSON.stringify({ ...JSON.parse(encodeSave(session, 0)!), saveVersion: SAVE_VERSION + 1 }), "unsupported"],
       [legacyEnvelope(start(duo, 2)), "not_solo"],
     ] as const;
     for (const [raw, kind] of rows) {
       const storage = memory();
       storage.setItem(SAVE_STORAGE_KEY, raw);
       const store = createSaveStore(() => storage);
-      expect(store.load()).toEqual({ kind });
+      expect(store.load()).toMatchObject({ kind, raw });
       expect(storage.getItem(SAVE_STORAGE_KEY)).toBe(raw);
       expect(store.write(session, 0)).toBe("saved"); // substituir o ilegível por uma solo é permitido (a interface confirma quando vale)
     }
   });
 
-  it("preserva o resultado da versão 7, que é recusado por conteúdo antes de validar o breakdown", () => {
+  it("um save encerrado com o detalhamento antigo abre com o resultado recalculado pela pontuação de hoje", () => {
     const finished = playToEnd(start(solo, 7));
     const save = JSON.parse(encodeSave(finished, 12)!);
-    save.session.game.contentVersion.balance = 7;
-    for (const row of save.session.game.result.ranking) delete row.breakdown.stressPenalty;
-    const raw = JSON.stringify(save);
-    expect(decodeSave(raw)).toEqual({ ok: false, refusal: "content_changed" });
-    const storage = memory();
-    storage.setItem(SAVE_STORAGE_KEY, raw);
-    expect(createSaveStore(() => storage).load()).toEqual({ kind: "unsupported" });
-    expect(storage.getItem(SAVE_STORAGE_KEY)).toBe(raw);
+    save.session.game.contentVersion = save.contentVersion = { ...save.contentVersion, balance: 7 };
+    for (const row of save.session.game.result.ranking) row.breakdown = { money: 10, health: 10, education: 10, happiness: 10, objective: 0 };
+    const parsed = decodeSave(JSON.stringify(save));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.session.game?.result).toEqual(rankPlayers(parsed.session.game!.players));
   });
 
   it("armazenamento indisponível: acesso que lança, null, leitura que lança e gravação que lança — sem exceção, e depois de uma falha a leitura não confia no que está lá", () => {
@@ -330,13 +330,13 @@ describe("armazenamento (viewkit/save)", () => {
     expect(throwing.load()).toEqual({ kind: "unavailable" });
     expect(throwing.write(session, 0)).toBe("failed");
     expect(createSaveStore(() => null).load()).toEqual({ kind: "unavailable" });
-    const readBlocked = createSaveStore(() => ({ getItem: () => { throw new Error("x"); }, setItem: () => undefined }));
+    const readBlocked = createSaveStore(() => ({ getItem: () => { throw new Error("x"); }, setItem: () => undefined, removeItem: () => undefined }));
     expect(readBlocked.load()).toEqual({ kind: "unavailable" });
     expect(readBlocked.write(session, 0)).toBe("failed");
 
     const full = memory();
     let quota = false;
-    const area = { getItem: (key: string) => full.getItem(key), setItem: (key: string, value: string) => { if (quota) throw new DOMException("cheio", "QuotaExceededError"); full.setItem(key, value); } };
+    const area = { getItem: (key: string) => full.getItem(key), setItem: (key: string, value: string) => { if (quota) throw new DOMException("cheio", "QuotaExceededError"); full.setItem(key, value); }, removeItem: (key: string) => full.removeItem(key) };
     const store = createSaveStore(() => area);
     expect(store.load().kind).toBe("none");
     expect(store.write(session, 0)).toBe("saved");

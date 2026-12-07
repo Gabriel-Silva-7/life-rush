@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import balance from "../content/balance.json";
 import {
-  ackSummary, act, acceptHandoff, assignBots, backToSetup, defaultSeats, humanSlots, legalActions, newGame, normalizeSeats,
+  ackSummary, act, acceptHandoff, assignBots, botNamePool, backToSetup, defaultSeats, humanSlots, legalActions, newGame, normalizeSeats,
   runBots, screenOf, seatCount, seatsOfKinds, sessionFromGame, setupSession, soloSeats, startSession, step, validateSeats, viewFor,
 } from "../rules";
 import type { GameState, Seats, Session } from "../rules";
@@ -22,6 +22,8 @@ function playTurn(session: Session): { session: Session; weekClosed: boolean } {
   const holder = current.holder!;
   const first = legalActions(game(current))[0];
   if (game(current).players[holder].pendingEvent && first.type === "ChooseEvent") current = act(current, first).session;
+  // Multa-surpresa de uma pegadinha: o humano decide antes de agir (paga).
+  if (game(current).players[holder].prank.fineDue) current = act(current, { type: "ResolveFine", pay: true }).session;
   const doIt = legalActions(game(current)).find((action) => action.type === "DoAction");
   if (doIt) current = act(current, doIt).session;
   const result = act(current, { type: "EndWeek" });
@@ -57,14 +59,11 @@ const SEATINGS: readonly (readonly [string, readonly number[]])[] = [
 ];
 
 describe("configuração: exatamente 4 lugares, ao menos 1 humano", () => {
-  it("o padrão é a partida solo de hoje: 1 humano + Bot Grana + Bot Zen + Bot Estudo (os três perfis existentes)", () => {
+  it("o padrão é a partida solo de hoje: 1 humano + 3 bots (os três perfis existentes), com nomes da lista", () => {
     const seats = defaultSeats();
-    expect(seats.map((seat) => [seat.kind, seat.profile, seat.name])).toEqual([
-      ["human", null, "Jogador 1"],
-      ["bot", "bot_grana", "Bot Grana"],
-      ["bot", "bot_zen", "Bot Zen"],
-      ["bot", "bot_estudo", "Bot Estudo"],
-    ]);
+    expect(seats.map((seat) => [seat.kind, seat.profile])).toEqual([["human", null], ["bot", "bot_grana"], ["bot", "bot_zen"], ["bot", "bot_estudo"]]);
+    expect(seats[0].name).toBe("Jogador 1");
+    for (const seat of seats.slice(1)) expect(botNamePool).toContain(seat.name);
     expect(validateSeats(seats)).toBeNull();
     expect(seats).toHaveLength(4);
     expect(seatCount).toBe(4);
@@ -95,15 +94,16 @@ describe("configuração: exatamente 4 lugares, ao menos 1 humano", () => {
     expect(refused.session.phase).toBe("setup");
   });
 
-  it("a partida padrão é idêntica à solo de hoje (mesma semente = mesmo jogo, só muda o nome do humano)", () => {
+  it("a partida padrão é idêntica à solo de hoje (mesma semente = mesmo jogo, só mudam os nomes)", () => {
     const solo = newGame(7, soloSeats());
     expect(solo).toEqual(newGame(7)); // sem lugares = solo de sempre
     expect(solo.players).toHaveLength(4);
-    const started = startSession(setupSession(defaultSeats(), 7));
+    const started = startSession(setupSession(defaultSeats(7), 7));
     const configured = game(started.session);
     expect(started.session.phase).toBe("playing"); // 1 humano: sem tela de passagem
     expect(started.session.holder).toBe(0);
-    const renamed = { ...solo, players: solo.players.map((player, index) => (index === 0 ? { ...player, name: "Jogador 1" } : player)) };
+    const names = defaultSeats(7).map((seat) => seat.name);
+    const renamed = { ...solo, players: solo.players.map((player, index) => ({ ...player, name: names[index] })) };
     expect(configured).toEqual(renamed);
   });
 
@@ -119,8 +119,8 @@ describe("configuração: exatamente 4 lugares, ao menos 1 humano", () => {
 
   it("confere nomes e perfis", () => {
     const [a, b, c, d] = defaultSeats();
-    expect(validateSeats([{ ...a, name: "Bot Grana" }, b, c, d])).toBe("duplicate_name");
-    expect(validateSeats([{ ...a, name: "bot grana" }, b, c, d])).toBe("duplicate_name"); // sem diferenciar maiúsculas
+    expect(validateSeats([{ ...a, name: b.name }, b, c, d])).toBe("duplicate_name");
+    expect(validateSeats([{ ...a, name: b.name.toUpperCase() }, b, c, d])).toBe("duplicate_name"); // sem diferenciar maiúsculas
     expect(validateSeats([{ ...a, name: "x".repeat(balance.hotSeat.nameMaxLength + 1) }, b, c, d])).toBe("name_too_long");
     expect(validateSeats([a, { ...b, profile: "bot_inexistente" }, c, d])).toBe("bad_profile");
     expect(validateSeats([a, { ...b, profile: "note" }, c, d])).toBe("bad_profile");
@@ -130,11 +130,15 @@ describe("configuração: exatamente 4 lugares, ao menos 1 humano", () => {
 
   it("normaliza os nomes: apara espaços e usa o padrão do lugar quando vazio", () => {
     const [a, b, c, d] = defaultSeats();
-    const seats = normalizeSeats([{ ...a, name: "  Ana   Maria " }, { ...b, name: "   " }, c, d]);
-    expect(seats.map((seat) => seat.name)).toEqual(["Ana Maria", "Bot Grana", "Bot Zen", "Bot Estudo"]);
+    const seats = normalizeSeats([{ ...a, name: "  Ana   Maria " }, b, c, d]);
+    expect(seats.map((seat) => seat.name)).toEqual(["Ana Maria", b.name, c.name, d.name]);
     expect(normalizeSeats([{ ...a, name: "" }, b, c, d])[0].name).toBe("Jogador 1");
-    const started = startSession(setupSession([{ ...a, name: "  Ana  " }, b, c, d], 4));
-    expect(game(started.session).players.map((player) => player.name)).toEqual(["Ana", "Bot Grana", "Bot Zen", "Bot Estudo"]);
+    const started = startSession(setupSession([{ ...a, name: "  Rui  " }, { ...b, name: "   " }, c, d], 4));
+    const names = game(started.session).players.map((player) => player.name);
+    expect(names[0]).toBe("Rui");
+    expect(botNamePool).toContain(names[1]); // bot com o campo vazio ganha um nome sorteado ao começar
+    expect(names.slice(2)).toEqual([c.name, d.name]);
+    expect(new Set(names).size).toBe(4);
   });
 
   it("os perfis de bot seguem a ORDEM dos bots (grana, zen, estudo): sem repetir e sem perfil novo, em toda combinação", () => {
@@ -144,14 +148,14 @@ describe("configuração: exatamente 4 lugares, ao menos 1 humano", () => {
       expect(profiles).toEqual(["bot_grana", "bot_zen", "bot_estudo"].slice(0, profiles.length));
       expect(new Set(profiles).size).toBe(profiles.length);
       expect(new Set(seats.map((seat) => seat.name)).size).toBe(4); // nomes coerentes e distintos
-      for (const seat of seats) expect(seat.kind === "bot" ? seat.name.startsWith("Bot ") : /^Jogador \d$/.test(seat.name)).toBe(true);
+      for (const seat of seats) expect(seat.kind === "bot" ? botNamePool.includes(seat.name) : /^Jogador \d$/.test(seat.name)).toBe(true);
       expect(humanSlots(seats)).toEqual(humans);
     }
-    // um nome digitado fica quando os perfis se reorganizam; um nome-padrão acompanha o novo perfil
+    // os nomes (digitados ou sorteados) ficam quando os perfis se reorganizam
     const typed = seatsOfKinds(["human", "bot", "bot", "bot"], [undefined, "Rival"]);
     const toggled = assignBots(typed.map((seat, slot) => (slot === 2 ? { ...seat, kind: "human" as const, name: "" } : seat)));
     expect(toggled.map((seat) => [seat.kind, seat.profile, seat.name])).toEqual([
-      ["human", null, "Jogador 1"], ["bot", "bot_grana", "Rival"], ["human", null, "Jogador 3"], ["bot", "bot_zen", "Bot Zen"],
+      ["human", null, "Jogador 1"], ["bot", "bot_grana", "Rival"], ["human", null, "Jogador 3"], ["bot", "bot_zen", typed[3].name],
     ]);
   });
 
@@ -177,7 +181,7 @@ describe("turnos e passagem", () => {
     }
   });
 
-  it("2 humanos + 2 bots no fim: abre na passagem; ordem pelo lugar; os bots jogam sozinhos e a semana fecha", () => {
+  it("2 humanos + 2 bots no fim: abre na passagem; ordem da semana; os bots jogam sozinhos e a semana fecha", () => {
     let session = begin([0, 1]);
     expect(session.phase).toBe("passing");
     expect(session.handoff).toEqual({ to: 0, from: null, reason: "start" });
@@ -196,19 +200,27 @@ describe("turnos e passagem", () => {
     const second = playTurn(session);
     expect(second.weekClosed).toBe(true); // os bots dos lugares 3 e 4 jogaram e a semana fechou
     session = second.session;
-    expect(session.phase).toBe("summary");
+    // semana 2 na rotação: 1, 2, 3, 0. Quem fechou a semana 1 abre a 2: o resumo público aparece e o aparelho fica.
     expect(game(session).week).toBe(2);
-    expect(session.handoff).toEqual({ to: 0, from: 1, reason: "week" });
+    expect(game(session).order).toEqual([1, 2, 3, 0]);
+    expect(session.phase).toBe("summary");
+    expect(session.handoff).toEqual({ to: 1, from: 1, reason: "week" });
     expect(screenOf(session).kind).toBe("summary");
     session = ackSummary(session).session;
-    expect(session.phase).toBe("passing");
-    expect(screenOf(session).kind).toBe("pass");
+    expect(session).toMatchObject({ phase: "playing", holder: 1, handoff: null });
+    expect(game(session).players[1].pendingEvent).not.toBeNull(); // abre com o evento pessoal DELE
+
+    // o humano 1 joga, os bots 2 e 3 jogam sozinhos e a vez passa ao humano 0, o último da semana 2
+    const third = playTurn(session);
+    expect(third.weekClosed).toBe(false);
+    session = third.session;
+    expect(session).toMatchObject({ phase: "passing", handoff: { to: 0, from: 1, reason: "turn" } });
     session = acceptHandoff(session).session;
     expect(session).toMatchObject({ phase: "playing", holder: 0 });
-    expect(game(session).players[0].pendingEvent).not.toBeNull(); // abre com o evento pessoal DELE
+    expect(game(session).players[0].pendingEvent).not.toBeNull();
   });
 
-  it("3 humanos + 1 bot: a ordem é a do lugar e o bot do fim não pede o aparelho", () => {
+  it("3 humanos + 1 bot: a ordem gira a cada semana e o bot não pede o aparelho", () => {
     let session = acceptHandoff(begin([0, 1, 2])).session;
     const order: number[] = [];
     for (let i = 0; i < 7; i++) {
@@ -218,10 +230,11 @@ describe("turnos e passagem", () => {
       expect(session.phase).toBe("passing");
       session = acceptHandoff(session).session;
     }
-    expect(order).toEqual([0, 1, 2, 0, 1, 2, 0]);
+    // semana 1: 0, 1, 2 (bot 3); semana 2: 1, 2, (bot 3), 0; semana 3: 2…
+    expect(order).toEqual([0, 1, 2, 1, 2, 0, 2]);
   });
 
-  it("4 humanos: a ordem é 0, 1, 2, 3, 0… e cada fim de turno passa o aparelho (inclusive do 4º para o 1º na nova semana)", () => {
+  it("4 humanos: a ordem gira (0, 1, 2, 3; depois 1, 2, 3, 0; depois 2…) e cada fim de turno passa o aparelho, inclusive na virada", () => {
     let session = begin([0, 1, 2, 3]);
     expect(session.handoff).toEqual({ to: 0, from: null, reason: "start" });
     session = acceptHandoff(session).session;
@@ -238,7 +251,7 @@ describe("turnos e passagem", () => {
       reasons.push(session.handoff!.reason);
       session = acceptHandoff(session).session;
     }
-    expect(order).toEqual([0, 1, 2, 3, 0, 1, 2, 3, 0]);
+    expect(order).toEqual([0, 1, 2, 3, 1, 2, 3, 0, 2]);
     expect(reasons.slice(0, 5)).toEqual(["turn", "turn", "turn", "summary", "week"]);
     expect(game(session).week).toBe(3);
   });
@@ -434,13 +447,13 @@ describe("partida completa por testes (sem navegador)", () => {
 
 describe("novo jogo", () => {
   it("volta à configuração mantendo a escolha de lugares e os nomes; a mesma semente repete a partida (4 lugares)", () => {
-    const seats = seatsOfKinds(["human", "human", "bot", "human"], ["Ana", "Beto", undefined, "Cris"]);
+    const seats = seatsOfKinds(["human", "human", "bot", "human"], ["Ana", "Beto", undefined, "Cris"], 42);
     const first = startSession(setupSession(seats, 42));
     const finished = playAll(first.session).final;
     const again = backToSetup(finished, 42);
     expect(again.phase).toBe("setup");
     expect(again.seats.map((seat) => [seat.kind, seat.name, seat.profile])).toEqual([
-      ["human", "Ana", null], ["human", "Beto", null], ["bot", "Bot Grana", "bot_grana"], ["human", "Cris", null],
+      ["human", "Ana", null], ["human", "Beto", null], ["bot", seats[2].name, "bot_grana"], ["human", "Cris", null],
     ]);
     expect(again.game).toBeNull();
     expect(again.holder).toBeNull();

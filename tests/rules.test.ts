@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import balance from "../content/balance.json";
+import catalog from "../content/catalog.json";
 import eventsData from "../content/events.json";
+import map from "../content/map.json";
 import { newGame, step } from "../rules";
 import type { Action, GameState } from "../rules";
 import { drawEvent } from "../rules/events";
+import { drawNews } from "../rules/news";
 import { drawBelow, nextRandom } from "../rules/rng";
 import { at, fresh, me, patch } from "./helpers";
 
@@ -27,7 +30,7 @@ function resolveEvent(state: GameState): GameState {
 describe("partida solo: estado inicial", () => {
   it("abre a semana 1 com humano + 3 bots (4 participantes), 60 h cada, evento pendente para todos e objetivos escondidos (3 distintos + 1 repetição)", () => {
     const start = newGame(1);
-    expect(start.contentVersion).toMatchObject({ balance: balance.version, map: 4, catalog: 7 });
+    expect(start.contentVersion).toMatchObject({ balance: balance.version, map: map.version, catalog: catalog.version });
     expect(start).toMatchObject({ week: 1, phase: "playing", turn: 0, lastSummary: null, result: null });
     expect(start.players.map((p) => [p.name, p.kind, p.profile])).toEqual([
       ["Você", "human", null],
@@ -36,8 +39,8 @@ describe("partida solo: estado inicial", () => {
       ["Bot Estudo", "bot", "bot_estudo"],
     ]);
     for (const player of start.players) {
-      expect(player).toMatchObject({ placeId: "home", hours: 60, hospitalCount: 0, burnoutNext: false, eliminated: false, debt: false });
-      expect(player.housing).toEqual({ tier: "couch", rentDueIn: 4 });
+      expect(player).toMatchObject({ placeId: "home", hours: 60, hospitalCount: 0, burnoutNext: false, eliminated: false, cash: balance.start.cash, bank: 0, debt: 0 });
+      expect(player.housing).toEqual({ tier: "couch", rentDueIn: 4, rentPaid: false, rentLast: null, rentNotice: false, rentArrears: 0, evictionNotice: 0, evicted: false, homeless: false, evictionCard: false });
       expect(player.objective.revealed).toBe(false);
       expect(eventsData.events.map((e) => e.id)).toContain(player.pendingEvent);
     }
@@ -48,7 +51,7 @@ describe("partida solo: estado inicial", () => {
     expect(["normal", "rain"]).toContain(start.weather);
   });
 
-  it("usa a ordem do RNG: objetivos (2 amostras; a repetição do 4º participante sai de um fluxo próprio, sem gastar amostra), clima, evento de cada jogador (uma amostra cada)", () => {
+  it("usa a ordem do RNG: objetivos (2 amostras; a repetição do 4º participante sai de um fluxo próprio, sem gastar amostra), clima, evento de cada jogador (uma amostra cada), manchete (uma amostra)", () => {
     const seed = 12345;
     let s = seed >>> 0;
     s = drawBelow(s, 3).rngState; // embaralhamento dos objetivos
@@ -57,11 +60,14 @@ describe("partida solo: estado inicial", () => {
     s = weather.rngState;
     const picks: string[] = [];
     for (let i = 0; i < 4; i++) {
-      const draw = drawEvent(s, []);
+      const draw = drawEvent(s, [], balance.start.cash, 1);
       s = draw.rngState;
       picks.push(draw.id);
     }
+    const news = drawNews(s, null);
+    s = news.rngState;
     const start = newGame(seed);
+    expect(start.news).toBe(news.id);
     expect(start.rngState).toBe(s);
     expect(start.players.map((p) => p.pendingEvent)).toEqual(picks);
     expect(start.weather).toBe(weather.value < 7500 ? "normal" : "rain");
@@ -154,7 +160,7 @@ describe("turno ativo e evento pendente", () => {
     expect(again.events[0]).toMatchObject({ type: "EventRejected", reason: "no_event" });
   });
 
-  it("encerrar o turno passa a vez; o último fecha a semana e o humano volta a jogar primeiro", () => {
+  it("encerrar o turno passa a vez; o último fecha a semana e a semana seguinte abre com o próximo da rotação", () => {
     let state = fresh(1);
     const first = step(state, { type: "EndWeek" });
     expect(first.events).toEqual([{ type: "TurnEnded", player: 0 }, { type: "TurnStarted", player: 1 }]);
@@ -167,7 +173,7 @@ describe("turno ativo e evento pendente", () => {
     expect(state).toMatchObject({ week: 1, turn: 3 });
     state = resolveEvent(state);
     const closed = step(state, { type: "EndWeek" });
-    expect(closed.state).toMatchObject({ week: 2, turn: 0, phase: "playing" });
+    expect(closed.state).toMatchObject({ week: 2, turn: 1, order: [1, 2, 3, 0], phase: "playing" });
     expect(closed.events.map((e) => e.type)).toEqual(["TurnEnded", "WeekEnded", "WeekStarted"]);
     for (const player of closed.state.players) {
       expect(player.hours).toBe(60);
@@ -207,12 +213,12 @@ describe("determinismo", () => {
     expect(replay(1).state.week).toBe(4);
   });
 
-  it("a semana nova gasta exatamente 5 amostras: clima + 4 eventos (um por participante)", () => {
+  it("a semana nova gasta exatamente 6 amostras: clima + 4 eventos (um por participante) + manchete", () => {
     const state = fresh(5);
     const closed = endTurns(patch(patch(patch(state, { pendingEvent: null }, 1), { pendingEvent: null }, 2), { pendingEvent: null }, 3), 4);
     expect(closed.week).toBe(2);
     let s = state.rngState;
-    for (let i = 0; i < 5; i++) s = nextRandom(s);
+    for (let i = 0; i < 6; i++) s = nextRandom(s);
     expect(closed.rngState).toBe(s);
   });
 });

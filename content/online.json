@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "note": "Partida online ao vivo. `autoProfile`: o perfil de bot (de `bots.profiles` em balance.json) que joga por um lugar humano marcado como automático (quem caiu, saiu ou deixou o tempo acabar). Os tempos estão em segundos ou minutos, como no nome do campo; `rules/online/config.ts` converte para ms. Nada aqui muda regra do jogo: só a sala.",
+  "autoProfile": "bot_zen",
+  "protocolVersion": 1,
+  "minHumans": 2,
+  "maxRooms": 10,
+  "autoAfterSeconds": 90,
+  "hostHandoffSeconds": 60,
+  "readyGraceSeconds": 20,
+  "clockNote": "Relógio por vez, escolhido pelo anfitrião no saguão. `null` = sem relógio (só vale a espera de queda). Ao acabar o tempo, o `autoProfile` termina a vez.",
+  "clock": {
+    "default": "normal",
+    "options": { "normal": 180, "fast": 90, "off": null }
+  },
+  "roomLifetimeHours": 4,
+  "noHumanCloseMinutes": 10,
+  "lobbyExpireMinutes": 30,
+  "endedKeepMinutes": 60,
+  "recentActions": 32,
+  "messageNote": "`maxChars`: tamanho máximo de uma mensagem do cliente (o servidor também limita o payload em bytes). `maxString`: strings dentro da mensagem (ids, lugares, ações). `badMessagesBeforeClose`: mensagens inválidas seguidas antes de o transporte fechar a conexão.",
+  "message": { "maxChars": 4096, "maxString": 32, "badMessagesBeforeClose": 3 },
+  "code": { "alphabet": "23456789ABCDEFGHJKMNPQRSTUVWXYZ", "length": 6 }
+}

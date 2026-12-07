@@ -1,0 +1,14 @@
+{
+  "note": "Primeiros nomes dos bots. A cada partida nova, cada bot recebe um nome desta lista, sorteado com a semente da partida: sem repetir na mesma partida e nunca igual ao nome de um humano da mesa. O jogador pode editar o nome na configuração. `styles` é a dica curta do estilo de jogo de cada perfil, mostrada embaixo do nome do bot.",
+  "names": [
+    "Ana", "Beatriz", "Bruna", "Carla", "Daniela", "Fernanda", "Gabriela", "Helena", "Isabela", "Juliana",
+    "Larissa", "Letícia", "Mariana", "Natália", "Patrícia", "Renata", "Sabrina", "Tatiane", "Vanessa", "Yasmin",
+    "André", "Bruno", "Caio", "Diego", "Eduardo", "Felipe", "Gustavo", "Henrique", "Igor", "João",
+    "Lucas", "Marcelo", "Mateus", "Otávio", "Paulo", "Rafael", "Rodrigo", "Thiago", "Vinícius", "Wesley"
+  ],
+  "styles": {
+    "bot_grana": "Joga pelo dinheiro",
+    "bot_zen": "Joga com calma",
+    "bot_estudo": "Joga pelos estudos"
+  }
+}

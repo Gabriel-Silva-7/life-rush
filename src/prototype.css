@@ -479,24 +479,6 @@
   font-size: 13px;
 }
 
-.town-hours-bar {
-  width: 100%;
-  min-width: 7.5rem;
-  height: 9px;
-  overflow: hidden;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: rgba(59, 42, 32, 0.18);
-}
-
-.town-hours-bar span {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(to bottom, #8fe0a8, #43b374);
-  transition: width 0.4s ease-out;
-}
-
 .town-corner {
   right: 8px;
   display: flex;
@@ -633,8 +615,57 @@
   font-variant-numeric: tabular-nums;
 }
 
+.proto-destinos-name {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.proto-destinos li small {
+  flex: none;
+}
+
+.proto-destinos-name em {
+  overflow: hidden;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.25;
+  opacity: 0.72;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Lugar sem ação: o mesmo cartão, só mais discreto. Continua clicável (o mapa também leva até lá). */
+.proto-destinos li button[data-empty] {
+  opacity: 0.68;
+}
+
+.proto-destinos li button[data-empty][aria-current="location"] {
+  opacity: 1;
+}
+
 .proto-destinos li button[aria-current="location"] {
   background: #f0b394;
+}
+
+/* Sem horas para ir: o botão fica apagado e a própria linha diz quantas faltam (continua focável, para a prévia). */
+.proto .proto-destinos li button[aria-disabled="true"] {
+  border-color: rgba(59, 42, 32, 0.45);
+  background: #cdbfa6;
+  color: rgba(59, 42, 32, 0.75);
+  cursor: not-allowed;
+}
+
+.proto-destinos li button[aria-disabled="true"] small {
+  background: #ffd2c8;
+  color: #8f2a1a;
+}
+
+.proto-destinos li button[data-armed="true"] {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
 }
 
 .proto .proto-destinos li button {
@@ -672,14 +703,6 @@
     clip: rect(0 0 0 0);
   }
 
-  .town-hours-bar {
-    min-width: 6.5rem;
-  }
-
-  .town-icon-button span {
-    display: none;
-  }
-
   .proto .town-icon-button {
     padding: 0;
   }
@@ -708,6 +731,14 @@
   background: #ffe9a3;
   font: 600 0.95rem/1.2 var(--font-display);
   font-variant-numeric: tabular-nums;
+}
+
+.town-status .ts-money[data-wallet="bank"] dd {
+  background: #cfe4ff;
+}
+
+.town-status .ts-money[data-wallet="debt"] dd {
+  background: #ffe3dc;
 }
 
 .ts-meters {
@@ -935,4 +966,117 @@
 .proto .town-status .town-hud-sound svg {
   width: 18px;
   height: 18px;
+}
+
+/* Fora do modo de depuração, as vistas A e C só mantêm o botão de encerrar a semana no topo. */
+.proto .proto-end-week-solo {
+  min-height: 44px;
+  margin-left: auto;
+}
+
+.proto .proto-sound-hud + .proto-end-week-solo {
+  margin-left: 0;
+}
+
+/* --- Encerrar semana: botão com o resumo curto do que falta na semana --- */
+.proto .end-week-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 4px 12px 4px 10px;
+  border: 3px solid var(--ink, #3b2a20);
+  border-radius: 14px;
+  background: var(--sand, #fff1cc);
+  box-shadow: 0 3px 0 var(--sea, #1f8fae), 0 5px 8px rgba(59, 42, 32, 0.25);
+  color: var(--ink, #3b2a20);
+  text-align: left;
+}
+
+.proto .end-week-button svg {
+  flex: none;
+}
+
+.proto .end-week-button:disabled {
+  opacity: 0.55;
+}
+
+.proto .end-week-button:focus-visible {
+  outline: 3px solid var(--ink, #3b2a20);
+  outline-offset: 2px;
+}
+
+.proto .ewb-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.proto .ewb-text strong {
+  font: 600 14px/1.1 var(--font-display, system-ui);
+  white-space: nowrap;
+}
+
+.proto .ewb-text small {
+  font: 700 12px/1.2 var(--font-body, system-ui);
+  color: #7a3b1d;
+}
+
+.proto .end-week-button:not([data-pending]) .ewb-text small {
+  color: #2f6b3a;
+}
+
+/* Cidade, telas largas: no canto de baixo, à direita (fora das ruas e dos prédios), com o resumo em até duas linhas. */
+.town-end-dock {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  max-width: min(18rem, calc(100% - 24px));
+}
+
+/* Rodapé do menu do lugar: à esquerda, “Voltar ao mapa” fica à direita. */
+.proto .pm-foot .pm-end-week {
+  margin-right: auto;
+  max-width: 22rem;
+}
+
+.proto .pm-foot:has(.pm-end-week) {
+  gap: 0.6rem;
+}
+
+/* Telefone: o botão vira uma faixa logo acima da barra de baixo; o mapa ganha a mesma folga para rolar, então
+   nenhum lugar do mapa fica escondido atrás da faixa. */
+@media (max-width: 640px) {
+  .town-end-dock {
+    right: 8px;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    left: 8px;
+    max-width: none;
+  }
+
+  .town-end-dock .town-end-week {
+    flex: 1 1 auto;
+    min-height: 42px;
+    padding: 3px 10px;
+  }
+
+  .proto[data-view="cidade"] .map-stage {
+    --map-pad-bottom: 50px;
+  }
+
+  .proto .proto-destinos {
+    bottom: calc(116px + env(safe-area-inset-bottom));
+  }
+
+  .proto .pm-foot:has(.pm-end-week) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .proto .pm-foot .pm-end-week {
+    max-width: none;
+    margin-right: 0;
+  }
 }

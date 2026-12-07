@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "note": "Papéis da partida. No começo, cada jogador recebe `offer` papéis diferentes sorteados e escolhe 1 (papéis podem se repetir entre jogadores). Papel não muda regra, só pontua: `points` por unidade, arredondado para baixo, até `max`. `stars` é a complexidade (1 a 3). `kind`: `study` = estudos concluídos na Universidade (`actionId`); `calmWeek` = semanas que terminam (depois da virada) com Estresse até `maxStress` e Felicidade de `minHappiness` para cima; `jobs` = empregos diferentes com pelo menos `minShifts` turnos; `bank` = 1 unidade a cada `per` $ no banco; `social` = opções de evento marcadas com `social: true` em content/events.json. `prankCost`: variação no custo das pegadinhas da Banca para quem tem o papel (negativo = desconto). `bots.preference`: ordem de preferência de cada perfil de bot (o 1º é o preferido; perfis fora da lista escolhem por sorteio). `bots.boost`: peso extra (×10, mesma escala dos perfis) que o bot dá ao que pontua no papel quando o papel não é o preferido; `weights` soma o boost a atributos em vez de aos pontos do papel; `minPerWeek` (só no papel de estudos): o bot com o papel, de qualquer perfil, faz pelo menos essa quantidade de estudos por semana jogada, contando desde a semana 1, até `forceUpTo` estudos (sem ele, até o teto do papel). Todos os números são provisórios.",
+  "offer": 2,
+  "roles": [
+    {
+      "id": "concurseiro",
+      "label": "Concurseiro",
+      "stars": 1,
+      "kind": "study",
+      "actionId": "study",
+      "points": 4,
+      "max": 40,
+      "unit": "estudo",
+      "units": "estudos",
+      "how": "4 pontos por estudo concluído na Universidade.",
+      "tip": "São 10 estudos para chegar ao teto.",
+      "bot": { "boost": 3, "minPerWeek": 1, "forceUpTo": 6 }
+    },
+    {
+      "id": "sossegado",
+      "label": "Sossegado",
+      "stars": 1,
+      "kind": "calmWeek",
+      "maxStress": 20,
+      "minHappiness": 60,
+      "points": 3,
+      "max": 40,
+      "unit": "semana tranquila",
+      "units": "semanas tranquilas",
+      "how": "3 pontos por semana que termina com Estresse até 20 e Felicidade 60 ou mais.",
+      "tip": "Parque e cultura toda semana.",
+      "bot": { "boost": 3, "weights": ["happiness"] }
+    },
+    {
+      "id": "faz_tudo",
+      "label": "Faz-Tudo",
+      "stars": 2,
+      "kind": "jobs",
+      "minShifts": 3,
+      "points": 10,
+      "max": 40,
+      "unit": "emprego",
+      "units": "empregos",
+      "how": "10 pontos por emprego diferente em que você fez pelo menos 3 turnos.",
+      "tip": "A Educação libera vagas novas.",
+      "bot": { "boost": 3 }
+    },
+    {
+      "id": "pe_de_meia",
+      "label": "Pé-de-meia",
+      "stars": 2,
+      "kind": "bank",
+      "per": 35,
+      "points": 1,
+      "max": 40,
+      "unit": "ponto",
+      "units": "pontos",
+      "how": "1 ponto a cada $35 no banco no fim da partida.",
+      "tip": "Deposite cedo, porque o banco não sofre assalto.",
+      "bot": { "boost": 3, "weights": ["money"] }
+    },
+    {
+      "id": "agitador",
+      "label": "Agitador de Bairro",
+      "stars": 3,
+      "kind": "social",
+      "points": 7,
+      "max": 40,
+      "unit": "evento social",
+      "units": "eventos sociais",
+      "how": "7 pontos por carta de evento resolvida com uma opção social (marcada com 🎉).",
+      "tip": "Escolha as opções de festa e de convite.",
+      "rule": "As pegadinhas da Banca custam −$10 para você.",
+      "prankCost": -10,
+      "bot": { "boost": 3 }
+    }
+  ],
+  "bots": {
+    "preference": {
+      "bot_grana": ["pe_de_meia", "faz_tudo"],
+      "bot_estudo": ["concurseiro", "faz_tudo"],
+      "bot_zen": ["sossegado", "agitador"]
+    }
+  }
+}

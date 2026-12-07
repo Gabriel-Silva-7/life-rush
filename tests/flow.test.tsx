@@ -4,9 +4,10 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
-import { newGame, objectiveDefs } from "../rules";
+import scoring from "../content/scoring.json";
+import { newGame, objectiveDefs, possibleScore, scoreOf, setupSession, soloSeats, startSession, viewFor } from "../rules";
 import type { ObjectiveId } from "../rules";
-import { chooseFirstEvent, nextWeek } from "./ui";
+import { chooseFirstEvent, findEventDialog, endWeek, nextWeek } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -21,7 +22,7 @@ describe("fluxo da partida solo (cidade)", () => {
   it("abre com o evento da semana, que bloqueia a cidade até a resposta, e a resposta vale", async () => {
     const user = userEvent.setup();
     render(<App search="" seed={3} animate={false} />);
-    const dialog = await screen.findByRole("dialog", { name: /O que vai ser/ });
+    const dialog = await findEventDialog();
     expect(within(dialog).getAllByRole("button").length).toBeGreaterThanOrEqual(2);
     expect(within(dialog).getByText(/Semana 1/)).toBeTruthy();
     const before = hud(/Horas restantes/);
@@ -35,16 +36,18 @@ describe("fluxo da partida solo (cidade)", () => {
     const user = userEvent.setup();
     render(<App search="" seed={3} animate={false} />);
     await chooseFirstEvent(user);
-    await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+    await endWeek(user);
     const summary = await screen.findByRole("dialog", { name: /Resumo da semana 1/ });
     const table = within(summary).getByRole("table", { name: /Resumo da semana 1/ });
     expect(within(table).getAllByRole("row")).toHaveLength(5); // cabeçalho + 4 jogadores
-    expect(within(summary).getAllByText("Bot Grana").length).toBeGreaterThan(0);
-    expect(within(summary).getAllByText("Bot Zen").length).toBeGreaterThan(0);
-    expect(within(summary).getAllByText("Bot Estudo").length).toBeGreaterThan(0);
+    // os bots aparecem com o nome sorteado e o selo "bot", nunca com o nome do perfil
+    const bots = startSession(setupSession(soloSeats(), 3)).session.game!.players.slice(1).map((player) => player.name);
+    for (const name of bots) expect(within(summary).getAllByText(name).length).toBeGreaterThan(0);
+    expect(within(table).getAllByText("bot", { selector: ".fl-bot-tag" })).toHaveLength(3);
+    expect(summary.textContent).not.toMatch(/Bot (Grana|Zen|Estudo)/);
     expect(within(summary).getAllByText(/Desgaste/).length).toBe(4);
     await user.click(within(summary).getByRole("button", { name: "Continuar" }));
-    await screen.findByRole("dialog", { name: /O que vai ser/ });
+    await findEventDialog();
     expect(hud(/Horas restantes/)).toMatch(/^(60|48|30) h$/);
     expect(document.querySelector(".proto-stats dd")?.textContent).toBe("2");
   });
@@ -67,7 +70,7 @@ describe("fluxo da partida solo (cidade)", () => {
       if (week < 3) await nextWeek(user);
     }
     // Fim da semana 3: o resumo já abre a semana 4 com o objetivo revelado, só o do dono.
-    await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+    await endWeek(user);
     const summary = await screen.findByRole("dialog", { name: /Resumo da semana 3/ });
     expect(within(summary).getByText(new RegExp(`Seu objetivo secreto: ${objectiveDefs[mine].label}`))).toBeTruthy();
     for (const text of objectiveTexts(others)) if (text !== objectiveDefs[mine].text) expect(sees()).not.toContain(text);
@@ -78,18 +81,59 @@ describe("fluxo da partida solo (cidade)", () => {
     expect(within(await screen.findByRole("dialog", { name: "Placar" })).getByText(/Seu objetivo secreto/)).toBeTruthy();
   });
 
+  it("o placar mostra o total de agora, o quadro por categoria e a tela Como se ganha", async () => {
+    const user = userEvent.setup();
+    render(<App search="" seed={5} animate={false} />);
+    await chooseFirstEvent(user);
+    await user.click(screen.getByRole("button", { name: "Placar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Placar" });
+    const table = within(dialog).getByRole("table", { name: "Placar da partida" });
+    expect(within(table).getByRole("columnheader", { name: "Pontos" })).toBeTruthy();
+    const totals = [...table.querySelectorAll<HTMLElement>("td[data-score]")].map((cell) => Number(cell.dataset.score));
+    expect(totals).toHaveLength(4);
+    const live = viewFor(newGame(5), 0).players.map((player) => player.score);
+    expect(totals[1]).toBe(live[1]); // um bot ainda não jogou: o total dele é o do começo da partida
+    expect(live[1]).toBe(scoreOf(newGame(5).players[1]).score);
+    const boards = dialog.querySelectorAll(".sc-board");
+    expect(boards).toHaveLength(4);
+    expect(boards[0].textContent).toContain(`de ${possibleScore} pontos`);
+    expect(boards[0].querySelector('[data-category="pet"]')?.textContent).toContain("0 de 30");
+    // O papel de cada jogador é público no quadro (o nome e os pontos), depois da escolha.
+    for (const board of boards) expect(board.querySelector('[data-category="role"] .sc-role')).toBeTruthy();
+    expect(boards[0].querySelector('[data-category="missions"]')?.textContent).toContain("+30 em breve");
+
+    await user.click(within(dialog).getByRole("button", { name: "Como se ganha" }));
+    const how = within(dialog).getByRole("region", { name: "Como se ganha" });
+    for (const id of scoring.order as (keyof typeof scoring.categories)[]) {
+      const def = scoring.categories[id];
+      expect(within(how).getByText(def.how)).toBeTruthy();
+    }
+    expect(how.textContent).toContain(`Total possível hoje: ${possibleScore} pontos`);
+    await user.click(within(dialog).getByRole("button", { name: "Voltar aos pontos" }));
+    expect(dialog.querySelectorAll(".sc-board")).toHaveLength(4);
+  });
+
   it("joga até o resultado com três bots em 12 semanas exatas; Novo jogo recomeça do zero", async () => {
     const user = userEvent.setup();
     render(<App search="" seed={5} animate={false} nextSeed={() => 9} />);
     await chooseFirstEvent(user);
     for (let week = 1; week < 12; week++) await nextWeek(user);
     expect(document.querySelector(".proto-stats dd")?.textContent).toBe("12");
-    await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+    await endWeek(user);
     const result = await screen.findByRole("dialog", { name: "Fim de jogo" });
     const ranking = within(result).getByRole("list", { name: "Classificação final" });
-    expect(within(ranking).getAllByText(/Estresse (0|−\d+)/)).toHaveLength(4);
+    expect(within(ranking).getAllByText(/^Objetivo (não )?cumprido$/)).toHaveLength(4);
     const scoreboard = within(result).getByRole("table", { name: "Placar da partida" });
-    expect(within(scoreboard).getAllByText("Desconto de estresse")).toHaveLength(4);
+    expect(within(scoreboard).getByRole("columnheader", { name: "Pontos" })).toBeTruthy();
+    // Um quadro por jogador, com todas as categorias (as que ainda não existem aparecem como "em breve").
+    const boards = result.querySelectorAll(".sc-board");
+    expect(boards).toHaveLength(4);
+    for (const board of boards) {
+      expect(board.querySelectorAll(".sc-row")).toHaveLength(11);
+      expect(board.querySelector('[data-category="stress"]')?.textContent).toMatch(/^Estresse(0|−\d+) de −45$/);
+      // Pet: os pontos do pet de cada um, com o selo do pet (ou nada) junto do nome da categoria.
+      expect(board.querySelector('[data-category="pet"]')?.textContent).toMatch(/^Pet.* de 30$/);
+    }
     expect(within(result).getAllByRole("listitem").filter((li) => li.hasAttribute("data-rank"))).toHaveLength(4);
     expect(within(result).getByText(/venceu/)).toBeTruthy();
     expect(document.querySelector(".proto-stats dd")?.textContent).toBe("12"); // nunca a semana 13
@@ -97,9 +141,9 @@ describe("fluxo da partida solo (cidade)", () => {
     expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
 
     await user.click(within(result).getByRole("button", { name: "Novo jogo" }));
-    await screen.findByRole("dialog", { name: /O que vai ser/ });
+    await findEventDialog();
     expect(document.querySelector(".proto-stats dd")?.textContent).toBe("1");
-    expect(hud(/Dinheiro/)).toBe("120");
+    expect(hud(/^Mão:/)).toBe("120");
     expect(hud(/Horas restantes/)).toBe("60 h");
   });
 
@@ -109,7 +153,7 @@ describe("fluxo da partida solo (cidade)", () => {
       const { unmount } = render(<App search="" seed={21} animate={false} />);
       await chooseFirstEvent(user);
       for (let week = 1; week < 12; week++) await nextWeek(user);
-      await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+      await endWeek(user);
       const text = (await screen.findByRole("dialog", { name: "Fim de jogo" })).textContent;
       unmount();
       return text;
@@ -127,7 +171,7 @@ describe("fluxo da partida solo (vista Null)", () => {
     await user.click(within(event).getAllByRole("button").find((b) => b.getAttribute("aria-disabled") !== "true")!);
     expect(screen.queryByRole("region", { name: "Evento da semana" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+    await endWeek(user);
     expect(screen.getByRole("region", { name: "Resumo da semana 1" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.queryByRole("region", { name: /Resumo/ })).toBeNull();
@@ -136,7 +180,7 @@ describe("fluxo da partida solo (vista Null)", () => {
     for (let week = 2; week <= 12; week++) {
       const choice = within(screen.getByRole("region", { name: "Evento da semana" })).getAllByRole("button").find((b) => b.getAttribute("aria-disabled") !== "true")!;
       await user.click(choice);
-      await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+      await endWeek(user);
       if (week < 12) await user.click(screen.getByRole("button", { name: "Continuar" }));
     }
     const result = screen.getByRole("region", { name: "Fim de jogo" });

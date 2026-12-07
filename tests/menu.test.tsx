@@ -5,9 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { fresh } from "./helpers";
+import { devText } from "./dev-text";
 import { nextWeek } from "./ui";
 import map from "../content/map.json";
-import { venueById } from "../viewkit/venues";
 import { townLabelOf } from "../viewkit/town";
 
 afterEach(() => {
@@ -18,10 +18,11 @@ afterEach(() => {
 vi.setConfig({ testTimeout: 30_000 });
 
 const hud = (label: RegExp) => screen.getByLabelText(label).textContent;
-const stat = (name: string) => document.querySelector(`.ts-meter[aria-label^="${name}"]`)?.getAttribute("aria-label");
+// Valor do atributo no HUD (o rótulo acessível também diz os pontos; aqui só interessa o valor).
+const stat = (name: string) => document.querySelector(`.ts-meter[aria-label^="${name}"]`)?.getAttribute("aria-label")?.split(",")[0];
 const dialog = () => screen.getByRole("dialog");
 const menuTitle = () => within(dialog()).getByRole("heading", { level: 3 }).textContent;
-const mapButton = (label: string) => screen.findByRole("button", { name: new RegExp(`^${label}, (caminhar|local atual)`) }, { timeout: 10_000 });
+const mapButton = (label: string) => screen.findByRole("button", { name: new RegExp(`^${label}, (?:[^,]+, )?(caminhar|local atual)`) }, { timeout: 10_000 });
 const open = () => render(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
 
 describe("menu do lugar", () => {
@@ -46,7 +47,7 @@ describe("menu do lugar", () => {
     await user.click(within(dialog()).getByRole("button", { name: "Voltar ao mapa" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(hud(/Horas restantes/)).toBe("58 h");
-    expect(hud(/Dinheiro/)).toBe("120");
+    expect(hud(/^Mão:/)).toBe("120");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Menu de Mercado" }));
 
     await user.click(screen.getByRole("button", { name: "Menu de Mercado" }));
@@ -94,7 +95,7 @@ describe("menu do lugar", () => {
     await user.click(await mapButton("Loja de móveis"));
     expect(menuTitle()).toBe("Loja de móveis");
     expect(hud(/Horas restantes/)).toBe("59 h"); // a loja fica na zona da torre: 1 h
-    const items = [...dialog().querySelectorAll(".pm-offers .pm-offer")];
+    const items = [...dialog().querySelectorAll(".pm-offers .pm-offer:not([data-action^='buy_pet_'])")];
     expect(items.map((li) => li.querySelector("h4")?.textContent)).toEqual(["Geladeira usada", "Cama simples", "Cama luxuosa"]);
     expect(dialog().querySelector(".pm-art")).toBeNull(); // sem arte decorativa gigante: só os cards
     expect(within(dialog()).getByRole("button", { name: "Geladeira usada, 1 h, $90" })).toBeTruthy();
@@ -115,12 +116,12 @@ describe("menu do lugar", () => {
     await user.click(await mapButton("Loja de móveis"));
     await user.click(within(dialog()).getByRole("button", { name: "Geladeira usada, 1 h, $90" }));
     expect(hud(/Horas restantes/)).toBe("58 h");
-    expect(hud(/Dinheiro/)).toBe("30"); // uma cobrança
+    expect(hud(/^Mão:/)).toBe("30"); // uma cobrança
     expect(within(dialog()).getByRole("status").textContent).toBe("Geladeira usada: −1 h, −$90. Comprado: geladeira usada.");
     const owned = within(dialog()).getByRole("button", { name: "Geladeira usada, 1 h, $90, já comprada" });
     expect(owned.getAttribute("aria-disabled")).toBe("true");
     await user.click(owned);
-    expect(hud(/Dinheiro/)).toBe("30");
+    expect(hud(/^Mão:/)).toBe("30");
     expect(hud(/Horas restantes/)).toBe("58 h");
 
     await user.keyboard("{Escape}");
@@ -134,16 +135,20 @@ describe("menu do lugar", () => {
     // preparar e comer aparece agora, mas com a geladeira vazia explica o motivo e não cobra
     const cook = within(dialog()).getByRole("button", { name: "Preparar e comer, 2 h, grátis" });
     expect(cook.getAttribute("aria-disabled")).toBe("true");
+    const cookReason = cook.closest("li")!.querySelector(".pm-reason")!;
+    expect(cookReason.textContent).toBe("A geladeira está vazia. Compre refeições no Mercado.");
+    expect(cook.getAttribute("aria-describedby")).toContain(cookReason.id);
     await user.click(cook);
     expect(hud(/Horas restantes/)).toBe("57 h");
-    expect(within(dialog()).getByRole("status").textContent).toBe("Nada mudou. A geladeira está vazia. Compre refeições no Mercado.");
+    // indisponível: o clique não chega às regras, então não há “Nada mudou” depois
+    expect(within(dialog()).getByRole("status").textContent).not.toMatch(/Nada mudou/);
 
     await user.keyboard("{Escape}");
     await user.click(await mapButton("Mercado"));
     expect(hud(/Horas restantes/)).toBe("55 h");
     await user.click(within(dialog()).getByRole("button", { name: "Cesta da semana, 1 h, $30" }));
     expect(hud(/Horas restantes/)).toBe("54 h");
-    expect(hud(/Dinheiro/)).toBe("0");
+    expect(hud(/^Mão:/)).toBe("0");
     expect(stat("Geladeira")).toBe("Geladeira: 4 de 14 refeições");
     expect(within(dialog()).getByRole("status").textContent).toBe("Cesta da semana: −1 h, −$30, geladeira +4 (agora 4/14).");
 
@@ -158,7 +163,7 @@ describe("menu do lugar", () => {
     expect(stat("Saúde")).toBe("Saúde: 72 de 100"); // colchão: descanso fraco
     expect(stat("Estresse")).toBe("Estresse: 16 de 100");
     expect(document.querySelector(".ts-sleep")).toBeNull(); // sem bônus de tempo
-    expect(hud(/Dinheiro/)).toBe("0");
+    expect(hud(/^Mão:/)).toBe("0");
   });
 
   it("falta de dinheiro e geladeira cheia recusam sem alterar o estado", async () => {
@@ -170,29 +175,32 @@ describe("menu do lugar", () => {
     await user.click(await mapButton("Mercado"));
     const hours = hud(/Horas restantes/);
     // $30 não paga a cesta cheia ($54): recusa sem tocar em nada.
-    await user.click(within(dialog()).getByRole("button", { name: "Cesta cheia, 2 h, $54" }));
-    expect(hud(/Dinheiro/)).toBe("30");
+    const full = within(dialog()).getByRole("button", { name: "Cesta cheia, 2 h, $54" });
+    expect(full.closest("li")!.querySelector(".pm-reason")?.textContent).toBe("Falta dinheiro em mão: faltam $24.");
+    await user.click(full);
+    expect(hud(/^Mão:/)).toBe("30");
     expect(hud(/Horas restantes/)).toBe(hours);
-    expect(within(dialog()).getByRole("status").textContent).toBe("Nada mudou. Faltam $24.");
+    expect(within(dialog()).getByRole("status").textContent).not.toMatch(/Nada mudou/);
     // Renda (o turno temporário do #4 virou o emprego do #5): candidatura de atendente na Agência, um turno de 6 h × $5
-    // no Restaurante ($30), volta e compra; a 2ª cesta cheia não cabe (8+8 > 14).
+    // no Lanchonete ($30), volta e compra; a 2ª cesta cheia não cabe (8+8 > 14).
     await user.keyboard("{Escape}");
     await user.click(await mapButton("Agência de empregos"));
     await user.click(within(dialog()).getByRole("button", { name: "Candidatar-se: Atendente, 1 h, grátis" }));
     await user.keyboard("{Escape}");
-    await user.click(await mapButton("Restaurante"));
+    await user.click(await mapButton("Lanchonete"));
     await user.click(within(dialog()).getByRole("button", { name: "Turno de Atendente, 6 h, grátis" }));
-    expect(hud(/Dinheiro/)).toBe("60");
+    expect(hud(/^Mão:/)).toBe("60");
     await user.keyboard("{Escape}");
     await user.click(await mapButton("Mercado"));
     await user.click(within(dialog()).getByRole("button", { name: "Cesta cheia, 2 h, $54" }));
     expect(stat("Geladeira")).toBe("Geladeira: 8 de 14 refeições");
-    expect(hud(/Dinheiro/)).toBe("6");
+    expect(hud(/^Mão:/)).toBe("6");
     const afterHours = hud(/Horas restantes/);
-    await user.click(within(dialog()).getByRole("button", { name: "Cesta cheia, 2 h, $54" }));
-    expect(hud(/Dinheiro/)).toBe("6");
+    const again = within(dialog()).getByRole("button", { name: "Cesta cheia, 2 h, $54" });
+    expect(again.closest("li")!.querySelector(".pm-reason")?.textContent).toContain("Não cabe na geladeira");
+    await user.click(again);
+    expect(hud(/^Mão:/)).toBe("6");
     expect(hud(/Horas restantes/)).toBe(afterHours);
-    expect(within(dialog()).getByRole("status").textContent).toContain("Não cabe na geladeira");
   });
 
   it("cama simples sem geladeira: a arte certa, o descanso melhora, o bônus de tempo vale e aparece no HUD com o custo cobrado", async () => {
@@ -200,7 +208,7 @@ describe("menu do lugar", () => {
     open();
     await user.click(await mapButton("Loja de móveis"));
     await user.click(within(dialog()).getByRole("button", { name: "Cama simples, 1 h, $120" }));
-    expect(hud(/Dinheiro/)).toBe("0");
+    expect(hud(/^Mão:/)).toBe("0");
     expect(within(dialog()).getByRole("status").textContent).toBe("Cama simples: −1 h, −$120. Comprado: cama simples.");
     await user.keyboard("{Escape}");
     await user.click(await mapButton("Apartamento"));
@@ -245,13 +253,13 @@ describe("menu do lugar", () => {
     expect(dialog().querySelector(".pm-art")?.getAttribute("data-stage")).toBe("cama");
     // o saldo persiste ($0 depois da cama); o evento da semana 2 (semente fixa, 1ª escolha) não mexe no dinheiro
     // (com 4 participantes a abertura da semana gasta uma amostra a mais, então o evento sorteado mudou de $40 para nada)
-    expect(hud(/Dinheiro/)).toBe("0");
+    expect(hud(/^Mão:/)).toBe("0");
     // reiniciar (nova instância do app = newGame) volta ao apartamento caidinho
     cleanup();
     open();
     await user.click(screen.getByRole("button", { name: "Menu de Apartamento" }));
     expect(dialog().querySelector(".pm-art")?.getAttribute("data-stage")).toBe("inicial");
-    expect(hud(/Dinheiro/)).toBe("120");
+    expect(hud(/^Mão:/)).toBe("120");
   }, 60_000);
 
   it("cada um dos 20 destinos abre o menu certo ao chegar, com ações reais ou visita sem ação", async () => {
@@ -267,10 +275,10 @@ describe("menu do lugar", () => {
       if (goOnFoot) await user.click(goOnFoot);
       expect(menuTitle(), place.id).toBe(name);
       expect(dialog().textContent, place.id).not.toMatch(/GDD/);
+      expect(dialog().textContent, place.id).not.toMatch(devText);
       const actions = within(dialog()).queryAllByRole("button").filter((b) => b.classList.contains("pm-do"));
       if (actions.length === 0) {
         expect(within(dialog()).getByText("Visita sem ação.")).toBeTruthy();
-        expect(within(dialog()).getByText(venueById[place.id].future!, { exact: false })).toBeTruthy();
       } else {
         expect(within(dialog()).queryByText("Visita sem ação.")).toBeNull();
       }
@@ -290,10 +298,11 @@ describe("menu do lugar", () => {
     expect(within(dialog()).getByRole("note").textContent).toMatch(/só visita.*Compre a cama luxuosa na Loja de móveis/);
     const move = within(dialog()).getByRole("button", { name: "Mudar-se para a cobertura, 3 h, $360" });
     expect(move.getAttribute("aria-disabled")).toBe("true");
+    expect(move.closest("li")!.querySelector(".pm-reason")?.textContent).toBe("Falta dinheiro em mão: faltam $240.");
     await user.click(move);
-    expect(hud(/Dinheiro/)).toBe("120");
-    expect(hud(/Horas restantes/)).toBe("59 h"); // só a caminhada de 1 h
-    expect(within(dialog()).getByRole("status").textContent).toBe("Nada mudou. Faltam $240.");
+    expect(hud(/^Mão:/)).toBe("120");
+    expect(hud(/Horas restantes/)).toBe("60 h"); // mesmo prédio: subir não custa horas
+    expect(within(dialog()).getByRole("status").textContent).not.toMatch(/Nada mudou/);
   });
 
   it("a agência oferece só as vagas dos dados; a educação mínima bloqueia e candidatar-se dá o emprego", async () => {
@@ -303,12 +312,15 @@ describe("menu do lugar", () => {
     expect(within(dialog()).queryByText("Visita sem ação.")).toBeNull();
     const applies = [...dialog().querySelectorAll<HTMLElement>('.pm-offer[data-action="apply_job"]')];
     expect(applies).toHaveLength(5);
-    expect(dialog().querySelector('.pm-offer[data-action="apply_job"][data-blocked="education_required"] .pm-reason')?.textContent).toMatch(/Exige Educação 20/);
+    expect(dialog().querySelector('.pm-offer[data-action="apply_job"][data-blocked="education_required"] .pm-reason')?.textContent).toMatch(/Precisa de Educação 20/);
     await user.click(within(dialog()).getByRole("button", { name: /^Candidatar-se: Atendente, 1 h/ }));
     expect(within(dialog()).getByRole("status").textContent).toMatch(/Candidatar-se: Atendente: −1 h/);
     expect(hud(/Horas restantes/)).toBe("57 h");
-    await user.click(within(dialog()).getByRole("button", { name: /^Candidatar-se: Atendente/ }));
-    expect(within(dialog()).getByRole("status").textContent).toMatch(/Nada mudou. Você já tem esse emprego/);
+    const mine = within(dialog()).getByRole("button", { name: /^Candidatar-se: Atendente.*seu emprego atual/ });
+    expect(mine.getAttribute("aria-disabled")).toBe("true");
+    await user.click(mine);
+    expect(hud(/Horas restantes/)).toBe("57 h");
+    expect(within(dialog()).getByRole("status").textContent).not.toMatch(/Nada mudou/);
   });
 
   it("com animação, o menu só abre depois que o boneco chega", async () => {
@@ -354,7 +366,7 @@ describe("destaque do nome no topo", () => {
   it("passar o mouse mostra o nome e sair o remove, sem mudar horas nem posição", async () => {
     const user = userEvent.setup();
     open();
-    const names = ["Mercado", "Restaurante", "Apartamento", "Cobertura"];
+    const names = ["Mercado", "Lanchonete", "Apartamento", "Cobertura"];
     for (const name of names) {
       await user.hover(await mapButton(name));
       expect(document.querySelector(".town-banner h2")?.textContent).toBe(name);

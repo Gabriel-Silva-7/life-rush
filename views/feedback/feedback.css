@@ -1,0 +1,179 @@
+/* Camada de retorno das ações: por cima de tudo e sem receber cliques. */
+.fx-layer {
+  --fx-ink: #3b2a20;
+  --fx-sand: #fff1cc;
+  --fx-good: #2f7d4f;
+  --fx-bad: #c9453a;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fx-shot,
+.fx-shot * {
+  pointer-events: none;
+}
+
+/* Desenho que estoura no ponto da ação. */
+.fx-glyph {
+  position: absolute;
+  display: block;
+  width: 0;
+  height: 0;
+  animation: fx-burst var(--burst, 750ms) cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.fx-glyph > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  filter: drop-shadow(0 2px 3px rgba(59, 42, 32, 0.35));
+}
+
+@keyframes fx-burst {
+  0% { opacity: 0; transform: translateY(0) scale(0.4); }
+  18% { opacity: 1; transform: translateY(-14px) scale(1.15); }
+  70% { opacity: 1; transform: translateY(-26px) scale(1); }
+  100% { opacity: 0; transform: translateY(-36px) scale(0.9); }
+}
+
+/* Mordida: o lanche treme como se levasse uma dentada. */
+.fx-glyph[data-glyph="bite"] { animation-name: fx-bite; }
+@keyframes fx-bite {
+  0% { opacity: 0; transform: scale(0.4); }
+  20% { opacity: 1; transform: scale(1.15); }
+  32% { transform: scale(0.92) rotate(-6deg); }
+  46% { transform: scale(1.05) rotate(4deg); }
+  75% { opacity: 1; transform: translateY(-14px) scale(1); }
+  100% { opacity: 0; transform: translateY(-22px) scale(0.9); }
+}
+
+/* Página virando. */
+.fx-page-flip {
+  transform-origin: 24px 24px;
+  animation: fx-flip var(--burst, 750ms) ease-in-out both;
+}
+@keyframes fx-flip {
+  0% { transform: scaleX(1); }
+  60% { transform: scaleX(-1); }
+  100% { transform: scaleX(-1); }
+}
+
+/* Carimbo “PAGO”: cai girado e bate. */
+.fx-word {
+  display: inline-block;
+  font: 700 22px/1 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  color: var(--fx-ink);
+  white-space: nowrap;
+}
+.fx-glyph[data-glyph="stamp"] { animation-name: fx-stamp; }
+.fx-stamp {
+  padding: 4px 10px;
+  border: 3px solid var(--fx-bad);
+  border-radius: 8px;
+  background: rgba(255, 241, 204, 0.9);
+  color: var(--fx-bad);
+  letter-spacing: 0.08em;
+  transform: rotate(-12deg);
+}
+@keyframes fx-stamp {
+  0% { opacity: 0; transform: scale(2.2); }
+  25% { opacity: 1; transform: scale(0.95); }
+  35% { transform: scale(1.05); }
+  80% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+/* zzz: sobe devagar, balançando. */
+.fx-glyph[data-glyph="zzz"] { animation-name: fx-zzz; }
+.fx-zzz {
+  font-size: 26px;
+  font-style: italic;
+  color: #4a6a8a;
+}
+@keyframes fx-zzz {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  25% { opacity: 1; transform: translate(6px, -12px) scale(1); }
+  60% { opacity: 1; transform: translate(-4px, -28px) scale(1.05); }
+  100% { opacity: 0; transform: translate(8px, -44px) scale(1.1); }
+}
+
+/* Confete: pedacinhos coloridos que se espalham a partir do botão. */
+.fx-glyph[data-glyph="confetti"] { animation-name: fx-fade; }
+@keyframes fx-fade {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-confetti {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+.fx-confetti i {
+  --angle: calc(var(--i) * 36deg);
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 6px;
+  border-radius: 2px;
+  background: hsl(calc(var(--i) * 47deg + 10deg) 80% 58%);
+  animation: fx-piece var(--burst, 750ms) cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+@keyframes fx-piece {
+  0% { transform: rotate(var(--angle)) translateY(0) rotate(0); }
+  100% { transform: rotate(var(--angle)) translateY(-46px) rotate(260deg); }
+}
+
+/* Números que andam do botão ao contador do HUD. */
+.fx-delta {
+  position: absolute;
+  padding: 2px 8px;
+  border: 2px solid var(--fx-ink);
+  border-radius: 999px;
+  background: var(--fx-sand);
+  font: 700 14px/1.1 "Nunito Variable", "Nunito", system-ui, sans-serif;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  animation: fx-fly var(--fly, 900ms) cubic-bezier(0.45, 0, 0.3, 1) var(--delay, 0ms) both;
+}
+.fx-delta[data-tone="good"] { color: var(--fx-good); }
+.fx-delta[data-tone="bad"] { color: var(--fx-bad); }
+
+@keyframes fx-fly {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  15% { opacity: 1; transform: translate(-50%, calc(-50% - 18px)) scale(1.1); }
+  85% { opacity: 1; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.95); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.8); }
+}
+
+/* Movimento reduzido: o número só aparece ao lado do contador, parado. */
+.fx-delta.is-static {
+  transform: translate(0, -50%);
+  animation: none;
+}
+
+/* Tremor leve do botão da ação recusada. */
+.fx-shake {
+  animation: fx-shake 320ms ease-in-out;
+}
+@keyframes fx-shake {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -5px 0; }
+  40% { translate: 4px 0; }
+  60% { translate: -3px 0; }
+  80% { translate: 2px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-glyph,
+  .fx-delta,
+  .fx-shake,
+  .fx-confetti i,
+  .fx-page-flip {
+    animation: none !important;
+  }
+}

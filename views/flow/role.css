@@ -1,0 +1,141 @@
+/* Papéis: cartão, escolha do começo da partida e cartão no placar. */
+.rl-choice {
+  display: grid;
+  gap: 0.6rem;
+  font: 600 14px/1.35 var(--font-body, system-ui);
+}
+
+.rl-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rl-card {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  padding: 0.6rem 0.7rem;
+  border: 3px solid #3b2a20;
+  border-radius: 14px;
+  background: #fff9e6;
+  color: #3b2a20;
+  font: 600 14px/1.35 var(--font-body, system-ui);
+}
+
+.rl-card p {
+  margin: 0;
+}
+
+.rl-card.is-empty {
+  border-style: dashed;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.rl-option {
+  display: flex;
+  flex-direction: column;
+}
+
+.rl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.6rem;
+}
+
+.rl-name {
+  margin: 0;
+  font: 600 1.2rem/1.15 var(--font-display, system-ui);
+}
+
+.rl-stars {
+  color: #c4651c;
+  font: 700 1rem/1 var(--font-body, system-ui);
+  letter-spacing: 0.08em;
+}
+
+.rl-max {
+  white-space: nowrap;
+}
+
+.rl-rule {
+  padding: 0.3rem 0.5rem;
+  border-radius: 10px;
+  background: #fbe6a1;
+}
+
+.rl-tip {
+  opacity: 0.85;
+}
+
+.rl-progress {
+  display: grid;
+  gap: 0.3rem;
+  padding-top: 0.35rem;
+  border-top: 2px solid rgba(59, 42, 32, 0.2);
+}
+
+.rl-bar {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border: 2px solid #3b2a20;
+  border-radius: 999px;
+  background: #efe3c4;
+}
+
+.rl-bar > span {
+  display: block;
+  height: 100%;
+  background: #6fae5a;
+}
+
+.rl-details {
+  margin: 0;
+  padding-left: 1.1rem;
+  list-style: disc;
+  font-size: 13px;
+}
+
+/* Mais específico que os botões genéricos da cidade. */
+.rl-card .rl-pick {
+  margin-top: auto;
+  min-height: 48px;
+  padding: 0.5rem 0.8rem;
+  border: 3px solid #3b2a20;
+  border-radius: 14px;
+  background: #f7d99a;
+  color: #3b2a20;
+  font: 600 1rem/1.2 var(--font-display, system-ui);
+  cursor: pointer;
+}
+
+.rl-card .rl-pick:hover {
+  filter: brightness(0.97);
+}
+
+.rl-card .rl-pick:focus-visible {
+  outline: 3px solid #e8664f;
+  outline-offset: 2px;
+}
+
+.fl-social {
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-style: normal;
+}
+
+/* Pets: cartão no placar e carta da vizinha. */
+.pt-mood {
+  color: #c4364b;
+  font: 700 0.95rem/1.2 var(--font-body, system-ui);
+}
+
+.pt-left {
+  border-style: dashed;
+  background: #fff3f6;
+}

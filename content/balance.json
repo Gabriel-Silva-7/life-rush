@@ -1,11 +1,13 @@
 {
-  "version": 10,
-  "note": "Fonte: spec de design e Adendo v2 (`source: spec`) ou valor PROVISÓRIO inventado só para fechar o loop do MVP solo (`source: provisional`), editável aqui sem tocar no código.",
+  "version": 14,
+  "note": "Fonte: spec de design (`source: spec`) ou valor PROVISÓRIO inventado só para fechar o loop do MVP solo (`source: provisional`), editável aqui sem tocar no código.",
   "hoursPerWeek": 60,
   "weeks": 12,
   "startPlaceId": "home",
   "limits": {
-    "money": { "min": -200, "max": 9999 },
+    "cash": { "min": 0, "max": 9999 },
+    "bank": { "min": 0, "max": 9999 },
+    "debt": { "min": 0, "max": 200 },
     "attribute": { "min": 0, "max": 100 },
     "fridge": { "min": 0, "max": 14 },
     "clothes": { "min": 0, "max": 100 }
@@ -27,8 +29,10 @@
     }
   },
   "start": {
-    "note": "Valores iniciais PROVISÓRIOS (a spec de design só define faixas). Moradia inicial `couch` (aluguel 0) é provisória: a spec não diz o patamar inicial.",
-    "money": 120,
+    "note": "Valores iniciais PROVISÓRIOS (a spec de design só define faixas). Moradia inicial `couch` é o Quarto (ver `rent`).",
+    "cash": 120,
+    "bank": 0,
+    "debt": 0,
     "health": 70,
     "education": 10,
     "happiness": 60,
@@ -46,12 +50,35 @@
   },
   "rent": {
     "source": "spec",
+    "note": "Aluguel por moradia, cobrado a cada `everyWeeks` semanas (fim das semanas 4, 8 e 12). `labels` dá o nome de cada moradia (o id `couch` é o Quarto inicial). Na semana do vencimento o jogador pode pagar em casa (ação `pay_rent` de content/catalog.json, só com dinheiro em mão, sem multa, uma vez por vencimento). Se não pagou, a virada cobra sozinha: primeiro do banco, depois da mão, sem multa. O que banco e mão não cobrirem vira dívida, somado à multa de `late.fineBps` (centésimos de %) do aluguel, arredondada para cima e limitada a `late.fineMin`..`late.fineMax`; a dívida nunca passa do teto (`bank.debtCap`). Pagar o aluguel não é compra: vale mesmo com a dívida no teto. `cheap` (Kitnet) ainda não tem mudança no mapa; o valor fica pronto.",
     "everyWeeks": 4,
-    "byTier": { "couch": 0, "cheap": 240, "nice": 480 }
+    "byTier": { "couch": 80, "cheap": 180, "nice": 400 },
+    "labels": { "couch": "Quarto", "cheap": "Kitnet", "nice": "Cobertura" },
+    "late": { "fineBps": 1000, "fineMin": 8, "fineMax": 40 },
+    "eviction": {
+      "source": "provisional",
+      "note": "Despejo. O aluguel que virou dívida fica marcado como aluguel em aberto e gera um aviso de despejo com `graceWeeks` semana(s) de graça. Quitar o aluguel em aberto (pagar dívida no banco, que abate primeiro o aluguel em aberto) ou renegociar a dívida cancela o aviso. Se ainda estiver em aberto na virada do fim da graça, quem mora na Kitnet ou na Cobertura desce para o Quarto e quem já está no Quarto fica sem-teto; os itens de casa (geladeira, camas) ficam bloqueados até quitar. Dinheiro e Educação não mudam. Sem-teto não paga aluguel, não descansa em casa e perde `homelessHealth` de Saúde por semana; ao quitar volta para o Quarto e os itens voltam a valer.",
+      "graceWeeks": 1,
+      "homelessHealth": 2
+    }
+  },
+  "bank": {
+    "source": "provisional",
+    "note": "Dinheiro em três valores: mão (`cash`), banco (`bank`) e dívida (`debt`). Salário, bicos e prêmios entram na mão; compras e eventos saem da mão (sem cartão). O banco é um prédio (`placeId`): a primeira operação de uma visita custa `visitHours` h e as seguintes, na mesma visita, são grátis; a visita acaba quando o jogador sai do banco ou quando começa uma nova semana. Toda operação aceita qualquer valor inteiro e não cobra taxa. Quanto mais dinheiro em mão no começo da semana, maior a chance de assalto (`content/events.json`); o que está no banco fica a salvo. A dívida total nunca passa de `debtCap` (o mesmo piso que o dinheiro negativo tinha antes) e rende `weeklyInterestBps` (em centésimos de %) por semana, cobrados na virada sobre a dívida que o jogador levava para o fim de semana e arredondados para cima. Com a dívida no teto só se compra comida e se paga dívida. Cobranças da virada (aluguel, internação) saem primeiro do banco, depois da mão, e o que faltar vira dívida (limitada ao teto). A pontuação usa mão + banco − dívida. `bots`: depositam quando têm mais de `depositAbove` em mão e estão no banco ou a até `nearZones` zonas dele (0 = só na própria zona do banco); pagam dívida quando têm mais de `repayAbove` em mão, levando ao banco tudo menos `repayKeepCash` (sem passar da dívida); guardam `keepCash` em mão ao depositar; pegam empréstimo só para comida, e para isso vão ao banco de qualquer distância. As estratégias de `rentOnlyBorrow` não pegam empréstimo para comida: só para cobrir o aluguel que vence na semana, quando mão e banco não cobrem.",
+    "placeId": "banco",
+    "visitHours": 1,
+    "debtCap": 200,
+    "weeklyInterestBps": 300,
+    "renegotiation": {
+      "note": "Renegociar a dívida (ação `renegotiate` do banco em content/catalog.json): no máximo `perGame` vez(es) por partida e só com dívida. Congela os juros por `freezeWeeks` viradas e transforma o aluguel em aberto em dívida comum, o que cancela o aviso de despejo (e desfaz um despejo já feito).",
+      "perGame": 1,
+      "freezeWeeks": 4
+    },
+    "bots": { "depositAbove": 120, "nearZones": 0, "repayAbove": 40, "keepCash": 40, "repayKeepCash": 15, "rentOnlyBorrow": ["equilibrado"] }
   },
   "weather": {
     "source": "provisional",
-    "note": "Pesos em bps (somam 10000). Efeito da chuva: +1 h por caminhada (GDD v1). A probabilidade é provisória.",
+    "note": "Pesos em bps (somam 10000). Efeito da chuva: +1 h por caminhada (GDD). A probabilidade é provisória.",
     "options": [
       { "id": "normal", "label": "Dia normal", "weight": 7500, "walkExtra": 0 },
       { "id": "rain", "label": "Chuva", "weight": 2500, "walkExtra": 1 }
@@ -88,8 +115,8 @@
     ]
   },
   "hotSeat": {
-    "source": "decision",
-    "note": "Hot-seat: vários humanos no mesmo aparelho. A partida tem EXATAMENTE `participants` lugares (4): nenhum lugar vago e ao menos `minHumans` humano; as configurações válidas são 4, 3, 2 ou 1 humano(s) com os demais lugares ocupados por bots. Cada bot recebe um perfil existente pela ORDEM em que aparece (primeiro bot = `botOrder[0]`…), então com até 3 bots os perfis nunca se repetem e o solo padrão (humano + 3 bots) usa os três. Nome-padrão do bot = `botNames[perfil]`; do humano = `defaultHumanName` + número do lugar. `nameMaxLength` e `defaultHumanName` são de interface e PROVISÓRIOS (não vêm do spec de design). Seção aditiva: não muda nenhuma regra.",
+    "source": "spec",
+    "note": "Hot-seat: vários humanos no mesmo aparelho. A partida tem EXATAMENTE `participants` lugares (4): nenhum lugar vago e ao menos `minHumans` humano; as configurações válidas são 4, 3, 2 ou 1 humano(s) com os demais lugares ocupados por bots. Cada bot recebe um perfil existente pela ORDEM em que aparece (primeiro bot = `botOrder[0]`…), então com até 3 bots os perfis nunca se repetem e o solo padrão (humano + 3 bots) usa os três. Nome-padrão do bot = `botNames[perfil]`; do humano = `defaultHumanName` + número do lugar. `nameMaxLength` e `defaultHumanName` são de interface e PROVISÓRIOS (não vêm da spec de design). Seção aditiva: não muda nenhuma regra.",
     "participants": 4,
     "minHumans": 1,
     "nameMaxLength": 16,
@@ -115,8 +142,9 @@
     },
     "mealReserve": { "source": "provisional", "hoursBase": 6, "hoursPerMissingMeal": 3, "moneyPerMissingMeal": 15 },
     "endgameStress": { "source": "provisional", "weeks": 2, "multiplier": 2 },
+    "debt": { "source": "provisional", "note": "Só dos bots. Enquanto o bot tem dívida, o peso do dinheiro (×10) fica no mínimo `moneyWeight`, até quitar. Com os juros congelados pela renegociação, leva ao banco a sobra da mão (além da comida que falta) em parcelas de ao menos `recoveryChunk` (a dívida menor vai inteira).", "moneyWeight": 12, "recoveryChunk": 20 },
     "profiles": {
-      "note": "Pesos ×10 (money / health / education / happiness / stress), Spec de design, com peso de dinheiro do Zen e pesos de estresse provisórios (provisional). Estresse pesa sobre sua redução.",
+      "note": "Pesos ×10 (money / health / education / happiness / stress), da spec de design, com peso de dinheiro do Zen e pesos de estresse provisórios (provisional). Estresse pesa sobre sua redução.",
       "bot_grana": { "money": 10, "health": 5, "education": 4, "happiness": 4, "stress": 6 },
       "bot_estudo": { "money": 5, "health": 5, "education": 10, "happiness": 4, "stress": 6 },
       "bot_zen": { "money": 10, "health": 7, "education": 4, "happiness": 10, "stress": 9 }
@@ -126,20 +154,11 @@
     "revealWeek": 4,
     "checkWeek": 12,
     "source": "provisional",
-    "note": "Tipos e semanas vêm da spec; limiares, textos e bônus são provisórios.",
-    "bonus": 20,
+    "note": "Tipos e semanas vêm da spec; limiares e textos são provisórios. Os pontos do objetivo estão em scoring.json.",
     "types": {
       "sage": { "label": "Sábio", "attribute": "education", "threshold": 60, "text": "Chegar à semana 12 com Educação 60 ou mais." },
       "bonvivant": { "label": "Bon vivant", "attribute": "happiness", "threshold": 88, "text": "Chegar à semana 12 com Felicidade 88 ou mais." },
-      "saver": { "label": "Poupador", "attribute": "money", "threshold": 1300, "text": "Chegar à semana 12 com $1300 ou mais." }
+      "saver": { "label": "Poupador", "attribute": "money", "threshold": 1300, "text": "Chegar à semana 12 com $1300 ou mais (mão mais banco, menos dívida)." }
     }
-  },
-  "score": {
-    "source": "provisional",
-    "note": "Pontuação provisória. Categorias com pesos em centésimos, bônus do objetivo e desconto do estresse final.",
-    "moneyCap": 1800,
-    "moneyDivisor": 18,
-    "weights": { "money": 100, "education": 95, "happiness": 110, "health": 110 },
-    "stress": { "threshold": 10, "divisor": 2 }
   }
 }

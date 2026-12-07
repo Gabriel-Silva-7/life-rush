@@ -1,11 +1,24 @@
 {
   "version": 1,
-  "note": "Texto de apresentação dos 20 destinos (só interface; as regras não leem). `future` explicita o que depende de um sistema que ainda não existe. `fridgeAt` = posição (% da arte) do selo do estoque da geladeira. As artes de interior ficam em src/assets/town/interior/<placeId>.webp; `variants` (apartamento e cobertura) dá texto e alt por estágio, e a arte do estágio é <placeId>--<estágio>.webp (uma só é carregada por vez). Estágios do apartamento: `geladeira`, `cama`, `geladeira-cama`; da cobertura: `cama-luxuosa` (só morando lá e com a cama).",
+  "note": "Texto de apresentação dos 21 destinos (só interface; as regras não leem). `fridgeAt` = posição (% da arte) do selo do estoque da geladeira. As artes de interior ficam em src/assets/town/interior/<placeId>.webp; `variants` (apartamento e cobertura) dá texto e alt por estágio, e a arte do estágio é <placeId>--<estágio>.webp (uma só é carregada por vez). Estágios do apartamento: `geladeira`, `cama`, `geladeira-cama`; da cobertura: `cama-luxuosa` (só morando lá e com a cama). `summary` = subtítulo da lista de Destinos: o texto do lugar sem ação e o nome de cada tipo de oferta (a ordem e a escolha vêm das ações reais).",
+  "summary": {
+    "empty": "Sem serviços",
+    "tags": {
+      "trabalho": "trabalho",
+      "comida": "comida",
+      "estudo": "estudo",
+      "lazer": "lazer",
+      "saude": "saúde",
+      "compras": "compras",
+      "transporte": "transporte",
+      "moradia": "moradia",
+      "banco": "banco"
+    }
+  },
   "places": {
     "home": {
       "tagline": "Seu cantinho na torre, nos andares de baixo.",
-      "about": "Colchão no chão, fogão velho e uma pia: nada para guardar comida. Dá para comer fora no Restaurante, e os móveis você compra na Loja de móveis.",
-      "future": "Aluguel e outros imóveis dependem de um sistema de moradia futuro; por enquanto só dá para se mudar para a cobertura, com uma taxa única provisória.",
+      "about": "Colchão no chão, fogão velho e uma pia: nada para guardar comida. Dá para comer fora na Lanchonete, e os móveis você compra na Loja de móveis.",
       "artAlt": "Interior do apartamento inicial, bem simples: parede amarela descascada, fogão velho com pia num armário gasto, um banco, um colchão azul no chão com travesseiro e uma caixa de papelão. Há um espaço vazio na parede onde caberia uma geladeira.",
       "fridgeAt": [
         15,
@@ -30,7 +43,6 @@
     "cobertura": {
       "tagline": "Alto padrão no topo da mesma torre, com estufa florida.",
       "about": "Cozinha gourmet com ilha e banquetas, sala ampla com sofá e poltronas, estufa de buganvílias e terraço com vista para o mar. Hoje você só visita: a cobertura é de quem se muda para cá.",
-      "future": "Aluguel mensal e outros imóveis dependem de um sistema de moradia futuro; por enquanto a mudança é uma taxa única provisória.",
       "artAlt": "Interior da cobertura: cozinha gourmet com geladeira de inox e ilha de mármore, sala ampla com sofá claro e poltronas de palhinha, estufa florida e terraço com vista do mar.",
       "fridgeAt": [
         8,
@@ -47,17 +59,19 @@
     "mercado": {
       "tagline": "Corredores de cestas prontas para a semana.",
       "about": "Vitrine de cestas de comida: a compra vai direto para a sua geladeira.",
-      "future": "Só há cestas de comida por enquanto. Geladeira e móveis ficam na Loja de móveis; roupas e itens especiais ainda não têm sistema."
+      "article": "o"
     },
     "fastfood": {
       "tagline": "Balcão rápido, cheiro de fritura e fila curta.",
-      "about": "Refeição pronta sem sair do ritmo, e também um turno de atendente para fazer uma renda inicial. Conta como refeição da semana.",
-      "future": "O turno é uma renda inicial provisória: vagas, candidatura e carreira dependem do sistema de empregos, que ainda não existe."
+      "about": "Duas coisas por aqui: o trabalho no balcão (turno de atendente, para quem pegou a vaga na Agência) e a refeição pronta, que conta como refeição da semana.",
+      "article": "a",
+      "actionsTitle": "Comer"
     },
     "academia": {
       "tagline": "Aparelhos, esteiras e um espelho comprido.",
       "about": "Treino de circuito para recuperar saúde e aliviar o estresse.",
-      "future": "Mensalidade, planos e instrutores dependem de sistemas futuros."
+      "article": "a",
+      "actionsTitle": "Treinar"
     },
     "parque": {
       "tagline": "Fonte, cerejeiras e bancos à sombra.",
@@ -66,71 +80,74 @@
     "universidade": {
       "tagline": "Salas de aula e biblioteca de frente para o mar.",
       "about": "Uma tarde de estudo aumenta a sua Educação.",
-      "future": "Cursos, notas e diplomas dependem de um sistema de carreira que ainda não existe."
+      "article": "a",
+      "actionsTitle": "Estudar"
     },
     "centro_cultural": {
       "tagline": "Mostras de arte e oficinas abertas ao público.",
-      "about": "Visitar a exposição anima o dia e rende repertório."
+      "about": "Visitar a exposição anima o dia e rende repertório.",
+      "article": "o",
+      "actionsTitle": "Cultura"
     },
     "agencia": {
       "tagline": "Quadro de vagas e balcão de atendimento.",
-      "about": "Quadro de vagas: candidate-se a uma delas (1 h, sem custo) desde que a Educação permita, e trabalhe no local da vaga.",
-      "future": "Só há o mínimo de carreira: cinco vagas, turnos e uma promoção. Entrevistas, mais vagas e o vendedor (não há loja no mapa) ainda não existem."
+      "about": "Quadro de vagas: cada uma mostra onde fica, quanto paga e o que ela exige. Candidatar-se leva 1 h e não custa nada; depois é só trabalhar no local da vaga."
     },
     "cinema": {
       "tagline": "Letreiro luminoso e cartazes de estreia.",
-      "about": "A programação de sessões ainda não existe no jogo.",
-      "future": "Sessões e ingressos dependem de um sistema de lazer futuro."
+      "about": "Cartazes de estreia na entrada e uma sala escura ao fundo. A bilheteria está fechada: dá para olhar e seguir caminho."
     },
     "terminal": {
       "tagline": "Ônibus de linha e painel de horários.",
-      "about": "Os ônibus da cidade poupam tempo nas viagens longas, por uma tarifa única por viagem. Num trecho longo, escolha Ônibus ao selecionar o destino, confira o preço e o tempo e confirme: você paga na hora, usa o bilhete que comprou aqui ou, com o passe de ônibus (várias semanas), não paga tarifa.",
-      "future": "Linhas com paradas fixas, horários e viagens entre cidades dependem de sistemas futuros; por enquanto o ônibus sai de onde você está."
+      "about": "Os ônibus da cidade poupam tempo nas viagens longas, por uma tarifa única por viagem. Num trecho longo, escolha Ônibus ao selecionar o destino, confira o preço e o tempo e confirme: você paga na hora, usa o bilhete que comprou aqui ou, com o passe de ônibus (várias semanas), não paga tarifa."
     },
     "clinica": {
       "tagline": "Recepção clara e sala de espera com plantas.",
-      "about": "Atendimento médico e internação ainda não fazem parte do MVP.",
-      "future": "Consultas e hospital dependem de regras futuras; a saúde só muda pelas ações dos outros lugares."
+      "about": "Recepção calma e plantas na sala de espera. Não há consulta marcada: cuide da Saúde com descanso, boa comida e exercício."
     },
     "padaria": {
       "tagline": "Cheiro de pão quente logo cedo.",
-      "about": "Balcão com pães e doces do bairro.",
-      "future": "Ainda não há itens à venda aqui."
+      "about": "Balcão com pães e doces do bairro."
     },
     "cafe": {
       "tagline": "Mesinhas na calçada e xícaras pequenas.",
-      "about": "Um cantinho para ver o movimento da rua.",
-      "future": "Ainda não há cardápio no jogo."
+      "about": "Um cantinho para ver o movimento da rua."
     },
     "barbearia": {
       "tagline": "Cadeiras giratórias e espelhos redondos.",
-      "about": "Corte e barba com hora marcada.",
-      "future": "Serviços de aparência dependem de um sistema futuro."
+      "about": "Cadeiras giratórias à espera e espelhos redondos. O balcão está vazio hoje: dá para olhar e seguir caminho."
     },
     "floricultura": {
       "tagline": "Vasos coloridos até a calçada.",
-      "about": "Flores e mudas para alegrar qualquer cantinho.",
-      "future": "Ainda não há itens à venda aqui."
+      "about": "Flores e mudas para alegrar qualquer cantinho."
     },
     "livraria": {
       "tagline": "Estantes até o teto e escadinha de madeira.",
-      "about": "Capas coloridas e uma poltrona de leitura.",
-      "future": "Ainda não há itens à venda aqui."
+      "about": "Capas coloridas e uma poltrona de leitura."
     },
     "lavanderia": {
       "tagline": "Máquinas redondas girando atrás do balcão.",
-      "about": "Roupa limpa e cheirosa em poucas horas.",
-      "future": "Cuidar de roupas depende de um sistema futuro."
+      "about": "Máquinas girando e cheiro de sabão no ar. Por aqui só dá para olhar."
     },
     "revenda": {
       "tagline": "Casinha de esquina com um hatch na vitrine.",
-      "about": "Um carro simples e usado: depois de comprado é seu para sempre e deixa todas as suas viagens bem mais curtas, de graça. Sem combustível nem manutenção por enquanto.",
-      "future": "Combustível, manutenção, garagem e outros modelos dependem de sistemas futuros."
+      "about": "Um carro simples e usado: depois de comprado é seu para sempre e deixa todas as suas viagens bem mais curtas, de graça. Sem gastos com combustível nem manutenção."
     },
     "shopping": {
       "tagline": "Casinha de esquina com o sofá na vitrine.",
-      "about": "Aqui se compra o que vai para o seu lar: geladeira usada, cama simples e cama luxuosa. Cada bem é uma compra única e vai direto para a sua moradia.",
-      "future": "Sofás, mesas, decoração e entrega dependem de sistemas futuros; por enquanto são três bens."
+      "about": "Aqui se compra o que vai para o seu lar: geladeira usada, cama simples e cama luxuosa. Cada bem é uma compra única e vai direto para a sua moradia. No fundo da loja fica o balcão Only Patinhas, que encaminha pets para adoção.",
+      "actionsTitle": "Móveis"
+    },
+    "banco": {
+      "tagline": "Casinha de esquina com balcão e cofre.",
+      "about": "Guarde o dinheiro em segurança, saque quando precisar ou peça um empréstimo: qualquer valor, sem taxa. A primeira operação de cada visita custa tempo; as seguintes, na mesma visita, são grátis. A dívida rende juros toda semana e tem um limite. Quanto mais dinheiro na mão, maior a chance de assalto; o que está no banco fica a salvo. Para comprar, saque antes.",
+      "article": "o",
+      "ops": {
+        "deposit": { "label": "Depositar", "button": "Depositar", "blurb": "Guarde dinheiro da mão no banco: fica a salvo de assalto. Muito dinheiro na mão atrai assaltos.", "chips": ["sem taxa", "qualquer valor"] },
+        "withdraw": { "label": "Sacar", "button": "Sacar", "blurb": "Traga dinheiro do banco para a mão, para comprar e pagar.", "chips": ["sem taxa", "qualquer valor"] },
+        "borrow": { "label": "Pegar empréstimo", "button": "Pegar", "blurb": "Receba dinheiro na mão e fique com a dívida correspondente. Os juros entram na virada da semana.", "chips": ["sem taxa", "qualquer valor"] },
+        "repay": { "label": "Pagar dívida", "button": "Pagar", "blurb": "Pague tudo ou só uma parte da dívida com o dinheiro da mão.", "chips": ["sem taxa", "qualquer valor"] }
+      }
     }
   }
 }

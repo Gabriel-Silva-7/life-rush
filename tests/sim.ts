@@ -1,7 +1,7 @@
 // Simulação em lote da partida solo (só para medir; não faz parte do jogo). Os jogadores são todos automáticos.
 import balance from "../content/balance.json";
-import { botChoose, newGame, step } from "../rules";
-import type { GameEvent, GameState } from "../rules";
+import { botChoose, moneyOf, newGame, step } from "../rules";
+import type { BotChoice, GameEvent, GameState, StepResult } from "../rules";
 import { nextRandom } from "../rules/rng";
 
 export const PROFILES = ["bot_grana", "bot_estudo", "bot_zen"] as const;
@@ -51,10 +51,21 @@ export interface GameStats {
   readonly travel: readonly TravelStats[];
 }
 
+/** Pontos de extensão opcionais da simulação (sem eles, cada jogador joga com o perfil dado). */
+export interface SimHooks {
+  /** Decide o turno atual no lugar de `botChoose(state)`. */
+  readonly choose?: (state: GameState) => BotChoice;
+  /** Chamado depois de cada passo, com o estado de antes e o resultado. */
+  readonly onStep?: (before: GameState, result: StepResult) => void;
+  /** Ajusta a partida antes do primeiro passo (já com os perfis do elenco), por exemplo para dar os papéis. */
+  readonly setup?: (state: GameState) => GameState;
+}
+
 /** Joga uma partida inteira com os perfis dados (um por jogador). */
-export function simulate(seed: number, profiles: readonly string[]): GameStats {
+export function simulate(seed: number, profiles: readonly string[], hooks: SimHooks = {}): GameStats {
   let state = newGame(seed);
   state = { ...state, players: state.players.map((p, i) => ({ ...p, kind: "bot", profile: profiles[i] })) };
+  if (hooks.setup) state = hooks.setup(state);
   const decisions: number[] = Array.from({ length: balance.weeks }, () => 0);
   const actions: number[] = Array.from({ length: balance.weeks }, () => 0);
   let burnout = false;
@@ -63,15 +74,16 @@ export function simulate(seed: number, profiles: readonly string[]): GameStats {
     tripsByWeek: Array.from({ length: balance.weeks }, () => 0),
     foot: 0, busCash: 0, busTicket: 0, busPass: 0, car: 0,
     carWeek: null as number | null, passBought: 0, passRenewed: 0,
-    minMoneyWeek1: state.players[0].money, fridgeBought: false, bedBought: false,
+    minMoneyWeek1: moneyOf(state.players[0]), fridgeBought: false, bedBought: false,
   }));
   while (state.phase === "playing") {
     if (++guard > 20_000) throw new Error("simulação não terminou");
     const week = state.week;
     const turn = state.turn;
-    const choice = botChoose(state);
+    const choice = hooks.choose ? hooks.choose(state) : botChoose(state);
     const result = step({ ...state, rngState: choice.rngState }, { ...choice.action, by: turn });
     const passBefore = state.players[turn].transport.pass;
+    hooks.onStep?.(state, result);
     state = result.state;
     for (const e of result.events) {
       if (e.type === "Walked") {
@@ -93,7 +105,7 @@ export function simulate(seed: number, profiles: readonly string[]): GameStats {
         if (e.unlocked === "bed") t.bedBought = true;
       }
     }
-    if (week === 1) state.players.forEach((p, i) => (log[i].minMoneyWeek1 = Math.min(log[i].minMoneyWeek1, p.money)));
+    if (week === 1) state.players.forEach((p, i) => (log[i].minMoneyWeek1 = Math.min(log[i].minMoneyWeek1, moneyOf(p))));
     if (turn === 0) {
       const a = choice.action;
       if (a.type === "DoAction" || a.type === "Walk" || a.type === "ChooseEvent") decisions[week - 1]++;
@@ -158,7 +170,7 @@ export function summarize(runs: readonly GameStats[], label: (stats: GameStats, 
       objective[key][1]++;
       (score[key] ??= [0, 0])[0] += result.score;
       score[key][1]++;
-      (money[key] ??= [0, 0])[0] += player.money;
+      (money[key] ??= [0, 0])[0] += moneyOf(player);
       money[key][1]++;
       if (player.objective.done) objectiveDone++;
     });

@@ -26,7 +26,7 @@ describe("cidade aprovada (vista padrão)", () => {
     expect(destinations.length).toBeGreaterThan(9);
     const ids = destinations.map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
-    const all = ["home", "cobertura", "universidade", "agencia", "mercado", "fastfood", "academia", "parque", "cinema", "clinica", "terminal", "centro_cultural", "padaria", "cafe", "barbearia", "floricultura", "livraria", "lavanderia", "shopping", "revenda"];
+    const all = ["home", "cobertura", "universidade", "agencia", "mercado", "fastfood", "academia", "parque", "cinema", "clinica", "terminal", "centro_cultural", "padaria", "cafe", "barbearia", "floricultura", "livraria", "lavanderia", "shopping", "revenda", "banco"];
     expect(ids.slice().sort()).toEqual(all.slice().sort());
     for (const id of all) {
       expect(ids, id).toContain(id);
@@ -79,7 +79,7 @@ describe("cidade aprovada (vista padrão)", () => {
     expect(cost("shopping", "mercado")).toBe(2);
   });
 
-  it("apartamento e cobertura: mesma torre, mesma zona, nomes próprios e custo de 1 h entre si", () => {
+  it("apartamento e cobertura: mesma torre, mesma zona, nomes próprios e mesmo prédio, sem custo de horas entre si", () => {
     const home = destinations.find((d) => d.id === "home")!;
     const cobertura = destinations.find((d) => d.id === "cobertura")!;
     expect(home.zone).toBe(cobertura.zone);
@@ -90,7 +90,9 @@ describe("cidade aprovada (vista padrão)", () => {
     expect(Math.max(home.rect[0], cobertura.rect[0])).toBeLessThan(Math.min(home.rect[2], cobertura.rect[2]));
     const pa = places.find((p) => p.id === "home")!;
     const pb = places.find((p) => p.id === "cobertura")!;
-    expect(walkCost(pa, pb)).toBe(1);
+    expect(pa.building).toBeDefined();
+    expect(pa.building).toBe(pb.building);
+    expect(walkCost(pa, pb)).toBe(0);
     // Chegadas distintas, ambas na calçada da base da torre.
     expect(doorPoint("home")).not.toEqual(doorPoint("cobertura"));
     expect(Math.abs(doorPoint("home").y - doorPoint("cobertura").y)).toBeLessThan(10);
@@ -145,7 +147,7 @@ describe("cidade aprovada (vista padrão)", () => {
     expect(cost("home", "mercado")).toBe(2); // zona 0 → 1
     expect(cost("mercado", "fastfood")).toBe(2); // zona 1 → 2
     expect(cost("home", "universidade")).toBe(3); // zona 0 → 2
-    expect(cost("home", "cobertura")).toBe(1);
+    expect(cost("home", "cobertura")).toBe(0); // mesmo prédio
     expect(townWalkDurationMs("home", "cobertura")).toBeGreaterThanOrEqual(400);
     expect(townWalkDurationMs("cafe", "terminal")).toBeGreaterThan(townWalkDurationMs("home", "mercado"));
     expect(walkDurationFor("cidade", "home", "mercado")).toBe(townWalkDurationMs("home", "mercado"));

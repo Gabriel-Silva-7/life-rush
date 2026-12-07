@@ -1,9 +1,10 @@
 import { places } from "../rules";
-import type { Action, GameEvent, GameView, Place } from "../rules";
+import type { Action, CatchUp, GameEvent, GameView, Place, TurnRecord, WeekEndPreview } from "../rules";
 import type { Outfit } from "./scene";
 import { tripOptions } from "./travel";
 import type { TripOptions } from "./travel";
 import type { WalkAnim } from "./walk";
+import type { HudScore } from "./scoreHud";
 
 interface Destination {
   readonly place: Place;
@@ -22,6 +23,23 @@ export interface ViewProps {
   readonly dispatch: (action: Action) => void;
 }
 
+/**
+ * Aviso antes de encerrar a semana: refeição ou lazer em falta (a prévia vem das regras) e, uma vez por semana, as
+ * horas que sobram. A decisão é do jogador.
+ */
+export interface EndWeekPrompt {
+  readonly preview: WeekEndPreview;
+  /** Horas que sobram, quando a pergunta das horas vale nesta abertura do aviso (ausente = não pergunta). */
+  readonly hoursLeft?: number;
+  /** “Não perguntar de novo” marcado (só existe junto com `hoursLeft`). */
+  readonly skipLeftover?: boolean;
+  readonly onSkipLeftover?: (skip: boolean) => void;
+  /** “Voltar e planejar”: fecha o aviso e devolve o jogo ao jogador, sem encerrar nada. */
+  readonly onStay: () => void;
+  /** “Encerrar mesmo assim”: encerra a semana de verdade. */
+  readonly onConfirm: () => void;
+}
+
 /** Fluxo da partida controlado pelo App (resumo da semana, placar, novo jogo); só estado de interface. */
 export interface FlowProps {
   /** Há resumo de semana encerrada ainda não visto. */
@@ -31,8 +49,23 @@ export interface FlowProps {
   readonly scoreboardOpen: boolean;
   readonly onToggleScoreboard: () => void;
   readonly onCloseScoreboard: () => void;
+  /** Aviso aberto antes de encerrar a semana (ausente quando não há pendência ou o aviso está fechado). */
+  readonly endWeek?: EndWeekPrompt;
   /** Hot-seat com 2+ humanos: nome de quem está jogando (só do próprio jogador). Ausente na partida solo. */
   readonly playerLabel?: string;
+  /** Abre o menu de jogos salvos (só a partida solo com salvamento); ausente = sem o botão. */
+  readonly onOpenSaves?: () => void;
+  /** Aviso da última semana e tela "Última chance" ainda não vistos por quem está com o aparelho. */
+  readonly lastChanceDue?: boolean;
+  readonly onAckLastChance?: () => void;
+  /** Últimas vezes dos outros jogadores (feed do placar), já na versão pública. */
+  readonly turns?: readonly TurnRecord[];
+  /** “Ver turno de X”: rever a última vez de outro jogador. Não gasta horas. */
+  readonly onWatch?: (player: number) => void;
+  /** Resumo do que aconteceu desde a última vez de quem está com o aparelho (hot-seat). */
+  readonly catchUp?: { readonly data: CatchUp; readonly onClose: () => void };
+  /** Pontos, posição e efeitos de quem está jogando (`hudScoreFromView`), para o HUD. */
+  readonly score?: HudScore;
 }
 
 /** Props das vistas A e C: leem o mesmo estado; só o HUD e o App mudam o jogo. */

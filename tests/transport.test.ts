@@ -42,8 +42,8 @@ describe("transporte: início e posse", () => {
   it("começa a pé, sem carro e sem bilhete, e a compra do carro é inacessível com o saldo inicial", () => {
     const game = fresh(1);
     expect(me(game).transport).toEqual({ car: false, ticket: false, pass: 0 });
-    expect(me(game).money).toBe(balance.start.money);
-    expect(offerPrice(CAR)).toBeGreaterThan(balance.start.money);
+    expect(me(game).cash).toBe(balance.start.cash);
+    expect(offerPrice(CAR)).toBeGreaterThan(balance.start.cash);
     const here = at(game, "revenda");
     const refused = doIt(here, "revenda", "buy_car");
     expect(refused.events).toEqual([{ type: "ActionRejected", player: 0, placeId: "revenda", actionId: "buy_car", reason: "insufficient_money" }]);
@@ -64,8 +64,8 @@ describe("transporte: início e posse", () => {
       if (to.id === "home") continue;
       const result = walk(fresh(1), to.id);
       const base = walkCost(place("home"), to);
-      expect(result.events).toEqual([{ type: "Walked", player: 0, from: "home", to: to.id, hours: base }]);
-      expect(me(result.state).money).toBe(balance.start.money);
+      expect(result.events).toEqual([{ type: "Walked", player: 0, from: "home", to: to.id, hours: base, ...(to.id === "cobertura" ? { sameBuilding: true } : {}) }]);
+      expect(me(result.state).cash).toBe(balance.start.cash);
       expect(me(result.state).transport).toEqual({ car: false, ticket: false, pass: 0 });
     }
     expect(walkCost(place("home"), place("padaria"))).toBe(1);
@@ -73,33 +73,33 @@ describe("transporte: início e posse", () => {
     expect(walkCost(place("home"), place("terminal"))).toBe(3);
   });
 
-  it("caminho verificável até o carro com a renda real de atendente (job do PR #5): $120 + 6×$30 − 3×$12 = $264", () => {
+  it("caminho verificável até o carro com a renda real de atendente: $120 + 6×$30 − 3×$12 = $264", () => {
     const shift = findOffer("fastfood", "work_shift")!;
     const meal = findOffer("fastfood", "eat_fast")!;
     const wage = jobById("atendente")!.wage;
-    // o turno temporário do PR #4 (4 h × $8) saiu: agora a renda é o emprego `atendente` (6 h × $5, +3 de estresse)
+    // o turno temporário (4 h × $8) saiu: agora a renda é o emprego `atendente` (6 h × $5, +3 de estresse)
     expect(shift).toMatchObject({ kind: "work", job: "atendente", hours: shiftHours });
     expect(wage * shiftHours).toBe(30);
     expect(meal.price).toBe(12);
 
-    // Candidatura na Agência (zona 1, a 2 h a pé do apartamento; o ônibus não serve trechos de 2 h), depois Restaurante.
+    // Candidatura na Agência (zona 1, a 2 h a pé do apartamento; o ônibus não serve trechos de 2 h), depois Lanchonete.
     let state = walk(fresh(1), "agencia").state;
     state = step(state, { type: "DoAction", placeId: "agencia", actionId: "apply_job", params: { jobId: "atendente" } }).state;
     expect(me(state).job?.jobId).toBe("atendente");
     state = walk(state, "fastfood").state;
     for (let i = 0; i < 6; i++) state = doIt(state, "fastfood", "work_shift").state;
     for (let i = 0; i < 3; i++) state = doIt(state, "fastfood", "eat_fast").state;
-    expect(me(state).money).toBe(120 + 6 * wage * shiftHours - 3 * meal.price); // $264
-    // Restaurante (zona 2) → Revenda (zona 1) é um trecho de 2 h: o ônibus não serve e nada é cobrado; vai-se a pé.
+    expect(me(state).cash).toBe(120 + 6 * wage * shiftHours - 3 * meal.price); // $264
+    // Lanchonete (zona 2) → Revenda (zona 1) é um trecho de 2 h: o ônibus não serve e nada é cobrado; vai-se a pé.
     const refused = walk(state, "revenda", "bus");
     expect(refused.state).toBe(state);
     expect(refused.events[0]).toMatchObject({ type: "WalkRejected", player: 0, reason: "no_service" });
     const onFoot = walk(state, "revenda");
-    expect(me(onFoot.state).money).toBe(264);
+    expect(me(onFoot.state).cash).toBe(264);
     const bought = doIt(onFoot.state, "revenda", "buy_car");
     expect(bought.events[0]).toMatchObject({ type: "ActionDone", player: 0, vehicle: "car", hours: 2, deltas: { money: -240 } });
     expect(me(bought.state).transport.car).toBe(true);
-    expect(me(bought.state).money).toBe(24);
+    expect(me(bought.state).cash).toBe(24);
     // tudo dentro das 60 h da primeira semana: 2 + 1 (Agência) + 2 (a pé) + 36 (turnos) + 3 (refeições) + 2 (a pé) + 2 (compra)
     expect(me(bought.state).hours).toBe(balance.hoursPerWeek - 2 - 1 - 2 - shiftHours * 6 - 3 * meal.hours - 2 - 2);
   });
@@ -121,7 +121,7 @@ describe("transporte: tarifa única e bilhete pendente", () => {
     expect(tq(game, place("home"), place("terminal"), "bus").blocker).toBeNull();
     const ride = walk(game, "terminal", "bus");
     expect(ride.events).toEqual([{ type: "Walked", player: 0, from: "home", to: "terminal", hours: 2, mode: "bus", modeSaved: 1, fare: busFare }]);
-    expect(me(ride.state).money).toBe(me(game).money - busFare);
+    expect(me(ride.state).cash).toBe(me(game).cash - busFare);
     expect(me(ride.state).hours).toBe(me(game).hours - 2);
   });
 
@@ -139,21 +139,21 @@ describe("transporte: tarifa única e bilhete pendente", () => {
     // a viagem com o bilhete não cobra dinheiro e consome o bilhete
     const ride = walk(bought.state, "home", "bus");
     expect(ride.events).toEqual([{ type: "Walked", player: 0, from: "terminal", to: "home", hours: 2, mode: "bus", modeSaved: 1, ticket: true }]);
-    expect(me(ride.state).money).toBe(me(bought.state).money);
+    expect(me(ride.state).cash).toBe(me(bought.state).cash);
     expect(me(ride.state).transport.ticket).toBe(false);
     // a segunda viagem não tem bilhete: paga a tarifa ao confirmar (nenhum duplo desconto)
     const second = walk(at(ride.state, "terminal"), "home", "bus");
     expect(second.events[0]).toMatchObject({ fare: busFare });
-    expect(me(second.state).money).toBe(me(ride.state).money - busFare);
+    expect(me(second.state).cash).toBe(me(ride.state).cash - busFare);
   });
 
   it("pagar na hora com bilhete guardado mantém o bilhete (escolha explícita)", () => {
     const game = withTransport(fresh(1), { ticket: true });
     const cash = walk(game, "terminal", "bus", "cash");
-    expect(me(cash.state).money).toBe(me(game).money - busFare);
+    expect(me(cash.state).cash).toBe(me(game).cash - busFare);
     expect(me(cash.state).transport.ticket).toBe(true);
     const ticket = walk(game, "terminal", "bus", "ticket");
-    expect(me(ticket.state).money).toBe(me(game).money);
+    expect(me(ticket.state).cash).toBe(me(game).cash);
     expect(me(ticket.state).transport.ticket).toBe(false);
   });
 
@@ -176,7 +176,7 @@ describe("transporte: recusas nunca cobram nem consomem nada", () => {
     ["ônibus numa viagem de 1 h", rich(), { type: "Walk", to: "padaria", mode: "bus" }, "no_service"],
     ["ônibus numa viagem de 2 h", rich(), { type: "Walk", to: "mercado", mode: "bus" }, "no_service"],
     ["bilhete que não existe", rich(), { type: "Walk", to: "terminal", mode: "bus", pay: "ticket" }, "no_ticket"],
-    ["saldo menor que a tarifa", rich({ money: busFare - 1 }), { type: "Walk", to: "terminal", mode: "bus" }, "insufficient_money"],
+    ["saldo menor que a tarifa", rich({ cash: busFare - 1 }), { type: "Walk", to: "terminal", mode: "bus" }, "insufficient_money"],
     ["horas insuficientes no ônibus", at(rich(), "home", {}, 0), { type: "Walk", to: "terminal", mode: "bus" }, "insufficient_hours"],
     ["mesmo lugar", rich(), { type: "Walk", to: "home", mode: "bus" }, "same_place"],
     ["destino desconhecido", rich(), { type: "Walk", to: "lugar-nenhum", mode: "bus" }, "unknown_destination"],
@@ -193,7 +193,7 @@ describe("transporte: recusas nunca cobram nem consomem nada", () => {
       expect(result.state).toBe(state);
       expect(result.events).toHaveLength(1);
       expect(result.events[0]).toMatchObject({ type: "WalkRejected", player: 0, reason });
-      expect(me(result.state).money).toBe(me(state).money);
+      expect(me(result.state).cash).toBe(me(state).cash);
       expect(me(result.state).transport).toBe(me(state).transport);
       expect(me(result.state).restBonus).toBe(me(state).restBonus);
       expect(me(result.state).hours).toBe(me(state).hours);
@@ -201,39 +201,39 @@ describe("transporte: recusas nunca cobram nem consomem nada", () => {
   }
 
   it("a recusa por falta de dinheiro vale só para desembolso positivo: o mesmo saldo cobre a tarifa exata", () => {
-    const exact = rich({ money: busFare });
-    expect(me(walk(exact, "terminal", "bus").state).money).toBe(0);
+    const exact = rich({ cash: busFare });
+    expect(me(walk(exact, "terminal", "bus").state).cash).toBe(0);
   });
 });
 
 describe("transporte: saldo negativo nunca barra viagem grátis ou já paga", () => {
-  const broke = (patch: Partial<PlayerState> = {}) => at(fresh(1), "home", { money: -50, ...patch });
+  const broke = (patch: Partial<PlayerState> = {}) => at(fresh(1), "home", { cash: -50, ...patch });
 
   it("a pé funciona com saldo negativo", () => {
     const result = walk(broke(), "terminal");
     expect(result.events[0]).toMatchObject({ type: "Walked", player: 0, hours: 3 });
-    expect(me(result.state).money).toBe(-50);
+    expect(me(result.state).cash).toBe(-50);
   });
 
   it("carro já comprado funciona com saldo negativo (grátis) e não cobra nada", () => {
     const state = broke({ transport: { car: true, ticket: false, pass: 0 } });
     const result = walk(state, "terminal", "car");
     expect(result.events).toEqual([{ type: "Walked", player: 0, from: "home", to: "terminal", hours: 1, mode: "car", modeSaved: 2 }]);
-    expect(me(result.state).money).toBe(-50);
+    expect(me(result.state).cash).toBe(-50);
   });
 
   it("bilhete já pago funciona com saldo negativo e não mexe no dinheiro", () => {
     const state = broke({ transport: { car: false, ticket: true, pass: 0 } });
     const result = walk(state, "terminal", "bus");
     expect(result.events).toEqual([{ type: "Walked", player: 0, from: "home", to: "terminal", hours: 2, mode: "bus", modeSaved: 1, ticket: true }]);
-    expect(me(result.state).money).toBe(-50);
+    expect(me(result.state).cash).toBe(-50);
     expect(me(result.state).transport.ticket).toBe(false);
   });
 
   it("o ônibus pago na hora segue recusado com saldo negativo (desembolso positivo)", () => {
     const result = walk(broke(), "terminal", "bus");
     expect(result.events[0]).toMatchObject({ type: "WalkRejected", player: 0, reason: "insufficient_money" });
-    expect(me(result.state).money).toBe(-50);
+    expect(me(result.state).cash).toBe(-50);
   });
 
   it("as três viagens sem desembolso aparecem em legalWalks com saldo negativo", () => {
@@ -246,9 +246,9 @@ describe("transporte: saldo negativo nunca barra viagem grátis ou já paga", ()
 
 describe("transporte: carro, propriedade durável e vantagem recorrente", () => {
   it("comprar na Revenda é uma vez só; sobrevive à semana e zera em partida nova", () => {
-    const rich = at(fresh(1), "revenda", { money: 700 });
+    const rich = at(fresh(1), "revenda", { cash: 700 });
     const bought = doIt(rich, "revenda", "buy_car");
-    expect(me(bought.state).money).toBe(700 - offerPrice(CAR));
+    expect(me(bought.state).cash).toBe(700 - offerPrice(CAR));
     expect(me(bought.state).transport.car).toBe(true);
     const again = doIt(bought.state, "revenda", "buy_car");
     expect(again.state).toBe(bought.state);
@@ -259,10 +259,10 @@ describe("transporte: carro, propriedade durável e vantagem recorrente", () => 
   });
 
   it("só se compra o carro na Revenda e o bilhete no Terminal", () => {
-    expect(doIt(at(fresh(1), "home", { money: 900 }), "home", "buy_car").events[0]).toMatchObject({ reason: "unknown_action" });
-    expect(doIt(at(fresh(1), "terminal", { money: 900 }), "terminal", "buy_car").events[0]).toMatchObject({ reason: "unknown_action" });
-    expect(doIt(at(fresh(1), "revenda", { money: 900 }), "revenda", "buy_ticket").events[0]).toMatchObject({ reason: "unknown_action" });
-    expect(doIt(at(fresh(1), "home", { money: 900 }), "terminal", "buy_ticket").events[0]).toMatchObject({ reason: "wrong_place" });
+    expect(doIt(at(fresh(1), "home", { cash: 900 }), "home", "buy_car").events[0]).toMatchObject({ reason: "unknown_action" });
+    expect(doIt(at(fresh(1), "terminal", { cash: 900 }), "terminal", "buy_car").events[0]).toMatchObject({ reason: "unknown_action" });
+    expect(doIt(at(fresh(1), "revenda", { cash: 900 }), "revenda", "buy_ticket").events[0]).toMatchObject({ reason: "unknown_action" });
+    expect(doIt(at(fresh(1), "home", { cash: 900 }), "terminal", "buy_ticket").events[0]).toMatchObject({ reason: "wrong_place" });
   });
 
   it("o carro economiza de forma perceptível em relação ao ônibus numa rota real: Apartamento → Terminal (3/2/1 h)", () => {
@@ -288,7 +288,7 @@ describe("transporte: carro, propriedade durável e vantagem recorrente", () => 
   it("a viagem de carro não cobra nada, não consome bilhete e mantém a posse", () => {
     const state = withTransport(fresh(1), { car: true, ticket: true });
     const result = walk(state, "universidade", "car");
-    expect(me(result.state).money).toBe(me(state).money);
+    expect(me(result.state).cash).toBe(me(state).cash);
     expect(me(result.state).transport).toEqual({ car: true, ticket: true, pass: 0 });
     expect(me(result.state).hours).toBe(me(state).hours - 1);
   });
@@ -316,7 +316,7 @@ describe("transporte: bônus de sono em rotas de 1 h, 2 h e 3 h, com e sem bônu
   for (const [mode, to, without, withBonus, spent] of matrix) {
     for (const bonus of [simple(), luxury()]) {
       it(`${mode} → ${to}: ${without ?? "não serve"} h sem bônus, ${withBonus ?? "não serve"} h com ${bonus.level} (${spent} carga gasta)`, () => {
-        const base = withTransport(fresh(1), { car: true }, { money: 100 });
+        const base = withTransport(fresh(1), { car: true }, { cash: 100 });
         const pay = mode === "bus" ? "cash" : undefined;
         const state = patch(base, { restBonus: bonus });
         if (without === null || withBonus === null) {
@@ -337,7 +337,7 @@ describe("transporte: bônus de sono em rotas de 1 h, 2 h e 3 h, com e sem bônu
         // a carga só é gasta quando de fato melhora a viagem; nunca duas vezes
         expect(me(result.state).restBonus?.charges ?? 0).toBe(bonus.charges - spent);
         // a tarifa do ônibus é cobrada uma vez e independe do bônus
-        expect(me(result.state).money).toBe(me(state).money - (mode === "bus" ? busFare : 0));
+        expect(me(result.state).cash).toBe(me(state).cash - (mode === "bus" ? busFare : 0));
         // o custo exibido pela cotação é o cobrado
         const quote = tq(state, place("home"), place(to), mode, pay);
         expect(quote.hours).toBe(withBonus);
@@ -402,7 +402,7 @@ describe("transporte: cotação central e legalWalks", () => {
     const bus = walks.filter((a) => a.type === "Walk" && a.mode === "bus");
     expect(bus.length).toBeGreaterThan(0);
     for (const a of bus) expect(a.type === "Walk" && walkCost(place("home"), place(a.to))).toBeGreaterThanOrEqual(busMinBase);
-    expect(legalWalks(patch(state, { money: 0 })).some((a) => a.type === "Walk" && a.mode === "bus")).toBe(false);
+    expect(legalWalks(patch(state, { cash: 0 })).some((a) => a.type === "Walk" && a.mode === "bus")).toBe(false);
   });
 
   it("propriedade e bilhete sobrevivem à virada de semana", () => {

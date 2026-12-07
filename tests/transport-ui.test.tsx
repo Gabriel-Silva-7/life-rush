@@ -21,8 +21,8 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const hud = (label: RegExp) => screen.getByLabelText(label).textContent;
 const hours = () => hud(/Horas restantes/);
-const money = () => hud(/Dinheiro/);
-const mapButton = (label: string) => screen.findByRole("button", { name: new RegExp(`^${label}, (caminhar|local atual)`) }, { timeout: 10_000 });
+const money = () => hud(/^Mão:/);
+const mapButton = (label: string) => screen.findByRole("button", { name: new RegExp(`^${label}, (?:[^,]+, )?(caminhar|local atual)`) }, { timeout: 10_000 });
 const chooser = () => screen.queryByRole("group", { name: /^Como ir para/ });
 const open = () => render(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
 const place = (id: string) => places.find((p) => p.id === id)!;
@@ -144,7 +144,7 @@ describe("escolha de viagem na cidade padrão", () => {
     open();
     await mapButton("Apartamento");
     await user.click(screen.getByRole("button", { name: "Destinos" }));
-    await user.click(screen.getByRole("button", { name: /^Terminal\s*\d h$/ }));
+    await user.click(within(screen.getByRole("dialog", { name: "Destinos" })).getByRole("button", { name: /^Terminal.*\d h$/ }));
     expect(screen.queryByRole("dialog", { name: "Destinos" })).toBeNull();
     expect(chooser()).toBeTruthy();
     expect(hours()).toBe("60 h");
@@ -152,7 +152,7 @@ describe("escolha de viagem na cidade padrão", () => {
     await user.click(within(chooser()!).getByRole("button", { name: "Cancelar" }));
 
     await user.click(screen.getByRole("button", { name: "Destinos" }));
-    await user.click(screen.getByRole("button", { name: /^Mercado\s*\d h$/ }));
+    await user.click(within(screen.getByRole("dialog", { name: "Destinos" })).getByRole("button", { name: /^Mercado.*\d h$/ }));
     expect(chooser()).toBeNull();
     expect(hours()).toBe("58 h");
   });
@@ -210,13 +210,13 @@ describe("escolha de viagem: motivos em texto e vantagem", () => {
     );
 
   it("saldo insuficiente: o ônibus fica inativo com o motivo e a pé continua disponível", () => {
-    const state = game("home", { money: 6 });
+    const state = game("home", { cash: 6 });
     const trip = tripOptions(state, from, to);
     expect(trip.alternatives).toBe(false); // só a pé é útil: vale o atalho de sempre
     renderChooser(state);
     const bus = screen.getByRole("radio", { name: /Ônibus/ }) as HTMLInputElement;
     expect(bus.disabled).toBe(true);
-    expect(screen.getByText("Faltam $2 para a tarifa ($8).")).toBeTruthy();
+    expect(screen.getByText("Falta dinheiro em mão: faltam $2 para a tarifa ($8).")).toBeTruthy();
     expect((screen.getByRole("radio", { name: /A pé/ }) as HTMLInputElement).disabled).toBe(false);
   });
 
@@ -265,15 +265,15 @@ describe("Terminal, Revenda e HUD", () => {
     render(<PlaceMenu state={game("revenda")} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
     const buy = screen.getByRole("button", { name: "Carro simples, 2 h, $240" });
     expect(buy.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText("Faltam $120.")).toBeTruthy();
+    expect(screen.getByText("Falta dinheiro em mão: faltam $120.")).toBeTruthy();
     expect(screen.getByText("ainda não tem")).toBeTruthy();
   });
 
   it("a Revenda libera a compra com saldo e mostra o carro como já comprado depois", () => {
-    const rich = render(<PlaceMenu state={game("revenda", { money: 300 })} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
+    const rich = render(<PlaceMenu state={game("revenda", { cash: 300 })} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Carro simples, 2 h, $240" }).getAttribute("aria-disabled")).toBeNull();
     rich.unmount();
-    render(<PlaceMenu state={game("revenda", { money: 300, transport: { car: true, ticket: false, pass: 0 } })} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
+    render(<PlaceMenu state={game("revenda", { cash: 300, transport: { car: true, ticket: false, pass: 0 } })} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole("button", { name: /Carro simples.*já comprado/ }).getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText("O carro é seu: todas as viagens ficam mais curtas, de graça.")).toBeTruthy();
   });

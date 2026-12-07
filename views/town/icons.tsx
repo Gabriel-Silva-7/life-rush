@@ -174,6 +174,13 @@ export function TransportIcon({ kind, size = 28 }: { kind: "foot" | "bus" | "car
 }
 
 const glyphs: Record<string, ReactNode> = {
+  banco: (
+    <>
+      <path d="M4 18 24 6l20 12Z" fill="#f6c84c" {...stroke} />
+      <path d="M10 22v14M19 22v14M29 22v14M38 22v14" fill="none" {...stroke} strokeWidth={4} />
+      <rect x="5" y="38" width="38" height="6" rx="2" fill="#fff1cc" {...stroke} />
+    </>
+  ),
   revenda: (
     <>
       <path d="M5 30c0-4 2-6 5-7l4-9c1-2 3-3 5-3h10c2 0 4 1 5 3l4 9c3 1 5 3 5 7v4H5Z" fill="#e8664f" {...stroke} />

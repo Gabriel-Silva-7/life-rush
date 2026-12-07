@@ -1,0 +1,97 @@
+import { useState } from "react";
+import { bankBlocker, bankHours, bankMax, bankOps, bankVisitHours, debtCap, weeklyInterestBps } from "../../rules";
+import type { Action, BankOp, GameView } from "../../rules";
+import { bankBlockerText } from "../../viewkit/describe";
+import { bankOpText } from "../../viewkit/venues";
+import { townLabelOf } from "../../viewkit/town";
+import { useHoursTarget } from "./preview";
+
+/** Valor digitado: vazio ou texto que não é número vira `NaN` (as regras recusam e explicam). */
+const parseAmount = (text: string): number => (text.trim() === "" ? Number.NaN : Number(text));
+
+function BankRow({ op, state, dispatch }: { op: BankOp; state: GameView; dispatch: (action: Action) => void }) {
+  const [text, setText] = useState("");
+  const { player } = state;
+  const copy = bankOpText(op);
+  const amount = parseAmount(text);
+  // A primeira operação da visita paga as horas; as seguintes, enquanto o jogador continua no banco, são grátis.
+  const hours = bankHours(player);
+  const cost = hours > 0 ? `${hours} h` : "grátis nesta visita";
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  useHoursTarget(`bank:${op}`, hovered || focused ? { kind: "bank", op } : null);
+  const max = bankMax(player, op);
+  const empty = text.trim() === "";
+  const reason = empty ? null : bankBlocker(player, op, amount);
+  const inputId = `pm-bank-${op}`;
+  return (
+    <li
+      className="pm-offer is-bank"
+      data-op={op}
+      data-blocked={reason ?? undefined}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+    >
+      <div className="pm-offer-info">
+        <h4>{copy.label}</h4>
+        <p>{copy.blurb}</p>
+        <ul className="pm-chips" aria-label="Custo e efeitos">
+          <li className="pm-chip is-time">{cost}</li>
+          {copy.chips.map((chip) => (
+            <li key={chip} className="pm-chip">{chip}</li>
+          ))}
+          <li className="pm-chip">até ${max}</li>
+        </ul>
+        <div className="pm-bank-field">
+          <label htmlFor={inputId}>Valor ($)</label>
+          <input
+            id={inputId}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            value={text}
+            placeholder={max > 0 ? String(max) : "0"}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <button type="button" className="pm-bank-max" aria-label={`${copy.label}: usar o valor máximo, $${max}`} onClick={() => setText(String(max))}>
+            Máx.
+          </button>
+        </div>
+        {reason && <p className="pm-reason">{bankBlockerText(reason, op, state, townLabelOf)}</p>}
+      </div>
+      {/* aria-disabled (e não disabled): o clique ainda chega às regras, que recusam sem mudar nada e explicam o motivo. */}
+      <button
+        type="button"
+        className="pm-do"
+        aria-disabled={empty || reason ? "true" : undefined}
+        aria-label={`${copy.label}${empty ? "" : ` $${amount}`}, ${cost}`}
+        onClick={() => {
+          dispatch({ type: "Bank", op, amount });
+          if (!empty && reason === null) setText("");
+        }}
+      >
+        {copy.button}
+      </button>
+    </li>
+  );
+}
+
+/** Operações do banco: valor livre, uma regra só (`Bank`). Mostra o limite e os juros da dívida a partir das regras. */
+export function BankPanel({ state, dispatch }: { state: GameView; dispatch: (action: Action) => void }) {
+  const rate = weeklyInterestBps / 100;
+  return (
+    <>
+      <p className="pm-gate" role="note" data-tone="info">
+        A primeira operação de cada visita custa {bankVisitHours} h; as seguintes, sem sair do banco, são grátis. Quanto mais dinheiro na mão, maior a chance de assalto; o que está no banco fica a salvo. Dívida: limite de ${debtCap} no total e juros de {rate}% por semana, cobrados na virada. Com a dívida no limite, só dá para comprar comida e pagar a dívida.
+      </p>
+      <ul className="pm-offers pm-bank-list" aria-label="Operações do banco">
+        {bankOps.map((op) => (
+          <BankRow key={op} op={op} state={state} dispatch={dispatch} />
+        ))}
+      </ul>
+    </>
+  );
+}

@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { App } from "../src/App";
 import { fresh } from "./helpers";
+import { endWeek } from "./ui";
 import { selectView } from "../viewkit";
 
 afterEach(cleanup);
@@ -42,7 +43,7 @@ describe("vista Null", () => {
     expect(screen.getByText("0 h")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Casa.*Local atual/ })).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+    await endWeek(user);
     expect(screen.getByRole("status").textContent).toBe("Semana 2 iniciada.");
     expect(screen.getByText("60 h")).toBeTruthy();
   }, 20_000); // 20 cliques com userEvent: sob carga do host passam dos 5 s padrão

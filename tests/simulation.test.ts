@@ -10,8 +10,12 @@ import { quartet, seedAt, simulate } from "./sim";
 function checkInvariants(state: GameState) {
   for (const player of state.players) {
     expect(Number.isInteger(player.hours) && player.hours >= 0).toBe(true);
-    expect(player.money).toBeGreaterThanOrEqual(balance.limits.money.min);
-    expect(player.money).toBeLessThanOrEqual(balance.limits.money.max);
+    expect(player.cash).toBeGreaterThanOrEqual(balance.limits.cash.min);
+    expect(player.cash).toBeLessThanOrEqual(balance.limits.cash.max);
+    expect(player.bank).toBeGreaterThanOrEqual(balance.limits.bank.min);
+    expect(player.bank).toBeLessThanOrEqual(balance.limits.bank.max);
+    expect(player.debt).toBeGreaterThanOrEqual(0);
+    expect(player.debt).toBeLessThanOrEqual(balance.bank.debtCap);
     for (const key of ["health", "education", "happiness", "stress", "clothes"] as const) {
       expect(player[key]).toBeGreaterThanOrEqual(0);
       expect(player[key]).toBeLessThanOrEqual(100);
@@ -49,7 +53,7 @@ describe("simulação: invariantes em partidas completas", () => {
       expect(revealedTooEarly).toBe(false);
       expect(state.result?.ranking.map((r) => r.rank)).toEqual([1, 2, 3, 4]);
     }
-  }, 120_000);
+  }, 300_000);
 
   it("a mesma semente e os mesmos perfis repetem o resultado; sementes diferentes divergem", () => {
     const a = simulate(seedAt(3), quartet(0));

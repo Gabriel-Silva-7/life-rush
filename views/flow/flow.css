@@ -209,8 +209,92 @@
   opacity: 0.85;
 }
 
-.fl-penalty {
-  display: block;
+.fl-note {
+  padding: 0.45rem 0.65rem;
+  border: 2px solid currentColor;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+  font: 600 13px/1.4 var(--font-body, system-ui);
+}
+
+/* Cabeçalhos de atributo: nome em telas largas; no telefone, o ícone (o nome fica só para leitor de tela). */
+.fl-stat-icon {
+  display: none;
+}
+
+.fl-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.fl-warning > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.fl-skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font: 700 15px/1.3 var(--font-body, system-ui);
+  cursor: pointer;
+}
+
+.fl-skip input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: #3b2a20;
+}
+
+.fl-warning ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fl-warning li {
+  padding: 0.5rem 0.7rem;
+  border: 2px solid #3b2a20;
+  border-radius: 12px;
+  background: #fff9e6;
+  font: 700 15px/1.35 var(--font-body, system-ui);
+}
+
+.fl-ask {
+  font: 600 1.1rem/1.25 var(--font-display, system-ui);
+}
+
+.fl-dialog .pm-foot {
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.fl-dialog .fl-leave {
+  min-width: 10rem;
+  min-height: 46px;
+  padding: 0 1rem;
+  border: 3px solid #3b2a20;
+  border-radius: 14px;
+  background: #fff9e6;
+  color: #3b2a20;
+  font: 600 15px/1.1 var(--font-display, system-ui);
+  cursor: pointer;
+}
+
+.fl-dialog .fl-leave:hover {
+  filter: brightness(0.97);
+}
+
+.fl-dialog .fl-leave:focus-visible,
+.fl-dialog .fl-stay:focus-visible {
+  outline: 3px solid #3b2a20;
+  outline-offset: 2px;
 }
 
 .fl-delta {
@@ -219,6 +303,25 @@
 }
 
 @media (max-width: 760px) {
+  .fl-stat-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .fl-stat-icon {
+    display: inline-flex;
+    vertical-align: middle;
+  }
+
+  .fl-dialog .pm-foot > button {
+    width: 100%;
+  }
+
   /* Telefone: a variação desce para a linha de baixo para a tabela de 6 colunas caber em 375 px. */
   .fl-delta {
     display: block;
@@ -243,4 +346,68 @@
   .fl-table thead th {
     font-size: 10px;
   }
+}
+
+.fl-rent {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+
+/* Feed do placar e resumo "desde a sua última vez". */
+.fl-feed {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fl-feed li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.7rem;
+  padding: 0.45rem 0.6rem;
+  border: 2px solid rgba(59, 42, 32, 0.25);
+  border-radius: 12px;
+  background: #fff9e6;
+}
+
+.fl-feed p {
+  margin: 0;
+  font: 600 14px/1.3 var(--font-body);
+}
+
+.fl-feed h4,
+.fl-catchup h4 {
+  margin: 0;
+  font: 600 1rem/1.2 var(--font-display);
+}
+
+.fl-catchup {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.fl-catchup ul {
+  margin: 0;
+  padding-left: 1.3rem;
+}
+
+/* Selo "bot" ao lado do nome de um bot. */
+.fl-bot-tag {
+  display: inline-block;
+  margin-left: 0.15em;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font: 700 0.68rem/1.5 var(--font-body, system-ui);
+  letter-spacing: 0.03em;
+  text-transform: lowercase;
+  vertical-align: 0.15em;
+  opacity: 0.75;
+  white-space: nowrap;
 }

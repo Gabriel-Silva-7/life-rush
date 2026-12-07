@@ -1,0 +1,1354 @@
+/* HUD da cidade em quatro cantos: cartão do jogador (cima, esquerda), placa do lugar (cima, centro), botões só com
+   ícone (cima, direita), rivais (baixo, esquerda) e pendências, relógio e “Encerrar semana” (baixo, direita). Os
+   números e o detalhe abrem no passar do mouse (desktop) ou no toque (celular). Só transform e opacity animam. */
+
+.proto[data-view="cidade"] {
+  --hud-ink: #4a3b35;
+  --hud-paper: #fff4e0;
+  --hud-relief: #ebd8a7;
+  --hud-shadow: 0 4px 0 var(--hud-relief), 0 8px 16px rgba(74, 59, 53, 0.18);
+}
+
+.hud-sprite {
+  display: none;
+}
+
+/* O cabeçalho deixa o toque passar ao mapa; as peças do HUD recebem o toque. */
+.hud-card,
+.hud-ficha,
+.hud-backdrop,
+.hud-rivals,
+.hud-dock,
+.hud-pending,
+.hud-menu {
+  pointer-events: auto;
+}
+
+.hud-icon {
+  display: block;
+  flex: none;
+}
+
+.hud-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Cartões: papel, contorno de tinta, relevo. */
+.hud-card,
+.hud-ficha,
+.hud-tip,
+.hud-week-card,
+.hud-menu-panel {
+  box-sizing: border-box;
+  border: 3px solid var(--hud-ink);
+  border-radius: 16px;
+  background: var(--hud-paper);
+  box-shadow: var(--hud-shadow);
+  color: var(--hud-ink);
+}
+
+/* --- Topo à esquerda: cartão do jogador --------------------------------------------------------------------- */
+.proto[data-view="cidade"] .town-status.hud-root {
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  left: 12px;
+  display: block;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+
+.hud-card {
+  position: relative;
+  width: 344px;
+  height: 88px;
+}
+
+.proto .hud-who,
+.proto .hud-money,
+.proto .hud-bar,
+.proto .hud-rival-button,
+.proto .hud-ficha-close {
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.proto .hud-who {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0;
+  border-radius: 14px;
+}
+
+.hud-portrait {
+  position: relative;
+  display: block;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  box-sizing: border-box;
+  border: 3px solid var(--player-color, #e89b7a);
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px var(--hud-ink);
+  background: #bfe3ea;
+  transition: border-color 0.3s;
+}
+
+.hud-portrait > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+}
+
+.hud-rank {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 2px solid var(--hud-ink);
+  border-radius: 50%;
+  background: #f2c14e;
+  color: var(--hud-ink);
+  font: 700 10px/18px "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  text-align: center;
+}
+
+.hud-name {
+  padding-top: 6px;
+  overflow: hidden;
+  max-width: 150px;
+  font: 600 17px/1.2 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proto .hud-money {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  min-height: 0;
+  padding: 0 12px 0 6px;
+  border: 2px solid var(--hud-ink);
+  border-radius: 999px;
+  background: #fffaf0;
+  font: 700 15px/1 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-bars {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  left: 84px;
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proto .hud-bar,
+.proto .hud-rival-button {
+  flex-wrap: nowrap;
+  width: auto;
+}
+
+.proto .hud-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 2px;
+  border-radius: 8px;
+}
+
+.hud-bar-track,
+.hud-tip .ts-meter-bar {
+  position: relative;
+  display: block;
+  width: 34px;
+  height: 9px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 2px solid var(--hud-ink);
+  border-radius: 999px;
+  background: #e9d9b8;
+}
+
+.hud-bar-track > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  border-radius: 999px;
+  background: var(--bar, #c96b6b);
+}
+
+.hud-bar[data-stat="health"] { --bar: #c96b6b; }
+.hud-bar[data-stat="education"] { --bar: #5b7c99; }
+.hud-bar[data-stat="happiness"] { --bar: #f2c14e; }
+.hud-bar[data-stat="stress"] { --bar: #8c6bb8; }
+
+.proto .hud-who:focus-visible,
+.proto .hud-money:focus-visible,
+.proto .hud-bar:focus-visible,
+.proto .hud-rival-button:focus-visible,
+.hud-pill:focus-visible {
+  outline: 3px solid var(--hud-ink);
+  outline-offset: 2px;
+}
+
+/* Detalhe curto (atributo, rival, pendências): escondido até passar o mouse ou focar. */
+.hud-tip {
+  position: absolute;
+  z-index: 8;
+  display: grid;
+  gap: 6px;
+  width: 260px;
+  padding: 10px 12px;
+  text-align: left;
+  font: 600 13px/1.35 "Nunito Variable", "Nunito", system-ui, sans-serif;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
+}
+
+.hud-tip strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 15px/1.2 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+}
+
+.hud-tip small {
+  font: 600 12px/1.35 "Nunito Variable", "Nunito", system-ui, sans-serif;
+  opacity: 0.85;
+}
+
+.hud-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-tip .ts-meter-bar {
+  flex: 1;
+  width: auto;
+}
+
+.hud-tip .ts-meter-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--bar, #c96b6b);
+}
+
+.hud-bar .hud-tip {
+  top: calc(100% + 12px);
+  left: -60px;
+}
+
+@media (hover: hover) {
+  .hud-bar:hover .hud-tip,
+  .hud-rival:hover .hud-tip,
+  .hud-pending:hover .hud-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+}
+
+.hud-bar:focus-visible .hud-tip,
+.hud-rival:focus-within .hud-tip,
+.hud-rival[data-open] .hud-tip,
+.hud-pending:focus-within .hud-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+/* Ficha do jogador: popover de 330 px sob o cartão (desktop) ou folha de baixo (celular). */
+.hud-backdrop,
+.hud-grip,
+.proto .hud-ficha-close,
+.hud-ficha-head {
+  display: none;
+}
+
+.proto[data-view="cidade"] .town-status.hud-root .hud-ficha {
+  position: absolute;
+  z-index: 7;
+  top: calc(100% + 6px);
+  left: 0;
+  display: block;
+  width: 330px;
+  max-height: calc(100vh - 130px);
+  padding: 10px 12px 12px;
+  overflow: auto;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
+}
+
+.proto[data-view="cidade"] .town-status.hud-root[data-open] .hud-ficha,
+.proto[data-view="cidade"] .town-status.hud-root:has(.hud-who:focus-visible) .hud-ficha,
+.proto[data-view="cidade"] .town-status.hud-root:has(.hud-money:focus-visible) .hud-ficha {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+@media (hover: hover) {
+  .proto[data-view="cidade"] .town-status.hud-root:has(.hud-who:hover) .hud-ficha,
+  .proto[data-view="cidade"] .town-status.hud-root:has(.hud-money:hover) .hud-ficha,
+  .proto[data-view="cidade"] .town-status.hud-root .hud-ficha:hover {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+}
+
+/* O conteúdo da ficha é o detalhe que antes ficava no cartão: arrumado em uma coluna. */
+.hud-ficha .town-status-info,
+.hud-ficha .ts-extra {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.hud-ficha .ts-extra {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 2px solid var(--hud-relief);
+}
+
+.hud-ficha h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.hud-ficha .ts-scored {
+  display: grid;
+  gap: 4px;
+}
+
+.hud-ficha .ts-score {
+  display: grid;
+  grid-template-columns: 22px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-ficha .ts-score .ts-meter-bar {
+  display: none;
+}
+
+.hud-ficha .ts-score .ts-meter-label {
+  order: 1;
+}
+
+.hud-ficha .ts-score > svg {
+  order: 0;
+}
+
+.hud-ficha .ts-score .ts-meter-value {
+  order: 2;
+}
+
+.hud-ficha .ts-score .ts-points {
+  order: 3;
+}
+
+.hud-ficha .proto-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+/* --- Topo ao centro: placa do lugar atual ----------------------------------------------------------------- */
+.proto[data-view="cidade"] .town-banner {
+  top: 12px;
+  min-height: 40px;
+  padding: 2px 14px;
+  border-width: 3px;
+  border-color: var(--hud-ink);
+  border-radius: 14px;
+  background: var(--hud-paper);
+  box-shadow: var(--hud-shadow);
+}
+
+.proto[data-view="cidade"] .town-banner[data-state="here"] .town-banner-kicker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.proto[data-view="cidade"] .town-banner[data-state="here"] .town-banner-pin {
+  display: block;
+}
+
+.proto[data-view="cidade"] .town-banner[data-state="here"] h2 {
+  font-size: 16px;
+}
+
+/* --- Topo à direita: botões só com ícone ------------------------------------------------------------------- */
+.proto[data-view="cidade"] > .town-corner {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.proto[data-view="cidade"] .town-corner .town-icon-button,
+.proto[data-view="cidade"] .hud-menu .town-icon-button,
+.proto[data-view="cidade"] .hud-menu-panel .town-icon-button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  min-width: 46px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0;
+  border-radius: 14px;
+}
+
+/* --- Baixo à esquerda: rivais ---------------------------------------------------------------------------------- */
+.hud-rivals {
+  position: absolute;
+  z-index: 5;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-rival {
+  position: relative;
+}
+
+.proto .hud-rival-button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.hud-portrait-small {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+}
+
+.hud-portrait-small > svg {
+  border-radius: 8px;
+}
+
+.hud-portrait-small .hud-rank {
+  right: -7px;
+  bottom: -7px;
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+  line-height: 16px;
+}
+
+.hud-bot {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 2px solid var(--hud-ink);
+  border-radius: 50%;
+  background: #dbe7ef;
+}
+
+.hud-rival-name {
+  max-width: 72px;
+  padding: 1px 8px;
+  overflow: hidden;
+  border: 2px solid var(--hud-ink);
+  border-radius: 999px;
+  background: var(--hud-paper);
+  font: 600 12px/1.25 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-rival-tip {
+  bottom: calc(100% + 10px);
+  left: 0;
+  width: 220px;
+}
+
+.hud-rival-tip ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* --- Baixo à direita: pendências, relógio e “Encerrar semana” -------------------------------------------------- */
+.proto[data-view="cidade"] .town-end-dock.hud-dock {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: 12px;
+  left: auto;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.hud-pending {
+  position: relative;
+}
+
+.hud-pills {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 2px solid var(--hud-ink);
+  border-radius: 999px;
+  background: #fbe5b5;
+  color: var(--hud-ink);
+  font: 700 12.5px/1 "Nunito Variable", "Nunito", system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.hud-pending-tip {
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: 320px;
+}
+
+.hud-pending-tip ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-pending-tip li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-pending-tip li .ts-points {
+  margin-left: auto;
+}
+
+.hud-week-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+}
+
+.hud-clock {
+  position: relative;
+  width: 46px;
+  height: 46px;
+}
+
+.hud-clock .week-clock {
+  width: 46px;
+  height: 46px;
+}
+
+.hud-clock .wc-slot {
+  position: absolute;
+  right: calc(100% + 8px);
+  bottom: 50%;
+  transform: translateY(50%);
+  white-space: nowrap;
+}
+
+.hud-week {
+  display: grid;
+  margin: 0;
+  min-width: 120px;
+}
+
+.hud-week strong {
+  font: 600 16px/1.2 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+}
+
+.hud-week small {
+  font: 600 12px/1.3 "Nunito Variable", "Nunito", system-ui, sans-serif;
+  opacity: 0.8;
+}
+
+.hud-end {
+  position: relative;
+}
+
+.proto[data-view="cidade"] .hud-dock .town-end-week {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 3px solid var(--hud-ink);
+  border-radius: 14px;
+  background: #e0634b;
+  box-shadow: 0 4px 0 #b84a36;
+  color: #fff;
+  font: 600 17px/1 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+}
+
+.proto[data-view="cidade"] .hud-dock .town-end-week .ewb-text strong {
+  font: inherit;
+}
+
+.proto[data-view="cidade"] .hud-dock .town-end-week .ewb-text small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.hud-end-badge,
+.hud-short {
+  display: none;
+}
+
+/* Menu ☰ do celular (Salvar, Som e as opções da demonstração). */
+.hud-menu {
+  position: relative;
+}
+
+.hud-menu-panel {
+  position: absolute;
+  z-index: 9;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  gap: 6px;
+  min-width: 150px;
+  padding: 8px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
+}
+
+.hud-menu[data-open] .hud-menu-panel {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.proto[data-view="cidade"] .hud-menu-panel .town-icon-button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 0 12px;
+}
+
+.hud-menu-panel .hud-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  font: 600 15px/1 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+}
+
+/* --- Celular --------------------------------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .proto[data-view="cidade"] .town-status.hud-root {
+    top: 8px;
+    right: 8px;
+    left: 8px;
+  }
+
+  .hud-card {
+    width: auto;
+    height: 58px;
+  }
+
+  .proto .hud-who {
+    top: 6px;
+    left: 6px;
+  }
+
+  .hud-portrait {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+  }
+
+  .hud-portrait > svg {
+    border-radius: 8px;
+  }
+
+  .hud-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .proto .hud-money {
+    top: 13px;
+    right: auto;
+    left: 56px;
+    height: 28px;
+    padding: 0 10px 0 4px;
+    font-size: 14px;
+  }
+
+  .hud-bars {
+    top: 4px;
+    right: 56px;
+    bottom: 4px;
+    left: 140px;
+  }
+
+  .proto .hud-bar {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 40px;
+    min-height: 44px;
+  }
+
+  .hud-bar-track {
+    height: 6px;
+    border-width: 1.5px;
+  }
+
+  .hud-bar .hud-tip {
+    display: none;
+  }
+
+  .hud-menu {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+  }
+
+  .proto[data-view="cidade"] .hud-menu .hud-menu-button {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+    min-height: 38px;
+    border-radius: 12px;
+    /* 38 visíveis, 44 de toque. */
+    box-shadow: 0 0 0 3px transparent;
+  }
+
+  .hud-menu .hud-menu-button::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+  }
+
+  /* Ficha: folha de baixo com fundo escurecido; fecha tocando fora, no ✕ ou com Esc. */
+  .proto[data-view="cidade"] .town-status.hud-root .hud-ficha {
+    position: fixed;
+    z-index: 21;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: min(480px, 85vh);
+    padding: 22px 16px calc(16px + env(safe-area-inset-bottom));
+    border-width: 3px 0 0;
+    border-radius: 22px 22px 0 0;
+    transform: translateY(24px);
+  }
+
+  .proto[data-view="cidade"] .town-status.hud-root:has(.hud-who:focus-visible) .hud-ficha,
+  .proto[data-view="cidade"] .town-status.hud-root:has(.hud-money:focus-visible) .hud-ficha {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .proto[data-view="cidade"] .town-status.hud-root[data-open] .hud-ficha {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+
+  .hud-root[data-open] .hud-backdrop {
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+    display: block;
+    border: 0;
+    background: rgba(74, 59, 53, 0.4);
+  }
+
+  .hud-grip {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    display: block;
+    width: 44px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--hud-relief);
+    transform: translateX(-50%);
+  }
+
+  .proto .hud-ficha-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+
+  .hud-ficha-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .hud-ficha-name {
+    font: 600 20px/1.2 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  }
+
+  /* Placa do lugar: logo abaixo da barra, ao centro. */
+  .proto[data-view="cidade"] .town .town-banner,
+  .proto[data-view="cidade"] .town .town-banner[data-state="here"] {
+    top: 74px;
+    left: 50%;
+    min-height: 30px;
+    padding: 0 12px;
+    border-width: 2px;
+    border-radius: 999px;
+    transform: translateX(-50%);
+  }
+
+  .proto[data-view="cidade"] .town-banner[data-state="here"] h2 {
+    font-size: 14px;
+  }
+
+  /* Rivais: coluna à esquerda, abaixo da barra. */
+  .hud-rivals {
+    top: 76px;
+    bottom: auto;
+    left: 8px;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .hud-portrait-small {
+    width: 34px;
+    height: 34px;
+    border-width: 2px;
+    border-radius: 10px;
+  }
+
+  .hud-portrait-small .hud-rank {
+    width: 18px;
+    height: 18px;
+    font-size: 8px;
+    line-height: 14px;
+  }
+
+  .hud-bot {
+    width: 17px;
+    height: 17px;
+  }
+
+  .hud-rival-name {
+    display: none;
+  }
+
+  .hud-rival-tip {
+    top: 0;
+    bottom: auto;
+    left: calc(100% + 10px);
+  }
+
+  /* Barra de baixo: relógio e semana, Destinos, Local, Placar e “Encerrar” com o número de pendências. */
+  .proto[data-view="cidade"] .town-end-dock.hud-dock {
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    left: 8px;
+    display: block;
+  }
+
+  .hud-pending {
+    display: none;
+  }
+
+  .hud-week-card {
+    gap: 6px;
+    height: 66px;
+    padding: 6px 8px;
+  }
+
+  .hud-clock,
+  .hud-clock .week-clock {
+    width: 40px;
+    height: 40px;
+  }
+
+  .hud-clock .wc-slot {
+    right: auto;
+    bottom: calc(100% + 18px);
+    left: 0;
+    transform: none;
+  }
+
+  .hud-week {
+    min-width: 0;
+  }
+
+  .hud-week strong {
+    font-size: 13px;
+  }
+
+  .hud-week small,
+  .hud-long,
+  .proto[data-view="cidade"] .hud-dock .ewb-week {
+    display: none;
+  }
+
+  .hud-short {
+    display: inline;
+  }
+
+  .hud-week-card {
+    width: 100%;
+  }
+
+  .proto[data-view="cidade"] .hud-dock .town-corner {
+    position: static;
+    display: flex;
+    flex: 1;
+    justify-content: space-around;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .proto[data-view="cidade"] .hud-dock .town-corner .town-icon-button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    width: auto;
+    min-width: 50px;
+    height: 52px;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .proto[data-view="cidade"] .hud-dock .town-corner .hud-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    font: 700 11px/1 "Nunito Variable", "Nunito", system-ui, sans-serif;
+  }
+
+  .proto[data-view="cidade"] .hud-dock .town-end-week {
+    min-height: 48px;
+    padding: 0 12px;
+    font-size: 15px;
+  }
+
+  .proto[data-view="cidade"] .hud-dock .town-end-week > svg {
+    display: none;
+  }
+
+  .hud-end-badge {
+    position: absolute;
+    top: -9px;
+    right: -7px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    box-sizing: border-box;
+    border: 2px solid var(--hud-ink);
+    border-radius: 50%;
+    background: #f2c14e;
+    color: var(--hud-ink);
+    font: 700 13px/1 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  }
+
+  .proto[data-view="cidade"] .town-minimap {
+    --town-minimap-bottom: 86px;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-tip,
+  .hud-menu-panel,
+  .proto[data-view="cidade"] .town-status.hud-root .hud-ficha,
+  .hud-portrait {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Ficha em lista: ícone, nome, valor e pontos por linha (o mesmo conteúdo e os mesmos rótulos do HUD anterior). */
+.proto[data-view="cidade"] .hud-ficha .ts-scored {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 6px 0 0;
+  border-top: 2px solid var(--hud-relief);
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-score {
+  display: grid;
+  grid-template-columns: 22px 1fr auto auto;
+  grid-template-areas: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-score > * {
+  grid-area: auto;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-score .ts-meter-label {
+  position: static;
+  font: 700 14px/1.2 "Nunito Variable", "Nunito", system-ui, sans-serif;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-score .ts-meter-value {
+  font: 600 15px/1.2 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  text-align: right;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-score .ts-points,
+.hud-rival-tip .ts-points,
+.hud-tip .ts-points {
+  justify-self: end;
+  width: max-content;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-standing {
+  justify-self: start;
+}
+
+/* Ficha no desenho do mockup: cabeçalho com nome, lugar e total; uma linha por item; divisor; atributos com valor e
+   pontos à direita; estresse como linha vermelha. */
+.hud-ficha .ts-turn,
+.hud-ficha .hud-week-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.hud-ficha-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-standing,
+.hud-ficha .hud-ficha-title {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--hud-ink);
+}
+
+.hud-ficha .ts-standing strong,
+.hud-ficha .hud-ficha-title strong {
+  font: 600 16px/1.2 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+}
+
+.hud-ficha .ts-standing small {
+  font: 600 12px/1.2 "Nunito Variable", "Nunito", system-ui, sans-serif;
+  opacity: 0.75;
+}
+
+.hud-ficha .hud-total {
+  flex: none;
+}
+
+.hud-rows {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+  font: 700 13px/1.2 "Nunito Variable", "Nunito", system-ui, sans-serif;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-job {
+  margin: 0;
+  padding: 3px 12px;
+  border: 2px solid var(--hud-ink);
+  border-radius: 999px;
+  background: var(--hud-paper);
+  box-shadow: none;
+  font: 700 12.5px/1.2 "Nunito Variable", "Nunito", system-ui, sans-serif;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-job[data-job="none"] {
+  border-style: dashed;
+}
+
+.proto[data-view="cidade"] .hud-ficha .hud-money-line .proto-stats {
+  display: flex;
+  flex: 1;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-money {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-money dt {
+  position: static;
+  font: 700 13px/1.2 "Nunito Variable", "Nunito", system-ui, sans-serif;
+  opacity: 1;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-money dd {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 700 13px/1.2 "Nunito Variable", "Nunito", system-ui, sans-serif;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-money dd::before {
+  content: "$";
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-money-points {
+  margin: 0 0 0 auto;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-scored {
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
+.hud-stress {
+  display: grid;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-stress {
+  display: grid;
+  grid-template-columns: 22px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #a8382c;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-stress .ts-meter-label {
+  position: static;
+  font: 700 14px/1.2 "Nunito Variable", "Nunito", system-ui, sans-serif;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-stress .ts-meter-value {
+  font: 600 15px/1.2 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  text-align: right;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-stress .ts-points {
+  justify-self: end;
+  width: max-content;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.hud-extra-stats {
+  display: contents;
+}
+
+.hud-extra-stats:empty {
+  display: none;
+}
+
+/* Estresse na mesma grade das outras linhas: ícone, nome, valor, pontos (o desconto em vermelho). */
+.proto[data-view="cidade"] .hud-ficha .ts-stress > svg { order: 0; }
+.proto[data-view="cidade"] .hud-ficha .ts-stress .ts-meter-label { order: 1; }
+.proto[data-view="cidade"] .hud-ficha .ts-stress .ts-meter-value { order: 2; }
+.proto[data-view="cidade"] .hud-ficha .ts-stress .ts-points { order: 3; }
+
+.proto[data-view="cidade"] .hud-ficha .ts-points[data-tone="minus"] {
+  border-color: #a8382c;
+  background: #f8d6d0;
+  color: #8f2a1a;
+}
+
+.hud-ficha .ts-standing > span {
+  display: block;
+  white-space: nowrap;
+}
+
+.proto[data-view="cidade"] .town-status.hud-root .hud-ficha {
+  width: 344px;
+}
+
+@media (max-width: 640px) {
+  .proto[data-view="cidade"] .town-status.hud-root .hud-ficha {
+    width: auto;
+  }
+
+  .hud-ficha .ts-standing > span {
+    white-space: normal;
+  }
+}
+
+/* As regras do cartão antigo posicionam por áreas de grade; dentro da ficha vale a grade simples de quatro colunas. */
+.proto[data-view="cidade"] .hud-ficha .ts-stress,
+.proto[data-view="cidade"] .hud-ficha .ts-score,
+.proto[data-view="cidade"] .hud-ficha .ts-score[data-stat="career"] {
+  grid-template-areas: none;
+  grid-template-columns: 22px 1fr auto auto;
+  grid-template-rows: auto;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-stress > *,
+.proto[data-view="cidade"] .hud-ficha .ts-score > *,
+.proto[data-view="cidade"] .hud-ficha .ts-score[data-stat="career"] .ts-meter-value {
+  grid-area: auto;
+  grid-column: auto;
+  grid-row: 1;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-score[data-stat="career"] > svg {
+  display: block;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-score[data-stat="career"] .ts-meter-value {
+  display: block;
+  font: 700 13px/1.2 "Nunito Variable", "Nunito", system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.proto[data-view="cidade"] .hud-ficha .ts-score[data-stat="career"] {
+  background: none;
+}

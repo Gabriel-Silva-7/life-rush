@@ -1,19 +1,30 @@
 import balance from "../content/balance.json";
 import map from "../content/map.json";
 import catalog from "../content/catalog.json";
-import { findOffer, offerPrice, offers } from "./catalog";
+import { findOffer, offerCost, offers } from "./catalog";
 import type { Offer } from "./catalog";
+import { applyBank, atDebtCap, bankBlocker, bankMax, bankOps } from "./bank";
 import { applyChange, placeById, places, withPlayer } from "./core";
 import { applyOption, eventById, eventsVersion, optionBlocker } from "./events";
 import { afterShift, jobById, jobsVersion, shiftPay } from "./jobs";
-import { effectsFor, livesAt, offerHours, sleepLevel } from "./living";
+import { effectsFor, livesAt, offerHours, sleepLevel, usableEquipment } from "./living";
+import { newsClosed } from "./news";
+import type { NewsId } from "./news";
 import { assignObjectives } from "./objectives";
+import { adoptPet, careForPet, emptyPet, petAfterFootTrip, petCarePlaces, petShopOpen } from "./pets";
+import { assignRoles, roleBlocker, trackAction, trackEvent } from "./roles";
+import { buyInsurance, buyPrank, emptyPrank, fineBlocker, insuranceBlocker, legalPrankActions, prankAfterWalk, prankBlocker, resolveFine } from "./sabotage";
 import { sleepLevels } from "./catalog";
-import { passWeeks, spendCharge, travelModes, travelQuote } from "./travel";
+import { closedPlaceFor, passWeeks, prankAfterTrip, spendCharge, travelModes, travelQuote } from "./travel";
+import { forgiveArrears, newHousing, payArrears, rentPayable } from "./rent";
+import { nextInOrder, rotationOrder } from "./turnOrder";
 import { beginWeek, closeWeek } from "./week";
 import type {
   Action,
   ActionRejection,
+  BankOp,
+  PrankId,
+  RoleId,
   EventRejection,
   GameEvent,
   GameState,
@@ -27,8 +38,12 @@ import type {
 /** O que as regras precisam saber de quem age (a vista usa o mesmo tipo com o jogador projetado). */
 export type Actor = Pick<
   PlayerState,
-  "placeId" | "hours" | "money" | "fridge" | "education" | "job" | "equipment" | "housing" | "transport" | "restBonus"
+  | "placeId" | "hours" | "cash" | "debt" | "fridge" | "education" | "job" | "equipment" | "housing" | "transport" | "restBonus"
+  | "renegotiations" | "gigsThisWeek" | "pet" | "prank"
 >;
+
+/** Limites da renegociação de dívida. */
+const renegotiation = balance.bank.renegotiation;
 
 const noTrips = { trips: 0, bus: 0, hours: 0 };
 
@@ -48,8 +63,9 @@ export interface Seat {
 export function newGame(seed: number, seats: readonly Seat[] = balance.solo.players as readonly Seat[]): GameState {
   const roster = seats;
   const assigned = assignObjectives(seed >>> 0, roster.length);
+  // Os papéis vêm de um fluxo próprio da semente: não gastam amostra do RNG principal.
+  const roles = assignRoles(seed >>> 0, roster.map((entry) => ({ kind: entry.kind, profile: entry.profile })));
   const stats = {
-    money: balance.start.money,
     health: balance.start.health,
     education: balance.start.education,
     happiness: balance.start.happiness,
@@ -57,6 +73,10 @@ export function newGame(seed: number, seats: readonly Seat[] = balance.solo.play
   };
   const players: PlayerState[] = roster.map((entry, index) => ({
     ...stats,
+    cash: balance.start.cash,
+    bank: balance.start.bank,
+    debt: balance.start.debt,
+    bankVisitPaid: false,
     name: entry.name,
     kind: entry.kind as PlayerState["kind"],
     profile: entry.profile,
@@ -67,21 +87,27 @@ export function newGame(seed: number, seats: readonly Seat[] = balance.solo.play
     mealsThisWeek: 0,
     leisureThisWeek: 0,
     job: null,
-    housing: { tier: balance.start.tier as PlayerState["housing"]["tier"], rentDueIn: balance.rent.everyWeeks },
+    housing: newHousing(balance.start.tier as PlayerState["housing"]["tier"]),
     equipment: { ...balance.start.equipment },
     transport: { ...balance.start.transport },
     restBonus: null,
     tripLog: { now: noTrips, prev: noTrips },
     hospitalCount: 0,
+    renegotiations: 0,
+    interestFreeWeeks: 0,
+    gigsThisWeek: 0,
+    rentOnTime: 0,
     burnoutNext: false,
     hospitalNext: false,
     eliminated: false,
-    debt: false,
     objective: { id: assigned.ids[index], revealed: false, done: false },
     pendingEvent: null,
     recentEvents: [],
-    weekStart: stats,
+    weekStart: { ...stats, money: balance.start.cash + balance.start.bank - balance.start.debt },
     repeat: null,
+    role: roles[index],
+    pet: emptyPet(),
+    prank: emptyPrank(),
   }));
   const initial: GameState = {
     contentVersion: {
@@ -95,7 +121,9 @@ export function newGame(seed: number, seats: readonly Seat[] = balance.solo.play
     week: 1,
     phase: "playing",
     turn: 0,
+    order: rotationOrder(1, players.length),
     weather: "normal",
+    news: null,
     players,
     lastSummary: null,
     result: null,
@@ -120,24 +148,71 @@ export function step(state: GameState, action: Action): StepResult {
   const player = state.turn;
   const actor = state.players[player];
   const gate = turnGate(state, action.by);
+  // Evento pessoal ou Multa-surpresa sem resposta: o turno espera a decisão.
+  const waiting = actor.pendingEvent !== null || actor.prank.fineDue;
 
   switch (action.type) {
     case "ChooseEvent":
       return chooseEvent(state, action.eventId, action.optionIndex, gate);
+    case "CloseRentNotice": {
+      // Fecha uma carta por vez: primeiro a do despejo, depois a do aluguel.
+      const { evictionCard, rentNotice } = actor.housing;
+      const reason = gate ?? (evictionCard || rentNotice ? null : "no_notice");
+      if (reason) return refuse(state, { type: "RentNoticeRejected", player, reason });
+      const housing = evictionCard ? { ...actor.housing, evictionCard: false } : { ...actor.housing, rentNotice: false };
+      return {
+        state: withPlayer(state, player, { ...actor, housing }),
+        events: [{ type: "RentNoticeClosed", player }],
+      };
+    }
     case "EndWeek": {
-      const reason = gate ?? (actor.pendingEvent ? "event_pending" : null);
+      const reason = gate ?? (waiting ? "event_pending" : null);
       if (reason) return refuse(state, { type: "EndWeekRejected", player, reason });
       return endTurn(state);
     }
+    case "ChooseRole": {
+      const reason = gate ?? roleBlocker(actor.role, action.roleId);
+      if (reason) return refuse(state, { type: "RoleRejected", player, roleId: action.roleId, reason });
+      const roleId = action.roleId as RoleId;
+      return { state: withPlayer(state, player, { ...actor, role: { ...actor.role, id: roleId } }), events: [{ type: "RoleChosen", player, roleId }] };
+    }
     case "Walk": {
-      const reason = gate ?? (actor.pendingEvent ? "event_pending" : null);
+      const reason = gate ?? (waiting ? "event_pending" : null);
       if (reason) return refuse(state, walkRefusal(player, action, reason));
       return walk(state, action);
     }
+    case "Bank": {
+      const reason = gate ?? (waiting ? "event_pending" : null);
+      if (reason) return refuse(state, { type: "BankRejected", player, op: action.op, amount: action.amount, reason });
+      return bank(state, action.op, action.amount);
+    }
     case "DoAction": {
-      const reason = gate ?? (actor.pendingEvent ? "event_pending" : null);
+      const reason = gate ?? (waiting ? "event_pending" : null);
       if (reason) return refuse(state, { type: "ActionRejected", player, placeId: action.placeId, actionId: action.actionId, reason, ...(action.params ? { jobId: action.params.jobId } : {}) });
       return doAction(state, action.placeId, action.actionId, action.params?.jobId);
+    }
+    case "Prank": {
+      const reason = gate ?? (waiting ? "event_pending" : null) ?? prankBlocker(state, player, action.target, action.effect, action.placeId);
+      if (reason) {
+        return refuse(state, { type: "PrankRejected", player, target: action.target, effect: action.effect, reason, ...(action.placeId ? { placeId: action.placeId } : {}) });
+      }
+      return buyPrank(state, player, action.target, action.effect as PrankId, action.placeId);
+    }
+    case "BuyInsurance": {
+      const reason = gate ?? (waiting ? "event_pending" : null) ?? insuranceBlocker(state, player);
+      if (reason) return refuse(state, { type: "InsuranceRejected", player, reason });
+      return buyInsurance(state, player);
+    }
+    case "ResolveFine": {
+      const reason = gate ?? (actor.pendingEvent ? "event_pending" : null) ?? fineBlocker(actor);
+      if (reason) return refuse(state, { type: "FineRejected", player, reason });
+      const done = resolveFine(actor, action.pay === true);
+      return { state: withPlayer(state, player, done.player), events: [{ type: "FineResolved", player, paid: done.paid, hours: done.hours }] };
+    }
+    case "DismissPranks": {
+      // Só apaga as cartas já mostradas; nunca recusa nem gasta nada (dispensar duas vezes não muda nada).
+      if (gate || actor.prank.notices.length === 0) return { state, events: [] };
+      return { state: withPlayer(state, player, { ...actor, prank: { ...actor.prank, notices: [] } }), events: [{ type: "PranksDismissed", player }] };
     }
   }
 }
@@ -149,8 +224,8 @@ export function repeatKey(action: Extract<Action, { type: "DoAction" }>): string
 
 function endTurn(state: GameState): StepResult {
   const events: GameEvent[] = [{ type: "TurnEnded", player: state.turn }];
-  const next = state.turn + 1;
-  if (next < state.players.length) {
+  const next = nextInOrder(state.order, state.turn);
+  if (next !== null) {
     events.push({ type: "TurnStarted", player: next });
     return { state: { ...state, turn: next }, events };
   }
@@ -182,7 +257,7 @@ function walk(state: GameState, action: Extract<Action, { type: "Walk" }>): Step
 
   // Uma única conta (modo → clima a pé → sono → pagamento → horas): recusa sem mudar nada, ou cobra exatamente isto.
   const mode = action.mode ?? "foot";
-  const quote = travelQuote(actor, state.weather, from, to, mode, action.pay);
+  const quote = travelQuote(actor, state.weather, from, to, mode, action.pay, state.news);
   if (quote.blocker) return reject(quote.blocker);
 
   const bonus = actor.restBonus;
@@ -190,14 +265,23 @@ function walk(state: GameState, action: Extract<Action, { type: "Walk" }>): Step
   const next: PlayerState = {
     ...actor,
     placeId: to.id,
+    // Sair do lugar encerra a visita ao banco: a próxima operação lá volta a custar as horas da visita.
+    bankVisitPaid: false,
     hours: actor.hours - quote.hours,
-    money: actor.money - quote.fare,
+    cash: actor.cash - quote.fare,
     transport: quote.ticketUsed ? { ...actor.transport, ticket: false } : actor.transport,
+    pet: quote.firstFoot ? petAfterFootTrip(actor.pet) : actor.pet,
+    prank: quote.sameBuilding
+      ? actor.prank
+      : prankAfterWalk(actor.prank, to.id, quote.prankHours, actor.prank.active ? prankAfterTrip(actor.prank.active, quote.prankHours) : null),
     restBonus: quote.sleepSaved > 0 && bonus ? spendCharge(bonus) : bonus,
-    tripLog: {
-      ...actor.tripLog,
-      now: { trips: now.trips + 1, bus: now.bus + (mode === "bus" ? 1 : 0), hours: now.hours + quote.hours },
-    },
+    // Subir ou descer no mesmo prédio não é uma viagem: não entra na conta de viagens que os bots usam.
+    tripLog: quote.sameBuilding
+      ? actor.tripLog
+      : {
+          ...actor.tripLog,
+          now: { trips: now.trips + 1, bus: now.bus + (mode === "bus" ? 1 : 0), hours: now.hours + quote.hours },
+        },
   };
   return {
     state: withPlayer(state, player, next),
@@ -210,10 +294,13 @@ function walk(state: GameState, action: Extract<Action, { type: "Walk" }>): Step
         hours: quote.hours,
         ...(quote.sleepSaved > 0 ? { saved: quote.sleepSaved } : {}),
         ...(quote.fast ? { fast: true } : {}),
+        ...(quote.sameBuilding ? { sameBuilding: true as const } : {}),
         ...(mode !== "foot" ? { mode, modeSaved: quote.modeSaved } : {}),
         ...(quote.fare > 0 ? { fare: quote.fare } : {}),
         ...(quote.ticketUsed ? { ticket: true as const } : {}),
         ...(quote.passUsed ? { pass: true as const } : {}),
+        ...(quote.petSaved > 0 ? { petSaved: quote.petSaved } : {}),
+        ...(quote.prankHours > 0 ? { prankHours: quote.prankHours } : {}),
       },
     ],
   };
@@ -228,7 +315,7 @@ export function legalWalks(state: GameState): readonly Action[] {
   const walks: Action[] = [];
   for (const to of places) {
     for (const mode of travelModes) {
-      const quote = travelQuote(actor, state.weather, from, to, mode);
+      const quote = travelQuote(actor, state.weather, from, to, mode, undefined, state.news);
       if (quote.blocker === null) {
         walks.push(mode === "foot" ? { type: "Walk", to: to.id } : { type: "Walk", to: to.id, mode, ...(quote.payment ? { pay: quote.payment } : {}) });
       }
@@ -240,10 +327,18 @@ export function legalWalks(state: GameState): readonly Action[] {
 /**
  * Por que a oferta não pode ser feita agora (ou `null` se pode). Ordem fixa de verificação, igual na interface:
  * lugar → vaga/candidatura → compra ou mudança já feita (`already_owned`, `pass_active`) → moradia (`not_resident`) →
- * geladeira (`no_fridge`) → estoque → espaço → dinheiro → horas (já com o desconto do sono).
+ * aluguel (`rent_not_due`, `rent_paid`) → limite da semana (`weekly_limit`) → renegociação (`already_renegotiated`,
+ * `no_debt`) → geladeira (`no_fridge`, com os itens bloqueados no despejo) → estoque → espaço → dívida no teto
+ * (`debt_limit`) → dinheiro em mão → horas (já com o desconto do sono). Lugar fechado (`place_closed`), pela pegadinha
+ * ou pela manchete da semana (`news`), vem logo depois do lugar e nunca fecha o obrigatório. Pets: compra com pet
+ * (`already_owned`) → depois da semana-limite (`pet_closed`, só com `week`); cuidado fora de casa (`not_resident`) → sem
+ * pet (`no_pet`) → já cuidado na semana (`pet_cared`). O preço já leva a manchete da semana.
  */
-export function offerBlocker(actor: Actor, offer: Offer): ActionRejection | null {
+export function offerBlocker(actor: Actor, offer: Offer, week?: number, news: NewsId | null = null): ActionRejection | null {
   if (actor.placeId !== offer.placeId) return "wrong_place";
+  // Lugar fechado pela pegadinha ou pela manchete: nada se faz ali, menos o obrigatório (o trabalho do próprio jogador
+  // nunca fecha pela pegadinha).
+  if ((closedPlaceFor(actor) === offer.placeId || newsClosed(news, offer.placeId)) && !isMandatory(offer)) return "place_closed";
   if (offer.kind === "work" && actor.job?.jobId !== offer.job) return "no_job";
   if (offer.kind === "apply") {
     if (actor.job?.jobId === offer.job) return "already_employed";
@@ -256,23 +351,53 @@ export function offerBlocker(actor: Actor, offer: Offer): ActionRejection | null
   // Passe: um por vez, sem empilhar. Na última semana de validade renovar é permitido e reinicia a duração.
   if (offer.pass && transport.pass >= 2) return "pass_active";
   if (offer.moves && housing.tier === offer.moves) return "already_owned";
+  if (offer.pet) {
+    if (actor.pet.id !== null) return "already_owned";
+    if (week !== undefined && !petShopOpen(week)) return "pet_closed";
+  }
+  if (offer.petCare) {
+    if (!petCarePlaces(actor).includes(offer.placeId)) return "not_resident";
+    if (actor.pet.id === null) return "no_pet";
+    if (actor.pet.cared) return "pet_cared";
+  }
+  const price = offerCost(actor, offer, news);
   if (offer.resident && !livesAt(offer.placeId, housing)) return "not_resident";
-  // Comprar comida ou cozinhar mexe no estoque: sem geladeira não há onde guardar.
-  if (offer.fridge !== 0 && !equipment.fridge) return "no_fridge";
+  if (offer.rent && !rentPayable(housing)) return housing.rentPaid ? "rent_paid" : "rent_not_due";
+  if (offer.perWeek !== undefined && actor.gigsThisWeek >= offer.perWeek) return "weekly_limit";
+  if (offer.renegotiate) {
+    if (actor.renegotiations >= renegotiation.perGame) return "already_renegotiated";
+    if (actor.debt <= 0) return "no_debt";
+  }
+  // Comprar comida ou cozinhar mexe no estoque: sem geladeira (ou com ela bloqueada no despejo) não há onde guardar.
+  if (offer.fridge !== 0 && !usableEquipment(actor).fridge) return "no_fridge";
   if (offer.fridge < 0 && actor.fridge + offer.fridge < balance.limits.fridge.min) return "no_stock";
   if (offer.fridge > 0 && actor.fridge + offer.fridge > balance.limits.fridge.max) return "fridge_full";
-  if (actor.money < offerPrice(offer)) return "insufficient_money";
+  // Compras saem da mão. Com a dívida no teto só se compra comida (e se pagam dívida e aluguel, que não são compras).
+  if (price > 0 && atDebtCap(actor) && !isFood(offer) && !offer.rent) return "debt_limit";
+  if (actor.cash < price) return "insufficient_money";
   if (actor.hours < offerHours(actor, offer)) return "insufficient_hours";
   return null;
+}
+
+/**
+ * Ação que nenhuma pegadinha bloqueia: comer, dormir, pagar o aluguel e o descanso grátis da praça (`freeRest`).
+ */
+export function isMandatory(offer: Pick<Offer, "meals" | "fridge" | "sleeps" | "rent" | "freeRest">): boolean {
+  return isFood(offer) || Boolean(offer.sleeps) || Boolean(offer.rent) || Boolean(offer.freeRest);
+}
+
+/** Comida: refeição pronta (`meals`) ou cesta para a geladeira (`fridge` positivo). Única compra livre com a dívida no teto. */
+export function isFood(offer: Pick<Offer, "meals" | "fridge">): boolean {
+  return offer.meals > 0 || offer.fridge > 0;
 }
 
 /** `DoAction` legais do jogador ativo agora (sem viagens nem encerrar o turno). */
 export function legalDoActions(state: GameState): readonly Action[] {
   if (state.phase === "ended") return [];
   const actor = state.players[state.turn];
-  if (actor.pendingEvent) return [];
+  if (actor.pendingEvent || actor.prank.fineDue) return [];
   return offers
-    .filter((offer) => offerBlocker(actor, offer) === null)
+    .filter((offer) => offerBlocker(actor, offer, state.week, state.news) === null)
     .map((offer): Action =>
       offer.kind === "apply" && offer.job
         ? { type: "DoAction", placeId: offer.placeId, actionId: offer.actionId, params: { jobId: offer.job } }
@@ -280,7 +405,24 @@ export function legalDoActions(state: GameState): readonly Action[] {
     );
 }
 
-/** Ações legais do jogador ativo agora: respostas do evento pendente, ou ações do lugar, caminhadas e encerrar o turno. */
+/**
+ * Operações de banco legais agora: uma `Bank` por operação possível, com o maior valor que ela aceita. As regras aceitam
+ * qualquer valor inteiro de 1 até esse máximo; a lista só diz quais operações cabem.
+ */
+export function legalBankActions(state: GameState): readonly Action[] {
+  if (state.phase === "ended") return [];
+  const actor = state.players[state.turn];
+  if (actor.pendingEvent || actor.prank.fineDue) return [];
+  return bankOps.flatMap((op): Action[] => {
+    const amount = bankMax(actor, op);
+    return amount > 0 && bankBlocker(actor, op, amount) === null ? [{ type: "Bank", op, amount }] : [];
+  });
+}
+
+/**
+ * Ações legais do jogador ativo agora: respostas do evento pendente, a decisão da Multa-surpresa, ou ações do lugar,
+ * banco, compras da Banca do Zoeiro (só nela), caminhadas e encerrar o turno.
+ */
 export function legalActions(state: GameState): readonly Action[] {
   if (state.phase === "ended") return [];
   const actor = state.players[state.turn];
@@ -291,7 +433,8 @@ export function legalActions(state: GameState): readonly Action[] {
       optionBlocker(actor, option) === null ? [{ type: "ChooseEvent", eventId: event.id, optionIndex }] : [],
     );
   }
-  const list: Action[] = [...legalDoActions(state)];
+  if (actor.prank.fineDue) return [{ type: "ResolveFine", pay: true }, { type: "ResolveFine", pay: false }];
+  const list: Action[] = [...legalDoActions(state), ...legalBankActions(state), ...legalPrankActions(state)];
   list.push(...legalWalks(state));
   list.push({ type: "EndWeek" });
   return list;
@@ -303,7 +446,7 @@ function doAction(state: GameState, placeId: string, actionId: string, jobId: st
   const reject = (reason: ActionRejection) => refuse(state, { type: "ActionRejected", player, placeId, actionId, reason, ...(jobId ? { jobId } : {}) });
   const offer = findOffer(placeId, actionId, jobId);
   if (!offer) return reject("unknown_action");
-  const reason = offerBlocker(actor, offer);
+  const reason = offerBlocker(actor, offer, state.week, state.news);
   if (reason) return reject(reason);
 
   let income = 0;
@@ -335,8 +478,8 @@ function doAction(state: GameState, placeId: string, actionId: string, jobId: st
 
   const applied = applyChange(actor, {
     hours,
-    money: income - offerPrice(offer),
-    effects: effectsFor(actor, offer),
+    money: income + (offer.pay ?? 0) - offerCost(actor, offer, state.news),
+    effects: effectsFor(actor, offer, state.news),
     fridge: offer.fridge,
     meals: offer.meals,
     leisure: offer.leisure,
@@ -347,10 +490,20 @@ function doAction(state: GameState, placeId: string, actionId: string, jobId: st
     ...applied.player,
     job,
     repeat,
+    role: trackAction(actor.role, actionId, offer.kind === "work" && offer.job ? offer.job : null),
     restBonus,
     equipment: offer.unlock ? { ...actor.equipment, [offer.unlock]: true } : actor.equipment,
     // Mudar de moradia troca só o patamar: `rentDueIn` segue o relógio do aluguel (o próximo aluguel já cobra o novo patamar).
-    housing: offer.moves ? { ...actor.housing, tier: offer.moves } : actor.housing,
+    housing: offer.moves
+      ? { ...actor.housing, tier: offer.moves }
+      : offer.rent
+        ? { ...actor.housing, rentPaid: true }
+        : offer.renegotiate
+          ? forgiveArrears(actor.housing)
+          : actor.housing,
+    gigsThisWeek: offer.perWeek !== undefined ? actor.gigsThisWeek + 1 : actor.gigsThisWeek,
+    renegotiations: offer.renegotiate ? actor.renegotiations + 1 : actor.renegotiations,
+    interestFreeWeeks: offer.renegotiate ? renegotiation.freezeWeeks : actor.interestFreeWeeks,
     transport: offer.vehicle
       ? { ...actor.transport, [offer.vehicle]: true }
       : offer.ticket
@@ -358,6 +511,7 @@ function doAction(state: GameState, placeId: string, actionId: string, jobId: st
         : offer.pass
           ? { ...actor.transport, pass: passWeeks }
           : actor.transport,
+    pet: offer.pet ? adoptPet(actor.pet, offer.pet, state.week) : offer.petCare ? careForPet(actor.pet) : actor.pet,
   };
   const event: GameEvent = {
     type: "ActionDone",
@@ -375,8 +529,25 @@ function doAction(state: GameState, placeId: string, actionId: string, jobId: st
     ...(offer.ticket ? { ticket: true as const } : {}),
     ...(offer.pass ? { pass: passWeeks } : {}),
     ...(sleep ? { sleep } : {}),
+    ...(offer.pet ? { pet: offer.pet } : {}),
+    ...(offer.petCare ? { petCared: true as const } : {}),
   };
   return { state: withPlayer(state, player, next), events: [event] };
+}
+
+/** Operação no banco: uma regra só, para humano e bots. Recusa sem mudar nada; aceita, cobra as horas e move o dinheiro. */
+function bank(state: GameState, op: BankOp, amount: number): StepResult {
+  const player = state.turn;
+  const actor = state.players[player];
+  const reason = bankBlocker(actor, op, amount);
+  if (reason) return refuse(state, { type: "BankRejected", player, op, amount, reason });
+  const paid = applyBank(actor, op, amount);
+  // Pagar dívida abate primeiro o aluguel em aberto (quitado, o aviso cai e o despejado volta para casa).
+  const next = op === "repay" ? payArrears(paid, amount) : paid;
+  return {
+    state: withPlayer(state, player, next),
+    events: [{ type: "BankDone", player, op, amount, hours: actor.hours - next.hours, cash: next.cash, bank: next.bank, debt: next.debt }],
+  };
 }
 
 function chooseEvent(state: GameState, eventId: string, optionIndex: number, gate: TurnRejection | null): StepResult {
@@ -393,7 +564,7 @@ function chooseEvent(state: GameState, eventId: string, optionIndex: number, gat
 
   const applied = applyOption(actor, option);
   return {
-    state: withPlayer(state, player, { ...applied.player, pendingEvent: null }),
+    state: withPlayer(state, player, { ...applied.player, pendingEvent: null, role: trackEvent(actor.role, option.social === true) }),
     events: [{ type: "EventChosen", player, eventId, optionIndex, hours: applied.hours, deltas: applied.deltas }],
   };
 }

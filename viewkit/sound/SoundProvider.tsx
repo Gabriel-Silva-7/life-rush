@@ -60,7 +60,7 @@ export function useSound(): SoundEngine {
 }
 
 /** Botão Som ligado/desligado. Um só no HUD da partida; ausente sem provedor. */
-export function SoundToggle({ className = "town-icon-button" }: { className?: string }) {
+export function SoundToggle({ className = "town-icon-button", iconOn, iconOff, labelClassName }: { className?: string; iconOn?: ReactNode; iconOff?: ReactNode; labelClassName?: string }) {
   const engine = useContext(SoundContext);
   const { enabled, supported } = useSyncExternalStore(
     engine?.subscribe ?? inert.subscribe,
@@ -79,15 +79,17 @@ export function SoundToggle({ className = "town-icon-button" }: { className?: st
       data-sound={on ? "on" : "off"}
       onClick={() => engine.setEnabled(!enabled)}
     >
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-        <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-        {on ? (
-          <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.6a7.8 7.8 0 0 1 0 10.8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        ) : (
-          <path d="m15.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-        )}
-      </svg>
-      <span>Som</span>
+      {(on ? iconOn : iconOff) ?? (
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+          <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+          {on ? (
+            <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.6a7.8 7.8 0 0 1 0 10.8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          ) : (
+            <path d="m15.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          )}
+        </svg>
+      )}
+      <span className={labelClassName}>Som</span>
     </button>
   );
 }

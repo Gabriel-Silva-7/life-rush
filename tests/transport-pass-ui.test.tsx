@@ -7,6 +7,7 @@ import { App } from "../src/App";
 import { places, viewFor } from "../rules";
 import type { GameView, PlayerState } from "../rules";
 import { at, fresh } from "./helpers";
+import { endWeek } from "./ui";
 import { tripOptions } from "../viewkit/travel";
 import { PlaceMenu } from "../views/town/PlaceMenu";
 import { TownHud } from "../views/town/TownHud";
@@ -21,9 +22,9 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const hud = (label: RegExp) => screen.getByLabelText(label).textContent;
 const hours = () => hud(/Horas restantes/);
-const money = () => hud(/Dinheiro/);
+const money = () => hud(/^Mão:/);
 const week = () => document.querySelector(".town-status .proto-stats dd")?.textContent;
-const mapButton = (label: string) => screen.findByRole("button", { name: new RegExp(`^${label}, (caminhar|local atual)`) }, { timeout: 10_000 });
+const mapButton = (label: string) => screen.findByRole("button", { name: new RegExp(`^${label}, (?:[^,]+, )?(caminhar|local atual)`) }, { timeout: 10_000 });
 const chooser = () => screen.queryByRole("group", { name: /^Como ir para/ });
 const open = () => render(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
 const place = (id: string) => places.find((p) => p.id === id)!;
@@ -134,7 +135,7 @@ describe("passe de ônibus na interface", () => {
 
     // virar a semana gasta uma semana de validade
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
+    await endWeek(user);
     expect(week()).toBe("2");
     expect(screen.getByLabelText("Passe de ônibus ativo: tarifa $0, 2 semanas restantes")).toBeTruthy();
     expect(money()).toBe("72");

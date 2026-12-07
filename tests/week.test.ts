@@ -3,7 +3,7 @@ import balance from "../content/balance.json";
 import { step } from "../rules";
 import type { GameEvent, GameState, PlayerState } from "../rules";
 import { maintain } from "../rules/week";
-import { fresh, me, patch } from "./helpers";
+import { fresh, housing, me, patch } from "./helpers";
 
 const end = balance.weekEnd;
 const base = (fields: Partial<PlayerState> = {}): PlayerState => ({ ...me(fresh(1), 0), mealsThisWeek: 3, leisureThisWeek: 1, ...fields });
@@ -26,7 +26,7 @@ describe("fim de semana (maintain): ordem fome → lazer → estresse → desgas
     const { player, report } = maintain(base());
     expect(report).toMatchObject({ mealsMissing: 0, hungerHealth: 0, leisureHappiness: 0, stressHealth: 0, burnout: false, rentPaid: 0, hospital: false, nextHours: 60 });
     expect(report).toMatchObject({ wearHealth: -5, wearHappiness: -8, clothesWear: -end.clothesWear });
-    expect(player).toMatchObject({ health: 65, happiness: 52, stress: 20 + end.cityStress, clothes: 80 - end.clothesWear, debt: false });
+    expect(player).toMatchObject({ health: 65, happiness: 52, stress: 20 + end.cityStress, clothes: 80 - end.clothesWear, debt: 0 });
     expect(player.housing.rentDueIn).toBe(3);
   });
 
@@ -70,31 +70,53 @@ describe("fim de semana (maintain): ordem fome → lazer → estresse → desgas
     expect(maintain(base({ stress: 95 })).report).toMatchObject({ burnout: false, cityStress: 5 });
   });
 
-  it("aluguel cai no fim das semanas 4, 8 e 12 pelo patamar (0/240/480)", () => {
-    let player = base({ housing: { tier: "cheap", rentDueIn: 4 }, money: 1000 });
+  it("aluguel cai no fim das semanas 4, 8 e 12 pelo patamar (80/180/400)", () => {
+    let player = base({ housing: housing("cheap", 4), cash: 1000 });
     const paid: number[] = [];
     for (let week = 1; week <= 12; week++) {
       const result = maintain({ ...player, mealsThisWeek: 3, leisureThisWeek: 1 });
       paid.push(result.report.rentPaid);
       player = { ...result.player, health: 70, stress: 20 };
     }
-    expect(paid).toEqual([0, 0, 0, 240, 0, 0, 0, 240, 0, 0, 0, 240]);
-    expect(player.money).toBe(1000 - 3 * 240);
-    expect(maintain(base({ housing: { tier: "nice", rentDueIn: 1 }, money: 1000 })).report.rentPaid).toBe(480);
-    expect(maintain(base({ housing: { tier: "couch", rentDueIn: 1 }, money: 1000 })).report.rentPaid).toBe(0);
+    expect(paid).toEqual([0, 0, 0, 180, 0, 0, 0, 180, 0, 0, 0, 180]);
+    expect(player.cash).toBe(1000 - 3 * 180);
+    expect(maintain(base({ housing: housing("nice", 1), cash: 1000 })).report.rentPaid).toBe(400);
+    expect(maintain(base({ housing: housing("couch", 1), cash: 1000 })).report.rentPaid).toBe(80);
   });
 
-  it("dinheiro não passa de −200 e dívida marca o jogador", () => {
-    const { player } = maintain(base({ housing: { tier: "nice", rentDueIn: 1 }, money: 100 }));
-    expect(player.money).toBe(-200); // 100 − 480 = −380, preso no piso da spec
-    expect(player.debt).toBe(true);
-    expect(maintain(base({ money: 0 })).player.debt).toBe(false);
+  it("o aluguel que a mão não cobre vira dívida e a dívida não passa do teto", () => {
+    const { player } = maintain(base({ housing: housing("nice", 1), cash: 100 }));
+    expect(player).toMatchObject({ cash: 0, bank: 0, debt: balance.bank.debtCap }); // falta 300 + multa 40: o que passa do teto não é cobrado
+    expect(maintain(base({ cash: 0 })).player.debt).toBe(0);
+  });
+
+  it("o aluguel sai primeiro do banco, depois da mão, e só o que falta vira dívida", () => {
+    const nice = housing("nice", 1);
+    expect(maintain(base({ housing: nice, cash: 50, bank: 600 })).player).toMatchObject({ cash: 50, bank: 200, debt: 0 });
+    // falta 20: vira dívida com a multa da cobertura ($40)
+    expect(maintain(base({ housing: nice, cash: 80, bank: 300 })).player).toMatchObject({ cash: 0, bank: 0, debt: 20 + 40 });
+    expect(maintain(base({ housing: nice, cash: 600, bank: 0 })).player).toMatchObject({ cash: 200, bank: 0, debt: 0 });
+  });
+
+  it("os juros incidem sobre a dívida que o jogador levava, arredondados para cima, sem passar do teto", () => {
+    const { player, report } = maintain(base({ debt: 100, cash: 0 }));
+    expect(report.interest).toBe(Math.ceil((100 * balance.bank.weeklyInterestBps) / 10_000)); // 3% de 100
+    expect(player.debt).toBe(103);
+    expect(maintain(base({ debt: 10 })).report.interest).toBe(1); // 0,3 sobe para 1
+    expect(maintain(base({ debt: 0 })).report.interest).toBe(0);
+    const capped = maintain(base({ debt: balance.bank.debtCap }));
+    expect(capped.report.interest).toBe(0);
+    expect(capped.player.debt).toBe(balance.bank.debtCap);
+    // a dívida que nasce no aluguel desta virada só rende na próxima
+    expect(maintain(base({ housing: housing("cheap", 1), cash: 0 })).report.interest).toBe(0);
   });
 
   it("hospital (saúde esgotada, depois da fome): 30 h na semana seguinte, custo, saúde parcial e contagem", () => {
-    const { player, report } = maintain(base({ mealsThisWeek: 0, health: 10, money: 200 }));
+    const { player, report } = maintain(base({ mealsThisWeek: 0, health: 10, cash: 200 }));
     expect(report).toMatchObject({ hospital: true, hospitalCost: end.hospitalCost, nextHours: 30 });
-    expect(player).toMatchObject({ health: end.hospitalRestoredHealth, money: 200 - end.hospitalCost, hospitalCount: 1, hospitalNext: true });
+    expect(player).toMatchObject({ health: end.hospitalRestoredHealth, cash: 200 - end.hospitalCost, hospitalCount: 1, hospitalNext: true });
+    // a internação também sai do banco primeiro
+    expect(maintain(base({ mealsThisWeek: 0, health: 10, cash: 5, bank: 100 })).player).toMatchObject({ cash: 5, bank: 100 - end.hospitalCost, debt: 0 });
     expect(balance.hours.hospitalNext).toBe(30);
     // As flags da semana anterior são consumidas; hospital ganha de esgotamento nas horas.
     const both = maintain(base({ stress: 100, health: 0, mealsThisWeek: 3, burnoutNext: true, hospitalNext: true }));
@@ -172,7 +194,7 @@ describe("12 semanas exatas e fim da partida", () => {
 
   it("cobra o aluguel só nas semanas 4, 8 e 12 e é a mesma partida com a mesma semente", () => {
     let state = fresh(4);
-    state = { ...state, players: state.players.map((p) => ({ ...p, housing: { tier: "cheap", rentDueIn: 4 }, money: 2000 })) };
+    state = { ...state, players: state.players.map((p) => ({ ...p, housing: housing("cheap", 4), cash: 2000 })) };
     const paid: number[] = [];
     for (let guard = 0; guard < 20 && state.phase === "playing"; guard++) {
       state = { ...state, players: state.players.map((p) => ({ ...p, mealsThisWeek: 3, leisureThisWeek: 1 })) };
@@ -181,7 +203,7 @@ describe("12 semanas exatas e fim da partida", () => {
       const ended = result.events.find((e) => e.type === "WeekEnded");
       if (ended?.type === "WeekEnded") paid.push(ended.summary.players[0].maintenance.rentPaid);
     }
-    expect(paid).toEqual([0, 0, 0, 240, 0, 0, 0, 240, 0, 0, 0, 240]);
+    expect(paid).toEqual([0, 0, 0, 180, 0, 0, 0, 180, 0, 0, 0, 180]);
     expect(playToTheEndRank(4)).toEqual(playToTheEndRank(4));
   });
 });

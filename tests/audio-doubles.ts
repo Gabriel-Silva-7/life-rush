@@ -78,6 +78,7 @@ export class MemoryStorage implements StorageLike {
   readonly data = new Map<string, string>();
   getItem(key: string) { return this.data.get(key) ?? null; }
   setItem(key: string, value: string) { this.data.set(key, value); }
+  removeItem(key: string) { this.data.delete(key); }
 }
 
 export interface Env {
