@@ -119,7 +119,7 @@ describe("som no hot-seat (2 humanos intercalados por bots)", () => {
     engine.noteGesture();
     await user.click(toggle());
     await user.click(screen.getByRole("button", { name: /^Universidade/ }));
-    expect(screen.getByRole("status").textContent).toContain("Horas insuficientes");
+    expect(screen.getByRole("status").textContent).toContain("Não dá mais tempo esta semana.");
     expect(oscillators()).toBe(0);
   });
 

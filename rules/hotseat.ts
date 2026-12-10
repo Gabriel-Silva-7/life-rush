@@ -247,7 +247,7 @@ export type SessionScreen =
       /** Lugares dos bots (para o selo "bot" ao lado do nome). */
       readonly bots: readonly number[];
     }
-  | { readonly kind: "pass"; readonly reason: Handoff["reason"]; readonly to: { readonly index: number; readonly name: string } };
+  | { readonly kind: "pass"; readonly reason: Handoff["reason"]; readonly to: { readonly index: number; readonly name: string; readonly portraitId: string } };
 
 /**
  * A projeção da sessão para a interface. Em `play`, tudo vem de `viewFor(game, holder)` (o humano com o aparelho; no
@@ -260,7 +260,7 @@ export function screenOf(session: Session): SessionScreen {
     return { kind: "setup", seats: session.seats, seed: session.seed, refusal: validateSeats(seats) };
   }
   if (session.phase === "passing" && session.handoff) {
-    return { kind: "pass", reason: session.handoff.reason, to: { index: session.handoff.to, name: game.players[session.handoff.to].name } };
+    return { kind: "pass", reason: session.handoff.reason, to: { index: session.handoff.to, name: game.players[session.handoff.to].name, portraitId: game.players[session.handoff.to].portraitId } };
   }
   if (session.phase === "summary" && game.lastSummary) {
     return { kind: "summary", week: game.lastSummary.week, weeks: balance.weeks, weather: game.lastSummary.weather, summary: game.lastSummary, bots: botSlots(session.seats) };

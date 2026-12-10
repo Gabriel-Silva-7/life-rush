@@ -1,6 +1,7 @@
-// Viagem na interface: os três modos para um destino, o que cada um custa e por que algum não cabe. TS puro,
-// testado. Nenhuma conta própria: todo número vem de `travelQuote` (rules/travel.ts), então o custo exibido é o cobrado.
-import { busFare, busMinBase, sleepLevels, travelModes, travelQuote } from "../rules";
+// Viagem na interface: os três modos para um destino, o que cada um custa e por que algum não serve. TS puro,
+// testado. Nenhuma conta própria: tudo vem de `travelQuote` (rules/travel.ts). O tempo fica escondido do jogador: nada
+// aqui escreve horas (ônibus e carro são "mais rápidos"), e faltar tempo nunca bloqueia antes do toque.
+import { busFare, travelModes, travelQuote } from "../rules";
 import type { Action, GameView, Place, TravelMode, TravelQuote } from "../rules";
 
 export const modeNames: Readonly<Record<TravelMode, string>> = { foot: "A pé", bus: "Ônibus", car: "Carro" };
@@ -11,13 +12,13 @@ export interface TripOption {
   readonly quote: TravelQuote;
   /** O que despachar ao confirmar (a pé = `Walk{to}` puro, como sempre foi). */
   readonly action: Action;
-  /** Pode ser confirmada agora: as regras aceitam e traz vantagem sobre ir a pé (a pé sempre que as horas dão). */
+  /** Pode ser tocada: as regras aceitam (ou só falta tempo, que o jogador descobre tentando) e traz vantagem sobre ir a pé. */
   readonly actionable: boolean;
   /** Custa dinheiro ou consome o bilhete: só vale depois de uma confirmação explícita. */
   readonly paid: boolean;
   /** Motivo curto, em texto, quando não cabe (ou quando não traz vantagem). */
   readonly reason: string | null;
-  /** Vantagem em texto, quando traz (“−2 h pelo carro”, “mesmo tempo, mas poupa a carga do sono”). */
+  /** Vantagem em texto, quando traz (“o carro encurta o caminho”, “poupa a carga do sono”). */
   readonly perk: string | null;
 }
 
@@ -32,7 +33,7 @@ function reasonFor(quote: TravelQuote, foot: TravelQuote, state: GameView): stri
   switch (quote.blocker) {
     case "no_service":
       if (quote.sameBuilding) return "Mesmo prédio: não precisa de ônibus nem de carro.";
-      return `Ônibus só serve trechos de ${busMinBase} h ou mais a pé.`;
+      return "O ônibus não serve este trecho.";
     case "no_car":
       return "Você ainda não tem carro: compre na Revenda de carros.";
     case "insufficient_money":
@@ -40,9 +41,8 @@ function reasonFor(quote: TravelQuote, foot: TravelQuote, state: GameView): stri
     case "debt_limit":
       return "A dívida está no limite: só dá para comprar comida e pagar a dívida no banco.";
     case "insufficient_hours":
-      return `Faltam ${quote.hours - state.hours} h: custa ${quote.hours} h e restam ${state.hours} h.`;
     case null:
-      return quote.mode !== "foot" && !isBetter(quote, foot) ? `Sem vantagem: a pé também leva ${foot.hours} h.` : null;
+      return quote.mode !== "foot" && !isBetter(quote, foot) ? "Sem vantagem sobre ir a pé." : null;
     default:
       return "Indisponível agora.";
   }
@@ -56,7 +56,7 @@ function isBetter(quote: TravelQuote, foot: TravelQuote): boolean {
 function perkFor(quote: TravelQuote, foot: TravelQuote): string | null {
   if (quote.mode === "foot" || !isBetter(quote, foot)) return null;
   if (quote.hours < foot.hours) return quoteSavings(quote).join(" · ");
-  return "mesmo tempo, mas poupa a carga do sono";
+  return "poupa a carga do sono";
 }
 
 /** Todos os modos para ir de `from` a `to`, com cotação, motivo e vantagem. A pé é sempre o primeiro e o padrão. */
@@ -65,7 +65,9 @@ export function tripOptions(state: GameView, from: Place, to: Place): TripOption
   const options = travelModes.map((mode): TripOption => {
     const quote = mode === "foot" ? foot : travelQuote(state.player, state.weather, from, to, mode, undefined, state.news);
     const reason = reasonFor(quote, foot, state);
-    const actionable = quote.blocker === null && (mode === "foot" || isBetter(quote, foot));
+    // Faltar tempo não tira a opção: o jogador toca e as regras recusam sem gastar nada.
+    const open = quote.blocker === null || quote.blocker === "insufficient_hours";
+    const actionable = open && (mode === "foot" || isBetter(quote, foot));
     const action: Action =
       mode === "foot"
         ? { type: "Walk", to: to.id }
@@ -80,46 +82,46 @@ export function chosenOption(trip: TripOptions, mode: TravelMode): TripOption | 
   return trip.options.find((option) => option.mode === mode && option.actionable) ?? trip.options.find((option) => option.actionable);
 }
 
-/** Custo curto: “3 h”, “Ônibus · $8 · 2 h”, “Ônibus · bilhete · 2 h”, “Carro · 1 h”. */
+/** Custo curto, sem horas: “a pé”, “Ônibus · $8 · encurta o caminho”, “Carro · encurta o caminho”. */
 export function quoteLabel(quote: TravelQuote): string {
-  if (quote.mode === "foot") return `${quote.hours} h`;
+  if (quote.mode === "foot") return "a pé";
   const pay = quote.passUsed ? "passe" : quote.ticketUsed ? "bilhete" : quote.fare > 0 ? `$${quote.fare}` : "";
-  return [modeNames[quote.mode], pay, `${quote.hours} h`].filter(Boolean).join(" · ");
+  return [modeNames[quote.mode], pay, quote.modeSaved > 0 ? "encurta o caminho" : ""].filter(Boolean).join(" · ");
 }
 
-/** Texto falado do custo: modo, dinheiro e tempo (o mesmo valor que será cobrado). */
+/** Texto falado do custo: modo e dinheiro (o tempo não é dito). */
 export function quoteSpoken(quote: TravelQuote): string {
-  if (quote.sameBuilding) return `no mesmo prédio, sem custo de deslocamento, ${quote.hours} horas`;
+  if (quote.sameBuilding) return "no mesmo prédio, sem deslocamento";
   const how = quote.mode === "foot" ? "a pé" : quote.mode === "bus" ? "de ônibus" : "de carro";
   const pay = quote.passUsed ? ", com passe ativo, tarifa zero" : quote.ticketUsed ? ", com o bilhete pendente" : quote.fare > 0 ? `, ${quote.fare} moedas` : ", grátis";
-  return `${how}${pay}, ${quote.hours} horas`;
+  return `${how}${pay}${quote.modeSaved > 0 ? ", encurta o caminho" : ""}`;
 }
 
-/** Por que cada parte do tempo mudou: “−1 h pelo ônibus”, “−1 h pelo sono”. */
+/** O que encurta a viagem, sem número nem duração: “o ônibus encurta o caminho”, “o sono encurta”. */
 export function quoteSavings(quote: TravelQuote): string[] {
   const parts: string[] = [];
-  if (quote.modeSaved > 0) parts.push(`−${quote.modeSaved} h ${quote.mode === "bus" ? "pelo ônibus" : "pelo carro"}`);
-  if (quote.sleepSaved > 0) parts.push(`−${quote.sleepSaved} h pelo sono`);
+  if (quote.modeSaved > 0) parts.push(`${quote.mode === "bus" ? "o ônibus" : "o carro"} encurta o caminho`);
+  if (quote.sleepSaved > 0) parts.push("o sono encurta");
   return parts;
 }
 
-/** Nome acessível do botão que confirma a ida: a pé segue o texto de sempre; o resto diz modo, preço e tempo. */
+/** Nome acessível do botão que confirma a ida: a pé só o destino; o resto diz modo e preço. */
 export function goLabel(placeName: string, option: TripOption): string {
   const { quote } = option;
-  if (quote.sameBuilding) return `Ir para ${placeName}, pelo elevador, no mesmo prédio, ${quote.hours} h`;
-  if (quote.mode === "foot") return `Ir para ${placeName}, ${quote.hours} h`;
+  if (quote.sameBuilding) return `Ir para ${placeName}, pelo elevador, no mesmo prédio`;
+  if (quote.mode === "foot") return `Ir para ${placeName}`;
   return `${option.paid ? "Confirmar e ir" : "Ir"} para ${placeName}, ${quoteSpoken(quote)}`;
 }
 
-/** Texto visível do botão de confirmação (modo, preço e tempo à vista antes de qualquer cobrança). */
+/** Texto visível do botão de confirmação (modo e preço à vista antes de qualquer cobrança). */
 export function goText(option: TripOption): string {
   const { quote } = option;
-  if (quote.sameBuilding) return `Ir de elevador · ${quote.hours} h`;
-  if (quote.mode === "foot") return `Ir a pé · ${quote.hours} h`;
-  if (quote.passUsed) return `Ir de ônibus · passe ativo, $0 · ${quote.hours} h`;
-  if (quote.ticketUsed) return `Ir de ônibus · bilhete · ${quote.hours} h`;
-  if (quote.fare > 0) return `Pagar $${quote.fare} e ir de ônibus · ${quote.hours} h`;
-  return `Ir de carro · ${quote.hours} h`;
+  if (quote.sameBuilding) return "Ir de elevador";
+  if (quote.mode === "foot") return "Ir a pé";
+  if (quote.passUsed) return "Ir de ônibus · passe ativo, $0";
+  if (quote.ticketUsed) return "Ir de ônibus · bilhete";
+  if (quote.fare > 0) return `Pagar $${quote.fare} e ir de ônibus`;
+  return "Ir de carro";
 }
 
 /**
@@ -137,7 +139,7 @@ export function alternativesHint(trip: TripOptions): string | null {
 export interface GoThere {
   /** Há outra forma de ir que cabe e ajuda: o botão abre a escolha de viagem (a pé, ônibus, carro) em vez de andar. */
   readonly chooses: boolean;
-  /** Motivo de não poder ir a pé agora (e sem outra forma), ou `null`. */
+  /** Motivo de não poder ir a pé agora (e sem outra forma), ou `null`. Faltar tempo nunca é motivo: o jogador tenta. */
   readonly blocked: string | null;
   readonly text: string;
   readonly label: string;
@@ -150,36 +152,16 @@ export function goThere(trip: TripOptions | undefined, placeName: string): GoThe
   if (trip.alternatives) {
     return { chooses: true, blocked: null, text: "Ir pra lá · escolher como ir", label: `Ir pra lá, ${placeName}, escolher como ir` };
   }
+  const blocked = foot.quote.blocker === null || foot.quote.blocker === "insufficient_hours" ? null : foot.reason;
   if (foot.quote.sameBuilding) {
-    return {
-      chooses: false,
-      blocked: foot.quote.blocker === null ? null : foot.reason,
-      text: `Ir pra lá · elevador, ${foot.quote.hours} h`,
-      label: `Ir pra lá, ${placeName}, pelo elevador, no mesmo prédio, ${foot.quote.hours} horas`,
-    };
+    return { chooses: false, blocked, text: "Ir pra lá · elevador", label: `Ir pra lá, ${placeName}, pelo elevador, no mesmo prédio` };
   }
-  return {
-    chooses: false,
-    blocked: foot.quote.blocker === null ? null : foot.reason,
-    text: `Ir pra lá · ${foot.quote.hours} h`,
-    label: `Ir pra lá, ${placeName}, a pé, ${foot.quote.hours} horas`,
-  };
-}
-
-/**
- * Horas que faltam para ir a um destino quando nem a pé dá e nenhuma outra forma serve (0 quando dá para ir, ou quando há
- * outra forma que cabe: a escolha de viagem abre e cada modo explica o seu motivo). Vem da cotação, sem conta própria.
- */
-export function footShortfall(trip: TripOptions | undefined, hoursLeft: number): number {
-  const foot = trip?.options[0];
-  if (!trip || !foot || trip.alternatives || foot.quote.blocker !== "insufficient_hours") return 0;
-  return Math.max(0, foot.quote.hours - hoursLeft);
+  return { chooses: false, blocked, text: "Ir pra lá", label: `Ir pra lá, ${placeName}, a pé` };
 }
 
 /** A regra do bônus de sono nas viagens, em uma frase (escolha de viagem com bônus ativo). */
 export function sleepTravelRule(): string {
-  const hours = sleepLevels.simple.saving?.hours ?? 1;
-  return `Regra do sono: −${hours} h depois do modo, só se ainda restar mais de 1 h; nunca abaixo de 1 h, e gasta 1 carga apenas quando realmente poupa tempo.`;
+  return "Regra do sono: depois de dormir numa cama, o sono encurta algumas viagens; cada vez que encurta, gasta uma carga.";
 }
 
 export { busFare };

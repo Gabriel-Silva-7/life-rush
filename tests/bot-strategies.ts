@@ -3,7 +3,7 @@
 // conteúdo: mexer neles não invalida saves nem muda a partida solo.
 import balance from "../content/balance.json";
 import { botChoose, botChooseWeighted } from "../rules";
-import type { BotChoice, BotOptions, BotWeights, GameState } from "../rules";
+import type { BotChoice, BotOptions, BotWeights, GameState, PlayerState } from "../rules";
 
 interface StrategyBase {
   readonly id: string;
@@ -17,6 +17,12 @@ export interface AvailableStrategy extends StrategyBase {
   readonly profile?: string;
   /** Pesos base ×10 (dinheiro / saúde / educação / felicidade / estresse), quando a estratégia é só um perfil de peso. */
   readonly weights?: BotWeights;
+  /**
+   * Pesos do modo de trabalho (só estratégias do harness): quando `worksWhen` diz que o jogador precisa de dinheiro, a
+   * decisão usa estes pesos no lugar de `weights`.
+   */
+  readonly workWeights?: BotWeights;
+  readonly worksWhen?: (player: PlayerState) => boolean;
   readonly note: string;
 }
 
@@ -70,5 +76,6 @@ export function chooseFor(strategy: AvailableStrategy, state: GameState, options
     return botChoose(state, strategy.profile, options);
   }
   if (!strategy.weights) throw new Error(`Estratégia sem perfil nem pesos: ${strategy.id}`);
-  return botChooseWeighted(state, strategy.weights, { petProfile: strategy.id, ...options });
+  const working = strategy.workWeights && strategy.worksWhen?.(state.players[state.turn]);
+  return botChooseWeighted(state, working ? strategy.workWeights! : strategy.weights, { petProfile: strategy.id, ...options });
 }

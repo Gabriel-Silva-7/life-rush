@@ -7,7 +7,7 @@ import { App } from "../src/App";
 import scoring from "../content/scoring.json";
 import { newGame, objectiveDefs, possibleScore, scoreOf, setupSession, soloSeats, startSession, viewFor } from "../rules";
 import type { ObjectiveId } from "../rules";
-import { chooseFirstEvent, findEventDialog, endWeek, nextWeek } from "./ui";
+import { chooseFirstEvent, findEventDialog, endWeek, nextWeek, weekLeft } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -25,8 +25,8 @@ describe("fluxo da partida solo (cidade)", () => {
     const dialog = await findEventDialog();
     expect(within(dialog).getAllByRole("button").length).toBeGreaterThanOrEqual(2);
     expect(within(dialog).getByText(/Semana 1/)).toBeTruthy();
-    const before = hud(/Horas restantes/);
-    expect(before).toBe("60 h");
+    const before = weekLeft();
+    expect(before).toBe("30 h");
     await chooseFirstEvent(user);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getAllByRole("status").some((el) => /:/.test(el.textContent ?? ""))).toBe(true); // texto do que o evento fez
@@ -48,7 +48,7 @@ describe("fluxo da partida solo (cidade)", () => {
     expect(within(summary).getAllByText(/Desgaste/).length).toBe(4);
     await user.click(within(summary).getByRole("button", { name: "Continuar" }));
     await findEventDialog();
-    expect(hud(/Horas restantes/)).toMatch(/^(60|48|30) h$/);
+    expect(weekLeft()).toMatch(/^(60|48|30) h$/);
     expect(document.querySelector(".proto-stats dd")?.textContent).toBe("2");
   });
 
@@ -130,7 +130,7 @@ describe("fluxo da partida solo (cidade)", () => {
     expect(boards).toHaveLength(4);
     for (const board of boards) {
       expect(board.querySelectorAll(".sc-row")).toHaveLength(11);
-      expect(board.querySelector('[data-category="stress"]')?.textContent).toMatch(/^Estresse(0|−\d+) de −45$/);
+      expect(board.querySelector('[data-category="stress"]')?.textContent).toMatch(/^Estresse(0|−\d+) de −30$/);
       // Pet: os pontos do pet de cada um, com o selo do pet (ou nada) junto do nome da categoria.
       expect(board.querySelector('[data-category="pet"]')?.textContent).toMatch(/^Pet.* de 30$/);
     }
@@ -144,7 +144,7 @@ describe("fluxo da partida solo (cidade)", () => {
     await findEventDialog();
     expect(document.querySelector(".proto-stats dd")?.textContent).toBe("1");
     expect(hud(/^Mão:/)).toBe("120");
-    expect(hud(/Horas restantes/)).toBe("60 h");
+    expect(weekLeft()).toBe("30 h");
   });
 
   it("a mesma semente e as mesmas entradas repetem o resultado", async () => {

@@ -14,8 +14,9 @@ import {
 import type { CameraBounds, CameraView } from "../../viewkit/camera";
 import { FrameLoop, browserScheduler, lowerQuality, storeQuality, storedQuality } from "../../viewkit/frameLoop";
 import type { MapQuality } from "../../viewkit/frameLoop";
-import { CAMERA, MAP_LAYERS, MAP_SIZE, spriteBox, spritesOf } from "../../viewkit/mapStage";
+import { CAMERA, MAP_LAYERS, MAP_SIZE, SPRITES, spriteBox, spritesOf } from "../../viewkit/mapStage";
 import type { LayerId, MapSprite } from "../../viewkit/mapStage";
+import { lightNetwork } from "./ArtPicture";
 import "./mapstage.css";
 
 // Palco do mapa: todas as camadas num único contêiner, em pixels da imagem base. A câmera é um só `translate + scale`
@@ -101,8 +102,11 @@ interface MapStageProps {
   /** Folga embaixo do mapa (pixels de tela), para um destino subir acima de uma folha aberta. */
   readonly extraBottom?: number;
   readonly sprites?: readonly MapSprite[];
-  /** URL de cada arquivo de desenho (nome → URL). */
-  readonly spriteUrl?: (file: string) => string | undefined;
+  /**
+   * URL de cada arquivo de desenho na densidade pedida (nome → URL). O 1× vem primeiro; o 2× só é pedido quando a câmera
+   * mostra o desenho com mais pixels de tela do que o 1× tem.
+   */
+  readonly spriteUrl?: (file: string, level: SpriteLevel) => string | undefined;
   readonly onPointerDown?: (e: ReactPointerEvent<HTMLDivElement>) => void;
   /** Toque ou clique sem arrasto fora dos pins. */
   readonly onTapBackground?: () => void;
@@ -118,14 +122,49 @@ type Gesture =
   | { kind: "pan"; x: number; y: number; ox: number; oy: number; moved: boolean; touch: boolean; samples: { t: number; x: number; y: number }[] }
   | { kind: "pinch"; dist: number; mx: number; my: number; view: CameraView };
 
-function SpriteList({ sprites, url }: { sprites: readonly MapSprite[]; url?: (file: string) => string | undefined }) {
+export type SpriteLevel = 1 | 2;
+
+/** Folga para não trocar de arquivo por diferenças que não aparecem (a mesma da arte base). */
+const DENSE_SLACK = 1.05;
+
+/** O desenho pede o 2×? Largura na tela (já com zoom e DPR) maior que a largura natural do 1×, com folga. */
+export function spriteNeedsDense(mapWidth: number, scale: number, devicePixelRatio: number, naturalWidth: number): boolean {
+  if (naturalWidth <= 0 || mapWidth <= 0) return false;
+  return mapWidth * scale * devicePixelRatio > naturalWidth * DENSE_SLACK;
+}
+
+function SpriteList({
+  sprites,
+  url,
+  dense,
+  onNatural,
+}: {
+  sprites: readonly MapSprite[];
+  url?: (file: string, level: SpriteLevel) => string | undefined;
+  dense: ReadonlySet<string>;
+  onNatural: (id: string, width: number) => void;
+}) {
   return (
     <>
       {sprites.map((s) => {
-        const src = url?.(s.file);
+        const level: SpriteLevel = dense.has(s.id) ? 2 : 1;
+        const src = url?.(s.file, level);
         if (!src) return null;
         const box = spriteBox(s);
-        return <img key={s.id} className="map-sprite" data-sprite={s.id} src={src} alt="" draggable={false} style={{ left: box.left, top: box.top, width: box.width, height: box.height }} />;
+        return (
+          <img
+            key={s.id}
+            className="map-sprite"
+            data-sprite={s.id}
+            data-density={level}
+            src={src}
+            alt=""
+            decoding="async"
+            draggable={false}
+            onLoad={level === 1 ? (e) => onNatural(s.id, e.currentTarget.naturalWidth) : undefined}
+            style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+          />
+        );
       })}
     </>
   );
@@ -150,6 +189,36 @@ export const MapStage = forwardRef<MapStageHandle, MapStageProps>(function MapSt
   const dragged = useRef(false);
   const reduced = useRef(runtime.reducedMotion);
   reduced.current = runtime.reducedMotion;
+  // Desenhos que já trocaram para o 2× (não voltam), e a largura natural do 1× de cada um, lida quando ele carrega.
+  const [denseSprites, setDenseSprites] = useState<ReadonlySet<string>>(() => new Set());
+  const naturals = useRef(new Map<string, number>());
+  const upgrading = useRef(new Set<string>());
+  const spriteInfo = useRef({ sprites, spriteUrl });
+  spriteInfo.current = { sprites, spriteUrl };
+
+  // Com a câmera parada, os desenhos que a tela mostra maiores do que o 1× aguenta passam para o 2×. O 2× é baixado e
+  // decodificado antes da troca (sem piscar). Com economia de dados ou conexão lenta, tudo fica no 1×.
+  const upgradeSprites = (v: CameraView) => {
+    if (naturals.current.size === 0 || typeof window === "undefined" || lightNetwork()) return;
+    const dpr = window.devicePixelRatio || 1;
+    const { sprites: list = SPRITES, spriteUrl: url } = spriteInfo.current;
+    for (const s of list) {
+      const natural = naturals.current.get(s.id);
+      if (natural === undefined || upgrading.current.has(s.id) || !spriteNeedsDense(s.size[0], v.s, dpr, natural)) continue;
+      const x2 = url?.(s.file, 2);
+      if (!x2 || x2 === url?.(s.file, 1)) continue;
+      upgrading.current.add(s.id);
+      const pre = new Image();
+      pre.decoding = "async";
+      pre.src = x2;
+      pre
+        .decode()
+        .then(() => setDenseSprites((prev) => new Set(prev).add(s.id)))
+        .catch(() => upgrading.current.delete(s.id));
+    }
+  };
+  const upgradeRef = useRef(upgradeSprites);
+  upgradeRef.current = upgradeSprites;
 
   const rest = (v: CameraView) => snapView(v, typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
   const apply = (next: CameraView, moving: boolean) => {
@@ -163,6 +232,7 @@ export const MapStage = forwardRef<MapStageHandle, MapStageProps>(function MapSt
       else el.removeAttribute("data-moving");
     }
     for (const l of listeners.current) l(v);
+    if (!moving) upgradeRef.current(v);
   };
 
   const halt = () => {
@@ -392,7 +462,17 @@ export const MapStage = forwardRef<MapStageHandle, MapStageProps>(function MapSt
           if (layer.blend && content) style.mixBlendMode = layer.blend;
           return (
             <div key={layer.id} className="map-layer" data-layer={layer.id} style={style}>
-              {own.length > 0 && <SpriteList sprites={own} url={spriteUrl} />}
+              {own.length > 0 && (
+                <SpriteList
+                  sprites={own}
+                  url={spriteUrl}
+                  dense={denseSprites}
+                  onNatural={(id, w) => {
+                    naturals.current.set(id, w);
+                    upgradeRef.current(view.current);
+                  }}
+                />
+              )}
               {content}
             </div>
           );

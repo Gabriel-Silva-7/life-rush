@@ -67,7 +67,7 @@ describe("formato do save (só a partida solo)", () => {
     const text = encodeSave(session, 2)!;
     expect(JSON.parse(text)).toEqual({ saveVersion: SAVE_VERSION, contentVersion: session.game!.contentVersion, name: null, seenWeek: 2, session });
     expect(JSON.parse(encodeSave(session, 2, "  Antes   do aluguel ")!).name).toBe("Antes do aluguel");
-    expect(SAVE_VERSION).toBe(11);
+    expect(SAVE_VERSION).toBe(14);
     expect(encodeSave(setupSession(solo, 1), 0)).toBeNull();
   });
 

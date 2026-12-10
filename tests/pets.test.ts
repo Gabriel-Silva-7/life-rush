@@ -21,7 +21,7 @@ const ready = (placeId: string, fields: Partial<PlayerState> = {}, week = 2): Ga
 describe("pets: conteúdo", () => {
   it("quatro pets com preço, ração e um perk; a categoria Pet está ligada com teto 30", () => {
     expect(petIds).toEqual(["gato", "cachorro", "calopsita", "tartaruga"]);
-    expect(petIds.map((id) => [petById(id)!.price, petById(id)!.food])).toEqual([[180, 12], [240, 12], [160, 10], [90, 5]]);
+    expect(petIds.map((id) => [petById(id)!.price, petById(id)!.food])).toEqual([[90, 6], [120, 6], [80, 5], [60, 4]]);
     expect(scoring.categories.pet.active).toBe(true);
     expect(petPointsMax).toBe(30);
     expect(possibleScore).toBe(550);
@@ -36,9 +36,9 @@ describe("pets: compra", () => {
   it("no Shopping: 1 h e o preço, da mão; o pet chega feliz e a semana da compra já conta como cuidada", () => {
     const state = ready("shopping");
     const result = step(state, buy("gato"));
-    expect(result.events[0]).toMatchObject({ type: "ActionDone", pet: "gato", hours: 1, deltas: { money: -180 } });
+    expect(result.events[0]).toMatchObject({ type: "ActionDone", pet: "gato", hours: 1, deltas: { money: -90 } });
     expect(me(result.state).pet).toEqual(pet({ id: "gato", mood: 3, boughtWeek: 2, cared: true }));
-    expect(me(result.state).hours).toBe(59);
+    expect(me(result.state).hours).toBe(me(state).hours - 1);
   });
 
   it("um pet por vez: com pet, outra compra é recusada", () => {
@@ -53,7 +53,7 @@ describe("pets: compra", () => {
   });
 
   it("sem dinheiro em mão, fora do Shopping ou com a dívida no teto, não compra", () => {
-    expect(step(ready("shopping", { cash: 179 }), buy("gato")).events[0]).toMatchObject({ reason: "insufficient_money" });
+    expect(step(ready("shopping", { cash: 89 }), buy("gato")).events[0]).toMatchObject({ reason: "insufficient_money" });
     expect(step(ready("home"), buy("gato")).events[0]).toMatchObject({ reason: "wrong_place" });
     expect(step(ready("shopping", { debt: 200 }), buy("gato")).events[0]).toMatchObject({ reason: "debt_limit" });
   });
@@ -69,14 +69,14 @@ describe("pets: cuidado", () => {
   it("em casa: 1 h mais a ração do pet, da mão; uma vez por semana", () => {
     const state = ready("home", { pet: owning("gato") });
     const done = step(state, care);
-    expect(done.events[0]).toMatchObject({ type: "ActionDone", petCared: true, hours: 1, deltas: { money: -12 } });
+    expect(done.events[0]).toMatchObject({ type: "ActionDone", petCared: true, hours: 1, deltas: { money: -6 } });
     expect(me(done.state).pet.cared).toBe(true);
     expect(step(done.state, care).events[0]).toMatchObject({ reason: "pet_cared" });
   });
 
   it("a ração muda com o pet", () => {
     const done = step(ready("home", { pet: owning("tartaruga") }), care);
-    expect(done.events[0]).toMatchObject({ deltas: { money: -5 } });
+    expect(done.events[0]).toMatchObject({ deltas: { money: -4 } });
   });
 
   it("sem pet não há o que cuidar; fora de casa, não cuida", () => {
@@ -94,7 +94,7 @@ describe("pets: cuidado", () => {
   });
 
   it("sem a ração em mão, não cuida", () => {
-    expect(step(ready("home", { cash: 11, pet: owning("gato") }), care).events[0]).toMatchObject({ reason: "insufficient_money" });
+    expect(step(ready("home", { cash: 5, pet: owning("gato") }), care).events[0]).toMatchObject({ reason: "insufficient_money" });
   });
 
   it("a virada da semana libera o cuidado de novo", () => {
@@ -191,8 +191,8 @@ describe("pets: perks (só com humor 2 ou mais)", () => {
 
   it("cachorro: a 1ª viagem a pé da semana custa 1 h a menos, nunca menos de 1 h", () => {
     const state = ready("home", { pet: owning("cachorro") });
-    const first = step(state, { type: "Walk", to: "parque" });
-    const plain = step(ready("home"), { type: "Walk", to: "parque" });
+    const first = step(state, { type: "Walk", to: "universidade" });
+    const plain = step(ready("home"), { type: "Walk", to: "universidade" });
     const base = plain.events[0].type === "Walked" ? plain.events[0].hours : 0;
     expect(first.events[0]).toMatchObject({ type: "Walked", hours: base - 1, petSaved: 1 });
     expect(me(first.state).pet.footWalked).toBe(true);
@@ -225,14 +225,14 @@ describe("pets: bots", () => {
     expect(botPetChoice(null)).toBeNull();
   });
 
-  it("compram nas semanas 2 a 7, com $200 ou mais (mão + banco) e sem dívida", () => {
-    const player = { pet: pet(), cash: 200, bank: 0, debt: 0 };
+  it("compram nas semanas 2 a 8, com $110 ou mais (mão + banco) e sem dívida", () => {
+    const player = { pet: pet(), cash: 110, bank: 0, debt: 0 };
     expect(botWantsPet(player, 1)).toBe(false);
     expect(botWantsPet(player, 2)).toBe(true);
-    expect(botWantsPet(player, 7)).toBe(true);
-    expect(botWantsPet(player, 8)).toBe(false);
-    expect(botWantsPet({ ...player, cash: 199 }, 3)).toBe(false);
-    expect(botWantsPet({ ...player, cash: 120, bank: 80 }, 3)).toBe(true);
+    expect(botWantsPet(player, 8)).toBe(true);
+    expect(botWantsPet(player, 9)).toBe(false);
+    expect(botWantsPet({ ...player, cash: 109 }, 3)).toBe(false);
+    expect(botWantsPet({ ...player, cash: 60, bank: 50 }, 3)).toBe(true);
     expect(botWantsPet({ ...player, debt: 1 }, 3)).toBe(false);
     expect(botWantsPet({ ...player, pet: owning("gato") }, 3)).toBe(false);
   });

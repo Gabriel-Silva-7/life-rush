@@ -1,0 +1,62 @@
+{
+ "ator-onibus-sw": {
+  "tamanho": [
+   132,
+   102
+  ],
+  "ancora": [
+   0.5,
+   0.658
+  ]
+ },
+ "ator-onibus-nw": {
+  "tamanho": [
+   132,
+   102
+  ],
+  "ancora": [
+   0.5,
+   0.658
+  ]
+ },
+ "ator-carro-sw": {
+  "tamanho": [
+   97,
+   68
+  ],
+  "ancora": [
+   0.5,
+   0.614
+  ]
+ },
+ "ator-carro-nw": {
+  "tamanho": [
+   97,
+   69
+  ],
+  "ancora": [
+   0.5,
+   0.618
+  ]
+ },
+ "ator-taxi-sw": {
+  "tamanho": [
+   97,
+   68
+  ],
+  "ancora": [
+   0.5,
+   0.614
+  ]
+ },
+ "ator-taxi-nw": {
+  "tamanho": [
+   97,
+   69
+  ],
+  "ancora": [
+   0.5,
+   0.618
+  ]
+ }
+}

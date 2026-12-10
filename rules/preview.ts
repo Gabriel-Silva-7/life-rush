@@ -9,6 +9,8 @@ import { findOffer, offerCost } from "./catalog";
 import type { Offer } from "./catalog";
 import { applyChange, attributes, placeById } from "./core";
 import type { ChangeActor } from "./core";
+import { applyOption } from "./events";
+import type { EventOption } from "./events";
 import type { Actor } from "./engine";
 import { isFood, isMandatory } from "./engine";
 import { afterShift, jobById, shiftPay } from "./jobs";
@@ -20,7 +22,7 @@ import { rentPayable } from "./rent";
 import { fineBlocker, fineDef, insuranceBlocker, prankBlocker, prankById, prankCounter, prankInsurance, prankPrice } from "./sabotage";
 import { closedPlaceFor, spendCharge, travelQuote } from "./travel";
 import type { TravelQuote, TravelRefusal } from "./travel";
-import type { ActionRejection, Attribute, FineRejection, GameState, PrankRejection, TravelMode, WeatherId } from "./types";
+import type { ActionRejection, Attribute, Deltas, FineRejection, GameState, PrankRejection, TravelMode, WeatherId } from "./types";
 import type { GameView } from "./view";
 
 /** O que a prévia precisa saber de quem age (o estado completo ou a projeção da interface servem). */
@@ -115,6 +117,8 @@ export interface ActionPreview {
   readonly leisure: boolean;
   /** O turno desta ação dá a promoção. */
   readonly promotes: boolean;
+  /** Pagamento de um turno deste emprego antes e depois da promoção que este turno dá (`null` sem promoção). */
+  readonly promotion: { readonly before: number; readonly after: number } | null;
   /** Todos os requisitos que valem para esta ação, na ordem de recusa. */
   readonly requirements: readonly Requirement[];
   /** O primeiro requisito em falta (o que as regras diriam), ou `null` quando a ação vale. */
@@ -322,6 +326,7 @@ export function actionPreview(actor: PreviewActor, weather: WeatherId, offer: Of
   const fare = trip?.fare ?? 0;
   const job = offer.kind === "work" && arrived.job?.jobId === offer.job ? arrived.job : null;
   const income = (job ? shiftPay(job, offer.hours) : 0) + (offer.pay ?? 0);
+  const shift = job ? afterShift(job) : null;
 
   // Os mesmos efeitos, limites e ganhos reduzidos que a ação aplicaria (sem tocar no jogador de verdade).
   const effects = effectsFor(arrived, offer, news);
@@ -363,14 +368,15 @@ export function actionPreview(actor: PreviewActor, weather: WeatherId, offer: Of
     fridge: applied.deltas.fridge,
     meals: offer.meals,
     leisure: offer.leisure > 0,
-    promotes: job ? afterShift(job).promotedNow : false,
+    promotes: shift?.promotedNow ?? false,
+    promotion: job && shift?.promotedNow ? { before: shiftPay(job, offer.hours), after: shiftPay(shift.job, offer.hours) } : null,
     requirements,
     blocker: requirements.find((item) => !item.ok) ?? null,
     random: money.min !== money.max || changes.some((change) => change.delta.min !== change.delta.max),
   };
 }
 
-/** Prévia para o jogador da vez (`state.turn`), com o clima da semana. `null` quando a ação não existe. */
+/** Prévia para o jogador da vez (`state.turn`), com o clima, a semana e a manchete. `null` quando a ação não existe. */
 export function turnPreview(
   state: GameState,
   placeId: string,
@@ -379,7 +385,7 @@ export function turnPreview(
   options: PreviewOptions = {},
 ): ActionPreview | null {
   const offer = findOffer(placeId, actionId, jobId);
-  return offer ? actionPreview(state.players[state.turn], state.weather, offer, { news: state.news, ...options }) : null;
+  return offer ? actionPreview(state.players[state.turn], state.weather, offer, { week: state.week, news: state.news, ...options }) : null;
 }
 
 /**
@@ -409,6 +415,18 @@ export function prankPreview(state: GameState, attacker: number, target: number,
 /** Comprar o seguro de pegadinha. */
 export function insurancePreview(state: GameState, player: number): DecisionPreview {
   return { hours: prankInsurance.hours, cash: prankInsurance.price, bank: 0, debt: 0, stress: 0, blocker: insuranceBlocker(state, player) };
+}
+
+/** O que uma opção de evento faz com quem escolhe: horas gastas e as variações reais (com limites e ganhos reduzidos). */
+export interface OptionPreview {
+  readonly hours: number;
+  readonly deltas: Deltas;
+}
+
+/** Prévia de uma opção de evento: a mesma `applyOption` da regra, sem mudar nada. */
+export function optionPreview(player: PreviewActor, option: EventOption): OptionPreview {
+  const applied = applyOption(player, option);
+  return { hours: applied.hours, deltas: applied.deltas };
 }
 
 // ---------- as mesmas prévias a partir da projeção (online: o cliente só tem a `GameView`) ----------

@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`componente ActionPreview (snapshot) > ação com requisito cumprido (✅) e outro em falta (❌), vindo de outro lugar 1`] = `
+exports[`componente ActionPreview (snapshot) > ação com requisito em falta (❌), vindo de outro lugar; o tempo nunca vira requisito à vista 1`] = `
 <section
   aria-labelledby="ap-study-title"
   class="ap"
@@ -19,120 +19,32 @@ exports[`componente ActionPreview (snapshot) > ação com requisito cumprido (�
   >
     <span
       class="week-clock"
-      data-fit="ok"
       data-preview="action"
     >
-      <svg
-        aria-label="Restam 30 de 60 horas da semana. Prévia de Estudar: consome 7 horas (3 horas de caminhada e 4 horas de ação); sobrariam 23 horas."
+      <span
+        aria-label="A semana está começando. Prévia de Estudar: leva um tempo (caminhada e ação)."
+        class="wc-bar"
         role="img"
-        viewBox="0 0 100 100"
       >
-        <defs>
-          <pattern
-            height="7"
-            id="_r_0_"
-            patternTransform="rotate(45)"
-            patternUnits="userSpaceOnUse"
-            width="7"
-          >
-            <rect
-              class="wc-hatch-bg"
-              height="7"
-              width="7"
-            />
-            <rect
-              class="wc-hatch-bar"
-              height="7"
-              width="3"
-            />
-          </pattern>
-        </defs>
-        <circle
-          class="wc-face"
-          cx="50"
-          cy="50"
-          r="46"
-        />
-        <path
+        <span
           class="wc-slice"
-          d="M50 50L50 4A46 46 0 0 1 50 96Z"
-          data-hours="30"
-          data-slice="spent"
-        />
-        <path
-          class="wc-slice"
-          d="M50 50L50 96A46 46 0 0 1 35.79 93.75Z"
-          data-hours="3"
+          data-hours="2"
           data-slice="walk"
-          fill="url(#_r_0_)"
+          style="width: 6.666666666666667%;"
         />
-        <path
+        <span
           class="wc-slice"
-          d="M50 50L35.79 93.75A46 46 0 0 1 19.22 84.18Z"
-          data-hours="4"
+          data-hours="3"
           data-slice="action"
+          style="width: 10%;"
         />
-        <path
+        <span
           class="wc-slice"
-          d="M50 50L19.22 84.18A46 46 0 0 1 50 4Z"
-          data-hours="23"
+          data-hours="25"
           data-slice="left"
+          style="width: 83.33333333333334%;"
         />
-        <line
-          class="wc-tick"
-          transform="rotate(0 50 50)"
-          x1="50"
-          x2="50"
-          y1="6"
-          y2="15"
-        />
-        <line
-          class="wc-tick"
-          transform="rotate(60 50 50)"
-          x1="50"
-          x2="50"
-          y1="6"
-          y2="15"
-        />
-        <line
-          class="wc-tick"
-          transform="rotate(120 50 50)"
-          x1="50"
-          x2="50"
-          y1="6"
-          y2="15"
-        />
-        <line
-          class="wc-tick"
-          transform="rotate(180 50 50)"
-          x1="50"
-          x2="50"
-          y1="6"
-          y2="15"
-        />
-        <line
-          class="wc-tick"
-          transform="rotate(240 50 50)"
-          x1="50"
-          x2="50"
-          y1="6"
-          y2="15"
-        />
-        <line
-          class="wc-tick"
-          transform="rotate(300 50 50)"
-          x1="50"
-          x2="50"
-          y1="6"
-          y2="15"
-        />
-        <circle
-          class="wc-rim"
-          cx="50"
-          cy="50"
-          r="46"
-        />
-      </svg>
+      </span>
     </span>
     <dl
       class="ap-numbers"
@@ -144,12 +56,7 @@ exports[`componente ActionPreview (snapshot) > ação com requisito cumprido (�
           Tempo
         </dt>
         <dd>
-          3 h de caminhada + 4 h
-          <small>
-             · restam 
-            30
-             h
-          </small>
+          leva um tempo · caminhada + ação
         </dd>
       </div>
       <div
@@ -160,7 +67,7 @@ exports[`componente ActionPreview (snapshot) > ação com requisito cumprido (�
           Dinheiro
         </dt>
         <dd>
-          paga $20
+          paga $10
         </dd>
       </div>
     </dl>
@@ -193,12 +100,12 @@ exports[`componente ActionPreview (snapshot) > ação com requisito cumprido (�
       <span
         aria-hidden="true"
       >
-        ▲ +6 Estresse
+        ▲ +4 Estresse
       </span>
       <span
         class="sr-only"
       >
-        Estresse sobe 6
+        Estresse sobe 4
       </span>
     </li>
   </ul>
@@ -218,27 +125,7 @@ exports[`componente ActionPreview (snapshot) > ação com requisito cumprido (�
         ❌
       </span>
       <span>
-        Falta: $20 em mão (você tem $5, faltam $15)
-      </span>
-    </li>
-    <li
-      class="ap-req"
-      data-ok="true"
-      data-req="hours"
-    >
-      <span
-        aria-hidden="true"
-        class="ap-req-mark"
-      >
-        ✅
-      </span>
-      <span
-        class="sr-only"
-      >
-        Cumprido: 
-      </span>
-      <span>
-        7 h livres (restam 30 h)
+        Falta: $10 em mão (você tem $5, faltam $5)
       </span>
     </li>
   </ul>
@@ -263,107 +150,26 @@ exports[`componente ActionPreview (snapshot) > vaga sem exigência, tudo cumprid
   >
     <span
       class="week-clock"
-      data-fit="ok"
       data-preview="action"
     >
-      <svg
-        aria-label="Restam 60 de 60 horas da semana. Prévia de Atendente: consome 1 hora; sobrariam 59 horas."
+      <span
+        aria-label="A semana está começando. Prévia de Atendente: leva um tempo."
+        class="wc-bar"
         role="img"
-        viewBox="0 0 100 100"
       >
-        <defs>
-          <pattern
-            height="7"
-            id="_r_1_"
-            patternTransform="rotate(45)"
-            patternUnits="userSpaceOnUse"
-            width="7"
-          >
-            <rect
-              class="wc-hatch-bg"
-              height="7"
-              width="7"
-            />
-            <rect
-              class="wc-hatch-bar"
-              height="7"
-              width="3"
-            />
-          </pattern>
-        </defs>
-        <circle
-          class="wc-face"
-          cx="50"
-          cy="50"
-          r="46"
-        />
-        <path
+        <span
           class="wc-slice"
-          d="M50 50L50 4A46 46 0 0 1 54.81 4.25Z"
           data-hours="1"
           data-slice="action"
+          style="width: 3.3333333333333335%;"
         />
-        <path
+        <span
           class="wc-slice"
-          d="M50 50L54.81 4.25A46 46 0 1 1 50 4Z"
-          data-hours="59"
+          data-hours="29"
           data-slice="left"
+          style="width: 96.66666666666667%;"
         />
-        <line
-          class="wc-tick"
-          transform="rotate(0 50 50)"
-          x1="50"
-          x2="50"
-          y1="6"
-          y2="15"
-        />
-        <line
-          class="wc-tick"
-          transform="rotate(60 50 50)"
-          x1="50"
-          x2="50"
-          y1="6"
-          y2="15"
-        />
-        <line
-          class="wc-tick"
-          transform="rotate(120 50 50)"
-          x1="50"
-          x2="50"
-          y1="6"
-          y2="15"
-        />
-        <line
-          class="wc-tick"
-          transform="rotate(180 50 50)"
-          x1="50"
-          x2="50"
-          y1="6"
-          y2="15"
-        />
-        <line
-          class="wc-tick"
-          transform="rotate(240 50 50)"
-          x1="50"
-          x2="50"
-          y1="6"
-          y2="15"
-        />
-        <line
-          class="wc-tick"
-          transform="rotate(300 50 50)"
-          x1="50"
-          x2="50"
-          y1="6"
-          y2="15"
-        />
-        <circle
-          class="wc-rim"
-          cx="50"
-          cy="50"
-          r="46"
-        />
-      </svg>
+      </span>
     </span>
     <dl
       class="ap-numbers"
@@ -375,12 +181,7 @@ exports[`componente ActionPreview (snapshot) > vaga sem exigência, tudo cumprid
           Tempo
         </dt>
         <dd>
-          1 h
-          <small>
-             · restam 
-            60
-             h
-          </small>
+          leva um tempo
         </dd>
       </div>
       <div
@@ -418,26 +219,6 @@ exports[`componente ActionPreview (snapshot) > vaga sem exigência, tudo cumprid
       </span>
       <span>
         Sem exigência: qualquer pessoa pode se candidatar
-      </span>
-    </li>
-    <li
-      class="ap-req"
-      data-ok="true"
-      data-req="hours"
-    >
-      <span
-        aria-hidden="true"
-        class="ap-req-mark"
-      >
-        ✅
-      </span>
-      <span
-        class="sr-only"
-      >
-        Cumprido: 
-      </span>
-      <span>
-        1 h livres (restam 60 h)
       </span>
     </li>
   </ul>

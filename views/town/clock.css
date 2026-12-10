@@ -1,118 +1,74 @@
-/* Relógio da semana: pizza das horas (gastas, restantes e a prévia de uma ação). Cores sempre acompanhadas de forma:
-   a caminhada é listrada, a ação é cheia e o "não cabe" ganha borda tracejada e texto. */
+/* Barra da semana, sem número: o tempo já gasto apagado, o que sobra em verde (âmbar nos últimos 20%), a prévia de uma
+   ação logo depois do gasto (a caminhada listrada, a ação cheia) e, depois de esgotamento ou internação, o começo da
+   barra bloqueado (listras escuras). Cores sempre com forma: listras e bordas distinguem os trechos. */
 
 .week-clock {
-  --wc-size: 62px;
+  --wc-width: 140px;
+  --wc-height: 16px;
   position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: var(--wc-size);
-  height: var(--wc-size);
+  display: inline-flex;
+  align-items: center;
+  width: var(--wc-width);
   flex: none;
   vertical-align: middle;
 }
 
-.week-clock > svg {
-  grid-area: 1 / 1;
+.wc-bar {
+  display: flex;
   width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.wc-face {
-  fill: #efe6cf;
-}
-
-.wc-rim {
-  fill: none;
-  stroke: var(--ink, #3b2a20);
-  stroke-width: 5;
-}
-
-.wc-tick {
-  stroke: var(--ink, #3b2a20);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  opacity: 0.45;
+  height: var(--wc-height);
+  overflow: hidden;
+  border: 2.5px solid var(--ink, #3b2a20);
+  border-radius: 999px;
+  background: #efe6cf;
 }
 
 .wc-slice {
-  stroke: var(--ink, #3b2a20);
-  stroke-width: 1.4;
-  stroke-linejoin: round;
+  height: 100%;
+  flex: none;
+}
+
+.wc-slice + .wc-slice {
+  box-shadow: inset 1.5px 0 0 rgba(59, 42, 32, 0.35);
+}
+
+.wc-slice[data-slice="blocked"] {
+  background: repeating-linear-gradient(135deg, #8a7a66 0 4px, #5f5040 4px 8px);
 }
 
 .wc-slice[data-slice="spent"] {
-  fill: #d4c4a0;
-  stroke-opacity: 0.35;
+  background: #d4c4a0;
 }
 
 .wc-slice[data-slice="left"] {
-  fill: #5cc489;
-  stroke-opacity: 0.35;
+  background: #5cc489;
+}
+
+.week-clock[data-low="true"] .wc-slice[data-slice="left"] {
+  background: #f2a63b;
 }
 
 .wc-slice[data-slice="action"] {
-  fill: #e8664f;
-  stroke-width: 2.8;
+  background: #e8664f;
 }
 
 .wc-slice[data-slice="walk"] {
-  stroke-width: 2.8;
-}
-
-.wc-hatch-bg {
-  fill: #f6c84c;
-}
-
-.wc-hatch-bar {
-  fill: #c98a1c;
+  background: repeating-linear-gradient(135deg, #f6c84c 0 4px, #c98a1c 4px 7px);
 }
 
 /* A prévia aparece com um pulso curto; quem pede menos movimento a recebe parada. */
 .wc-slice[data-slice="walk"],
 .wc-slice[data-slice="action"] {
-  transform-origin: 50px 50px;
   animation: wc-pop 0.18s ease-out;
 }
 
 @keyframes wc-pop {
   from {
     opacity: 0.2;
-    transform: scale(0.94);
   }
   to {
     opacity: 1;
-    transform: scale(1);
   }
-}
-
-/* Não cabe: a borda fica tracejada e vermelha (e o texto diz quantas horas faltam). */
-.week-clock[data-fit="short"] .wc-rim {
-  stroke: #b8382a;
-  stroke-dasharray: 9 5;
-}
-
-.week-clock[data-fit="short"] .wc-slice[data-slice="action"] {
-  fill: #b8382a;
-}
-
-/* Número no miolo: só as horas que restam. */
-.wc-num {
-  position: relative;
-  grid-area: 1 / 1;
-  display: grid;
-  place-items: center;
-  min-width: 42%;
-  height: 31%;
-  padding: 0 3px;
-  border: 2px solid var(--ink, #3b2a20);
-  border-radius: 999px;
-  background: var(--sand, #fff1cc);
-  color: var(--ink, #3b2a20);
-  font: 600 10.5px/1 var(--font-display, system-ui, sans-serif);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* Etiqueta da prévia. No HUD ela flutua sob o relógio (`.wc-slot`), sem ocupar linha: o cartão não muda de tamanho. */
@@ -154,12 +110,7 @@
   box-shadow: 0 3px 8px rgba(59, 42, 32, 0.3);
 }
 
-.wc-note[data-fit="short"] {
-  border-style: dashed;
-  background: #ffd2c8;
-}
-
-/* Menu do lugar: o relógio (a barra do HUD fica sob a cortina) com a etiqueta da prévia ao lado; sem prévia, diz as horas. */
+/* Menu do lugar: a barra da semana (a do HUD fica sob a cortina) com a etiqueta da prévia ao lado; sem prévia, diz em que ponto da semana o jogador está. */
 .pm-clock {
   display: flex;
   align-items: center;
@@ -171,7 +122,7 @@
 }
 
 .pm-clock .week-clock {
-  --wc-size: 48px;
+  --wc-width: 120px;
 }
 
 .pm-hours-note {
@@ -190,12 +141,8 @@
 }
 
 @media (max-width: 640px) {
-  .town-status .week-clock {
-    --wc-size: 54px;
-  }
-
-  .wc-num {
-    font-size: 10px;
+  .week-clock {
+    --wc-width: 104px;
   }
 }
 

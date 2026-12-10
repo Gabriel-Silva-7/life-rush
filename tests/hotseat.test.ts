@@ -329,14 +329,15 @@ describe("turnos e passagem", () => {
 });
 
 describe("privacidade", () => {
-  it("a tela de passagem não carrega nada do estado: só o nome de quem recebe (também o 4º humano)", () => {
+  it("a tela de passagem não carrega nada do estado: só o nome e o retrato (público) de quem recebe (também o 4º humano)", () => {
     const session = begin([0, 1, 2, 3], 13);
-    expect(screenOf(session)).toEqual({ kind: "pass", reason: "start", to: { index: 0, name: "Jogador 1" } });
+    const face = (index: number) => game(session).players[index].portraitId;
+    expect(screenOf(session)).toEqual({ kind: "pass", reason: "start", to: { index: 0, name: "Jogador 1", portraitId: face(0) } });
     let current = acceptHandoff(session).session;
     for (let turn = 1; turn <= 3; turn++) {
       current = playTurn(current).session;
       const screen = screenOf(current);
-      expect(screen).toEqual({ kind: "pass", reason: "turn", to: { index: turn, name: `Jogador ${turn + 1}` } });
+      expect(screen).toEqual({ kind: "pass", reason: "turn", to: { index: turn, name: `Jogador ${turn + 1}`, portraitId: face(turn) } });
       const text = JSON.stringify(screen);
       for (const player of game(current).players) {
         expect(text).not.toContain(player.objective.id);

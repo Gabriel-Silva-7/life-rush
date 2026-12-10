@@ -343,3 +343,31 @@
   margin-left: auto;
   flex: none;
 }
+
+/* Retrato redondo do lugar (o mesmo que o jogador terá na partida) e o retrato grande da passagem de aparelho. */
+.hs-seat legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hs-seat-portrait {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+
+.hs-seat-portrait img,
+.hs-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hs-portrait.portrait {
+  width: 120px;
+  height: 120px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}

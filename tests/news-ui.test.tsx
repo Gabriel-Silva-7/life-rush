@@ -8,7 +8,7 @@ import { effectTextOf, headlineById, newGame, viewFor } from "../rules";
 import { TownHud } from "../views/town/TownHud";
 import { SummaryPanel } from "../views/flow/Flow";
 import { at, endWeek as closeWeek, fresh } from "./helpers";
-import { chooseFirstEvent, chooseFirstRole, endWeek } from "./ui";
+import { chooseFirstEvent, chooseFirstRole, endWeek, weekLeft } from "./ui";
 
 afterEach(cleanup);
 vi.setConfig({ testTimeout: 60_000 });
@@ -35,7 +35,7 @@ describe("A Gazeta do Corre na interface", () => {
     // o cartão vem antes das escolhas do evento
     const choices = dialog.querySelector(".fl-choices")!;
     expect(card.compareDocumentPosition(choices) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByLabelText("Horas restantes").textContent).toBe("60 h");
+    expect(weekLeft()).toBe("30 h");
     // o selo do HUD acompanha a semana
     expect(document.querySelector(`.ts-news [data-news="${news}"]`)).not.toBeNull();
 

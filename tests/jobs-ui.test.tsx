@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { weekLeft } from "./ui";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -17,8 +18,7 @@ afterEach(() => {
 });
 vi.setConfig({ testTimeout: 30_000 });
 
-const hud = (label: RegExp) => screen.getByLabelText(label).textContent;
-const hours = () => hud(/Horas restantes/);
+const hours = () => weekLeft();
 const dialog = () => screen.getByRole("dialog");
 const menuTitle = () => within(dialog()).getByRole("heading", { level: 3 }).textContent;
 const offerCard = (job: string) => dialog().querySelector<HTMLElement>(`.pm-offer[data-action="apply_job"][data-job="${job}"]`)!;
@@ -34,6 +34,8 @@ const chooser = () => screen.queryByRole("group", { name: /^Como ir para/ });
 async function inAgency(fields: Partial<PlayerState> = {}) {
   const user = userEvent.setup();
   render(<App search="" seed={1} initialState={at(fresh(1), "agencia", fields)} animate={false} />);
+  // O mapa (carregado sob demanda) já está na tela, como para quem joga.
+  await screen.findByRole("button", { name: /^Agência de empregos, / }, { timeout: 10_000 });
   await user.click(await screen.findByRole("button", { name: "Menu de Agência de empregos" }, { timeout: 10_000 }));
   return user;
 }
@@ -46,7 +48,7 @@ describe("vagas da Agência", () => {
       const title = within(offerCard(job.id)).getByRole("heading", { level: 4 }).textContent;
       expect(title).toBe(jobListing(job, townLabelOf));
     }
-    expect(within(offerCard("atendente")).getByRole("heading", { level: 4 }).textContent).toBe(`Atendente · Lanchonete · $5/h · turno de ${shiftHours} h`);
+    expect(within(offerCard("atendente")).getByRole("heading", { level: 4 }).textContent).toBe(`Atendente · Lanchonete · $${9 * shiftHours} por turno`);
   });
 
   it("requisito cumprido ou faltando: ícone e texto (não só cor), com o que falta dito por extenso", async () => {
@@ -86,43 +88,35 @@ describe("contratação e “Ir pra lá”", () => {
     const user = await inAgency();
     await user.click(within(offerCard("atendente")).getByRole("button", { name: /^Candidatar-se: Atendente/ }));
     expect(within(dialog()).getByRole("status").textContent).toMatch(/Contratado como Atendente! Trabalhe na Lanchonete\./);
-    expect(hours()).toBe("59 h");
+    expect(hours()).toBe("29 h");
 
     const go = within(dialog()).getByRole("button", { name: /^Ir pra lá, Lanchonete/ });
-    const cost = Number(/Ir pra lá · (\d+) h/.exec(go.textContent ?? "")?.[1]);
-    expect(cost).toBeGreaterThan(0);
+    expect(go.textContent).toBe("Ir pra lá");
     // Nada de teletransporte: o boneco só chega gastando as horas da viagem.
-    expect(hours()).toBe("59 h");
+    expect(hours()).toBe("29 h");
     await user.click(go);
-    expect(hours()).toBe(`${59 - cost} h`);
+    expect(hours()).toBe("28 h");
     expect(menuTitle()).toBe("Lanchonete");
   });
 
-  it("com carro (outra forma de ir que ajuda), “Ir pra lá” abre a escolha a pé/ônibus/carro e nada é cobrado até confirmar", async () => {
+  it("com carro, mas num trecho de 1 h (Agência → Lanchonete), o carro não ajuda: “Ir pra lá” vai a pé direto", async () => {
+    // Com a reescala de 30 h, da Agência (zona do meio) todo destino fica a 1 h: nenhum trecho dali tem escolha de modo.
     const user = await inAgency({ transport: { car: true, ticket: false, pass: 0 } });
     await user.click(within(offerCard("atendente")).getByRole("button", { name: /^Candidatar-se: Atendente/ }));
-    const go = within(dialog()).getByRole("button", { name: "Ir pra lá, Lanchonete, escolher como ir" });
-    expect(go.textContent).toBe("Ir pra lá · escolher como ir");
+    const go = within(dialog()).getByRole("button", { name: /^Ir pra lá, Lanchonete, a pé/ });
+    expect(go.textContent).toBe("Ir pra lá");
+    expect(hours()).toBe("29 h");
     await user.click(go);
-    expect(screen.queryByRole("dialog", { name: /Agência/ })).toBeNull();
-    const box = chooser()!;
-    expect(box).toBeTruthy();
-    expect(within(box).getByRole("radio", { name: /A pé/ })).toBeTruthy();
-    expect(within(box).getByRole("radio", { name: /Carro/ })).toBeTruthy();
-    expect(hours()).toBe("59 h");
-    await user.click(within(box).getByRole("button", { name: /^Ir para Lanchonete/ }));
+    expect(chooser()).toBeNull();
     expect(menuTitle()).toBe("Lanchonete");
-    expect(Number.parseInt(hours() ?? "", 10)).toBeLessThan(59);
+    expect(hours()).toBe("28 h");
   });
 
-  it("sem horas para a viagem o botão fica inativo e explica", async () => {
-    const user = await inAgency({ hours: 2 });
+  it("candidatar-se com a última hora encerra a semana sozinha (semana cheia)", async () => {
+    const user = await inAgency({ hours: 1 });
     await user.click(within(offerCard("atendente")).getByRole("button", { name: /^Candidatar-se: Atendente/ }));
-    const go = within(dialog()).getByRole("button", { name: /^Ir pra lá, Lanchonete/ });
-    expect(go.getAttribute("aria-disabled")).toBe("true");
-    expect(within(dialog()).getByText(/Faltam \d+ h/)).toBeTruthy();
-    await user.click(go);
-    expect(menuTitle()).toBe("Agência de empregos");
+    // a semana encerra na hora: o resumo da semana já abre com o aviso
+    expect(document.body.textContent).toContain("Semana cheia");
   });
 
   it("a vaga atual aparece como “Seu emprego”, com o lugar para trabalhar", async () => {
@@ -141,17 +135,17 @@ describe("trocar de emprego pede confirmação", () => {
     await user.click(within(offerCard("atendente")).getByRole("button", { name: /^Candidatar-se: Atendente/ }));
     const ask = within(dialog()).getByRole("group", { name: "Confirmar troca de emprego" });
     expect(ask.textContent).toContain("Você vai largar o emprego de Repositor e perder o progresso para a promoção. Continuar?");
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
     expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "Cancelar" }));
 
     await user.click(within(ask).getByRole("button", { name: "Cancelar" }));
     expect(within(dialog()).queryByRole("group", { name: "Confirmar troca de emprego" })).toBeNull();
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
     expect(within(dialog()).getByRole("status").textContent).toBe("");
 
     await user.click(within(offerCard("atendente")).getByRole("button", { name: /^Candidatar-se: Atendente/ }));
     await user.click(within(dialog()).getByRole("button", { name: "Continuar" }));
-    expect(hours()).toBe("59 h");
+    expect(hours()).toBe("29 h");
     expect(within(dialog()).getByRole("status").textContent).toMatch(/Contratado como Atendente!/);
     expect(within(offerCard("repositor")).getByRole("button", { name: /^Candidatar-se: Repositor/ })).toBeTruthy();
     expect(within(offerCard("atendente")).getByRole("button", { name: /seu emprego atual/ })).toBeTruthy();
@@ -163,7 +157,7 @@ describe("trocar de emprego pede confirmação", () => {
     await user.keyboard("{Escape}");
     expect(within(dialog()).queryByRole("group", { name: "Confirmar troca de emprego" })).toBeNull();
     expect(menuTitle()).toBe("Agência de empregos");
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
   });
 
   it("promovido: o aviso também diz que o aumento se perde", async () => {
@@ -176,11 +170,11 @@ describe("trocar de emprego pede confirmação", () => {
     const user = await inAgency({ education: 0 });
     await user.click(within(offerCard("atendente")).getByRole("button", { name: /^Candidatar-se: Atendente/ }));
     expect(within(dialog()).queryByRole("group", { name: "Confirmar troca de emprego" })).toBeNull();
-    expect(hours()).toBe("59 h");
+    expect(hours()).toBe("29 h");
     await user.click(applyButton("instrutor"));
     expect(within(dialog()).queryByRole("group", { name: "Confirmar troca de emprego" })).toBeNull();
     // Indisponível: o clique não chega às regras (sem “Nada mudou”); o motivo já estava na linha e a prévia abre.
-    expect(hours()).toBe("59 h");
+    expect(hours()).toBe("29 h");
     expect(within(dialog()).getByRole("status").textContent).not.toMatch(/Nada mudou/);
     expect(offerCard("instrutor").querySelector(".pm-reason")?.textContent).toBe("Precisa de Educação 20; a sua é 0.");
     expect(offerCard("instrutor").querySelector('.ap-req[data-req="education"]')?.textContent).toMatch(/Falta: Educação 20/);

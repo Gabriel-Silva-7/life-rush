@@ -12,7 +12,7 @@ import { NewsBadge } from "../flow/Gazeta";
 import type { HudScore, ScoredStat } from "../../viewkit/scoreHud";
 import { EffectIcon, JobIcon } from "./effects";
 import "./hud.css";
-import { PlayerPortrait } from "./PlayerPortrait";
+import { Portrait } from "./Portrait";
 import { StatIcon, TransportIcon } from "./icons";
 import { playerColor, townLabelOf } from "../../viewkit/town";
 import { statRule } from "../../viewkit/hudCorners";
@@ -65,7 +65,7 @@ const BARS: readonly { key: "health" | "education" | "happiness" | "stress"; ico
  * mini-barra tem o seu detalhe curto. `score` vem pronto (`hudScoreOf`): sem ele, o HUD não mostra pontos. Só lê o
  * estado.
  */
-export function TownHud({ state, outfit, cost, playerName, trailing, score = null }: { state: GameView; outfit: Outfit; cost: number | null; playerName?: string; trailing?: ReactNode; preview?: HoursPreview | null; score?: HudScore | null }) {
+export function TownHud({ state, cost, playerName, ownTurn = false, trailing, score = null }: { state: GameView; outfit: Outfit; cost: number | null; playerName?: string; ownTurn?: boolean; trailing?: ReactNode; preview?: HoursPreview | null; score?: HudScore | null }) {
   const { player } = state;
   const max = balance.limits.attribute.max;
   const job = jobStatus(player.job);
@@ -79,7 +79,8 @@ export function TownHud({ state, outfit, cost, playerName, trailing, score = nul
   const hasGear = fridgeHere || player.transport.car || player.transport.ticket || player.transport.pass > 0 || player.restBonus !== null;
   const placeName = townLabelOf(state.placeId) ?? state.placeId;
   const rent = score ? score.rent : rentBadge(player);
-  const name = state.players[state.viewer]?.name ?? playerName ?? "Você";
+  const me = state.players[state.viewer];
+  const name = me?.name ?? playerName ?? "Você";
   const fichaId = useId();
   // Ficha aberta por toque ou clique (fica até fechar). O passar do mouse e o foco abrem só pelo CSS.
   const [open, setOpen] = useState(false);
@@ -106,11 +107,13 @@ export function TownHud({ state, outfit, cost, playerName, trailing, score = nul
       <div className="hud-card">
         <button type="button" className="hud-who" aria-expanded={open} aria-controls={fichaId} aria-label={`Ficha de ${name}${score ? `: ${score.standing.text}, ${score.total} pontos` : ""}`} onClick={() => setOpen((o) => !o)}>
           <span className="hud-portrait">
-            <PlayerPortrait outfit={outfit} decorative />
+            <Portrait id={me?.portraitId} />
             {score && <span className="hud-rank" data-rank={score.standing.rank} aria-hidden="true">{score.standing.rank}º</span>}
           </span>
           <span className="hud-name">{name}</span>
         </button>
+        {/* Online (cada um no seu aparelho): a vez é deste jogador. */}
+        {ownTurn && <p className="hud-turn-chip">Sua vez</p>}
         <button type="button" className="hud-money" aria-label={`Dinheiro na mão: ${player.cash}`} aria-controls={fichaId} onClick={() => setOpen((o) => !o)}>
           <HudIcon name="dinheiro" size={18} />
           <span aria-hidden="true">{player.cash}</span>
@@ -149,14 +152,14 @@ export function TownHud({ state, outfit, cost, playerName, trailing, score = nul
         </button>
         <div className="hud-ficha-head">
           <span className="hud-portrait hud-portrait-big" aria-hidden="true">
-            <PlayerPortrait outfit={outfit} decorative />
+            <Portrait id={me?.portraitId} size="g" />
             {score && <span className="hud-rank">{score.standing.rank}º</span>}
           </span>
           <strong className="hud-ficha-name">{name}</strong>
         </div>
       <div className="town-status-info">
         <h1>Life Rush</h1>
-        {playerName && <p className="ts-turn">Vez de <strong>{playerName}</strong></p>}
+        {!ownTurn && playerName && <p className="ts-turn">Vez de <strong>{playerName}</strong></p>}
         <div className="hud-ficha-top">
           {score ? (
             <p className="ts-chip ts-standing" data-rank={score.standing.rank} aria-label={`Sua posição: ${score.standing.text}. Você tem ${score.total} pontos`}>
@@ -222,10 +225,10 @@ export function TownHud({ state, outfit, cost, playerName, trailing, score = nul
           )}
           <dl className="hud-extra-stats">
             {state.weatherExtra > 0 && (
-              <div className="ts-weather"><dt className="sr-only">Clima</dt><dd data-weather={state.weather} aria-label={`Clima: ${weatherText(state.weather, state.weatherExtra)}`}>Chuva +{state.weatherExtra} h</dd></div>
+              <div className="ts-weather"><dt className="sr-only">Clima</dt><dd data-weather={state.weather} aria-label={`Clima: ${weatherText(state.weather, state.weatherExtra)}`}>Chuva</dd></div>
             )}
             <NewsBadge news={state.news} />
-            {cost !== null && <div className="proto-cost-row"><dt className="sr-only">Custo</dt><dd className="proto-cost" aria-label={`Custo da caminhada: ${cost} horas`}>−{cost} h</dd></div>}
+
           </dl>
           {rent && (
             <ul className="ts-week" aria-label="Nesta semana">
@@ -267,7 +270,7 @@ export function TownHud({ state, outfit, cost, playerName, trailing, score = nul
               {player.restBonus && (
                 <li className="ts-meter ts-sleep" data-stat="sleep" aria-label={restStatus(player) ?? undefined}>
                   <StatIcon kind="hours" size={18} />
-                  <span className="ts-meter-value" aria-hidden="true">−1 h ×{player.restBonus.charges}</span>
+                  <span className="ts-meter-value" aria-hidden="true">sono ×{player.restBonus.charges}</span>
                 </li>
               )}
             </ul>

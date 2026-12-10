@@ -24,14 +24,31 @@ export function weatherExtra(weather: WeatherId): number {
   return balance.weather.options.find((option) => option.id === weather)?.walkExtra ?? 0;
 }
 
+/** Teto das horas de chuva por jogador na semana (`null` = sem teto). */
+export const walkExtraWeekCap: number | null = balance.weather.walkExtraWeekCap;
+
+/**
+ * Horas de chuva desta viagem a pé para quem já pagou `paid` horas de chuva na semana: o extra do clima, até o que ainda
+ * cabe no teto semanal.
+ */
+export function weatherExtraFor(weather: WeatherId, paid = 0): number {
+  const extra = weatherExtra(weather);
+  return walkExtraWeekCap === null ? extra : Math.max(0, Math.min(extra, walkExtraWeekCap - paid));
+}
+
+const walkRule = balance.transport.walk;
+
 /** Dois lugares do mesmo prédio (marcado em `content/map.json`): o deslocamento entre eles é só subir ou descer. */
 export function sameBuilding(from: Pick<Place, "building">, to: Pick<Place, "building">): boolean {
   return from.building !== undefined && from.building === to.building;
 }
 
-/** Custo-base da viagem: `1 + |zonaA − zonaB|` entre prédios diferentes; 0 dentro do mesmo prédio. A pé, sem clima nem bônus. */
+/**
+ * Custo-base da viagem: `base + floor(|zonaA − zonaB| ÷ zoneDivisor)` (`balance.transport.walk`) entre prédios diferentes;
+ * 0 dentro do mesmo prédio. A pé, sem clima nem bônus.
+ */
 export function baseHours(from: Pick<Place, "zone" | "building">, to: Pick<Place, "zone" | "building">): number {
-  return sameBuilding(from, to) ? 0 : 1 + Math.abs(from.zone - to.zone);
+  return sameBuilding(from, to) ? 0 : walkRule.base + Math.floor(Math.abs(from.zone - to.zone) / walkRule.zoneDivisor);
 }
 
 /** Custo da caminhada a pé: base mais o extra do clima (o ônibus e o carro não o sentem; no mesmo prédio não há clima). */
@@ -90,7 +107,8 @@ export type ChangeActor = Pick<
 export function applyChange<P extends ChangeActor>(player: P, change: Change): { readonly player: P; readonly deltas: Deltas } {
   const leisure = change.leisure ?? 0;
   const happiness = change.effects?.happiness ?? 0;
-  const cappedHappiness = leisure > 0 && player.leisureThisWeek >= gains.leisureLimit ? Math.min(0, happiness) : happiness;
+  const limit: number | null = gains.leisureLimit;
+  const cappedHappiness = leisure > 0 && limit !== null && player.leisureThisWeek >= limit ? Math.min(0, happiness) : happiness;
   const next = {
     health: clampAttribute(player.health + gainInRange(player.health, change.effects?.health ?? 0)),
     education: clampAttribute(player.education + gainInRange(player.education, change.effects?.education ?? 0)),

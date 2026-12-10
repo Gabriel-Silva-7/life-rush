@@ -14,11 +14,11 @@ import { viewFor } from "../view";
 import { clockLimitMs, onlineConfig } from "./config";
 import type { ClockOption } from "./config";
 import { decodeClientMessage, normalizeName, PROTOCOL_VERSION } from "./protocol";
-import type { ClientMessage, ClockView, CloseReason, ErrorCode, GameReason, LobbyView, NameRefusal, SeatView, ServerMessage } from "./protocol";
+import type { AutoTurn, ClientMessage, ClockView, CloseReason, ErrorCode, GameReason, LobbyView, NameRefusal, SeatView, ServerMessage } from "./protocol";
 
 // Núcleo da sala online: `roomReduce(room, input, now)` é puro, como `rules/hotseat.ts`. Sem socket, sem banco e sem
-// relógio do sistema (o tempo entra como parâmetro; a semente e o código vêm de quem cria a sala). O transporte (L2)
-// só entrega as entradas e repassa a caixa de saída. Nenhuma regra de jogo nova: cada humano joga pelo mesmo `step`
+// relógio do sistema (o tempo entra como parâmetro; a semente e o código vêm de quem cria a sala). O transporte só
+// entrega as entradas e repassa a caixa de saída. Nenhuma regra de jogo nova: cada humano joga pelo mesmo `step`
 // (com `by` = o lugar dele), os bots e os lugares no automático pelo mesmo `runBots`.
 //
 // Segredos: o `GameState`, a semente, o `rngState` e a gravação bruta nunca saem daqui. Tudo o que vai para um lugar
@@ -59,6 +59,8 @@ export interface Room {
   readonly seed: number;
   readonly contentVersion: ContentVersion;
   readonly createdAt: number;
+  /** Quando o saguão abriu (ao criar, ou ao voltar dele depois de uma partida): o saguão vence a partir daqui. */
+  readonly lobbyAt: number;
   readonly endedAt: number | null;
   readonly closedReason: CloseReason | null;
   /** `id` do anfitrião (no saguão, quem pode tirar alguém, escolher o relógio e começar). */
@@ -72,6 +74,8 @@ export interface Room {
   /** Sobe a cada mudança da partida. */
   readonly seq: number;
   readonly turnClock: TurnClock | null;
+  /** Vezes de humanos jogadas (no todo ou em parte) pelo automático nesta partida. */
+  readonly autoTurns: readonly AutoTurn[];
 }
 
 export type RoomInput =
@@ -81,8 +85,11 @@ export type RoomInput =
   | { readonly type: "join"; readonly member: string; readonly name: string }
   | { readonly type: "connect"; readonly member: string }
   | { readonly type: "disconnect"; readonly member: string }
-  /** Texto de uma mensagem do cliente, ainda não lido: a sala valida (`decodeClientMessage`). */
-  | { readonly type: "message"; readonly member: string; readonly text: string }
+  /**
+   * Texto de uma mensagem do cliente, ainda não lido: a sala valida (`decodeClientMessage`). `seed`: semente nova vinda
+   * do servidor (`crypto`), usada só se a mensagem recomeça a partida ("Jogar de novo").
+   */
+  | { readonly type: "message"; readonly member: string; readonly text: string; readonly seed?: number }
   /** Passagem do tempo: queda, relógio, anfitrião e vencimento da sala. */
   | { readonly type: "tick" };
 
@@ -116,7 +123,20 @@ export function autoSeats(room: Room, now: number): readonly number[] {
   );
 }
 
-const anyoneConnected = (room: Room) => room.members.some((member) => member.connected);
+/** Algum humano que ainda joga (não saiu da partida) está conectado. */
+const anyoneConnected = (room: Room) => room.members.some((member) => member.connected && !member.left);
+
+/**
+ * Quem responde pelo anfitrião na partida (só para o "Jogar de novo" do fim): o anfitrião, se está conectado e não saiu;
+ * senão, o próximo humano conectado depois dele por ordem de entrada. `null` se não há nenhum.
+ */
+export function matchHost(room: Room): string | null {
+  const able = (member: Member) => member.connected && !member.left;
+  const start = room.members.findIndex((member) => member.id === room.host);
+  if (start >= 0 && able(room.members[start])) return room.members[start].id;
+  const order = start < 0 ? room.members : [...room.members.slice(start + 1), ...room.members.slice(0, start)];
+  return order.find(able)?.id ?? null;
+}
 
 /** Quando o relógio da vez começa a contar e quando acaba (`null` = sem relógio ou sem vez humana). */
 function clockSpan(room: Room): { readonly start: number; readonly deadline: number | null; readonly limit: number | null } | null {
@@ -183,11 +203,13 @@ export function gameMessage(room: Room, seat: number, now: number, reason: GameR
     reason,
     seq: room.seq,
     you: seat,
+    host: room.members.find((member) => member.id === matchHost(room))?.seat ?? null,
     view: viewFor(game, seat),
     seats: seatViews(room, now),
     clock: clockView(room, now),
     live: reason === "welcome" ? liveFor(room.log, seat) : null,
     catchUp: catchUp && room.log ? catchUpFor(room.log, seat, player) : null,
+    autoTurns: room.autoTurns,
   };
 }
 
@@ -217,6 +239,8 @@ interface Chunk {
   readonly turn: TurnRecord;
   readonly steps: readonly TurnStep[];
   readonly done: boolean;
+  /** Passos jogados pelo automático por um humano (caiu, saiu ou o tempo acabou). */
+  readonly auto: boolean;
 }
 
 const sameTurn = (left: TurnRecord | null, right: TurnRecord) => left !== null && left.player === right.player && left.week === right.week;
@@ -226,12 +250,12 @@ function chunksOf(prev: TurnRecord | null, finished: readonly TurnRecord[], open
   const chunks: Chunk[] = [];
   let carried = prev;
   for (const turn of finished) {
-    chunks.push({ turn, steps: turn.steps.slice(sameTurn(carried, turn) ? carried!.steps.length : 0), done: true });
+    chunks.push({ turn, steps: turn.steps.slice(sameTurn(carried, turn) ? carried!.steps.length : 0), done: true, auto: false });
     carried = null;
   }
   if (open) {
     const steps = open.steps.slice(sameTurn(carried, open) ? carried!.steps.length : 0);
-    if (steps.length > 0) chunks.push({ turn: open, steps, done: false });
+    if (steps.length > 0) chunks.push({ turn: open, steps, done: false, auto: false });
   }
   return chunks;
 }
@@ -246,7 +270,7 @@ function stepMessages(chunks: readonly Chunk[], seat: number, seq: number): Serv
       return shown ? [shown] : [];
     });
     if (steps.length === 0 && !chunk.done) return [];
-    return [{ v, type: "steps", seq, player: turn.player, week: turn.week, steps, done: chunk.done }];
+    return [{ v, type: "steps", seq, player: turn.player, week: turn.week, steps, done: chunk.done, auto: chunk.auto }];
   });
 }
 
@@ -278,15 +302,20 @@ function finishTurn(state: GameState, player: number): StepResult {
 /**
  * Depois de uma mudança no jogo (`state` com os `events` que a produziram a partir de `before`): os bots e os lugares no
  * automático jogam (`runBots`), a gravação anda, o relógio da vez é refeito e cada humano conectado recebe os passos
- * novos (na versão dele) e a tela nova. `extra` vai antes, para quem agiu (o `accepted`).
+ * novos (na versão dele) e a tela nova. `extra` vai antes, para quem agiu (o `accepted`). `forced`: lugar cuja vez o
+ * automático terminou agora (o tempo acabou), para marcar a vez.
  */
-function progress(room: Room, before: GameState, state: GameState, events: readonly GameEvent[], now: number, reason: GameReason, extra: readonly Outgoing[] = []): ReduceResult {
-  const bots = runBots(state, autoSeats(room, now));
+function progress(room: Room, before: GameState, state: GameState, events: readonly GameEvent[], now: number, reason: GameReason, extra: readonly Outgoing[] = [], forced: number | null = null): ReduceResult {
+  const auto = autoSeats(room, now);
+  const bots = runBots(state, auto);
   const all = [...events, ...bots.events];
   const game = bots.state;
   const prevOpen = room.log!.open;
   const logged = logTurns(room.log!, all, before);
-  const chunks = chunksOf(prevOpen, logged.finished, logged.log.open);
+  const byAuto = (turn: TurnRecord) => turn.kind === "human" && (auto.includes(turn.player) || turn.player === forced);
+  const chunks = chunksOf(prevOpen, logged.finished, logged.log.open).map((chunk) => ({ ...chunk, auto: chunk.steps.length > 0 && byAuto(chunk.turn) }));
+  const marked = chunks.filter((chunk) => chunk.auto && !room.autoTurns.some((turn) => turn.player === chunk.turn.player && turn.week === chunk.turn.week));
+  const autoTurns = marked.length === 0 ? room.autoTurns : [...room.autoTurns, ...marked.map((chunk) => ({ player: chunk.turn.player, week: chunk.turn.week }))];
   const ended = game.phase === "ended";
   const previousClock = room.turnClock;
   const turnClock: TurnClock | null = ended
@@ -304,6 +333,7 @@ function progress(room: Room, before: GameState, state: GameState, events: reado
     log: logged.log,
     seq,
     turnClock,
+    autoTurns,
   };
   const outbox: Outgoing[] = [...extra];
   for (const member of next.members) {
@@ -349,7 +379,7 @@ function startGame(room: Room, now: number): ReduceResult {
   if (refusal) throw new Error(`Lugares inválidos ao começar a sala: ${refusal}`);
   const members = room.members.map((member) => ({ ...member, seat: shuffled.findIndex((entry) => entry.member === member.id) }));
   const game = newGame(room.seed, seats);
-  const opened: Room = { ...room, phase: "playing", members, seats, game, log: openingTurnLog(game), seq: 0, turnClock: null };
+  const opened: Room = { ...room, phase: "playing", members, seats, game, log: openingTurnLog(game), seq: 0, turnClock: null, autoTurns: [] };
   return progress(opened, game, game, [], now, "start");
 }
 
@@ -389,7 +419,23 @@ function removeMember(room: Room, id: string): Room {
   return { ...room, members, host };
 }
 
-function onMessage(room: Room, member: Member, message: ClientMessage, now: number): ReduceResult {
+/**
+ * "Jogar de novo": a sala volta ao saguão com os mesmos humanos que continuam conectados (quem caiu ou saiu da partida
+ * perde o lugar), sem lugares sorteados, e com uma semente nova para a próxima partida. `host`: quem pediu (o anfitrião
+ * da partida, que pode ser o substituto de um anfitrião que caiu) passa a ser o anfitrião do saguão.
+ */
+function backToLobby(room: Room, seed: number, now: number, host: string): ReduceResult {
+  const members = room.members
+    .filter((member) => member.connected && !member.left)
+    .map((member): Member => ({ ...member, seat: null, left: false, recent: [] }));
+  const next: Room = { ...room, phase: "lobby", seed: seed >>> 0, lobbyAt: now, endedAt: null, host, members, seats: null, game: null, log: null, seq: 0, turnClock: null, autoTurns: [] };
+  return { room: next, outbox: lobbyBroadcast(next) };
+}
+
+/** Semente da partida seguinte quando o transporte não mandou uma (derivada da anterior, num fluxo próprio). */
+const derivedSeed = (seed: number) => nextRandom((seed ^ 0x6e6f7661) >>> 0);
+
+function onMessage(room: Room, member: Member, message: ClientMessage, now: number, seed?: number): ReduceResult {
   const isHost = room.host === member.id;
   const fail = (code: ErrorCode): ReduceResult => errorTo(room, member.id, code);
   switch (message.type) {
@@ -434,6 +480,10 @@ function onMessage(room: Room, member: Member, message: ClientMessage, now: numb
     }
     case "act":
       return onAct(room, member, message.id, message.action, now);
+    case "again":
+      if (room.phase !== "ended") return fail("wrong_phase");
+      if (matchHost(room) !== member.id) return fail("not_host");
+      return backToLobby(room, seed ?? derivedSeed(room.seed), now, member.id);
   }
 }
 
@@ -464,7 +514,7 @@ function onTick(room: Room, now: number): ReduceResult {
   if (room.phase === "closed") return same(room);
   if (now - room.createdAt >= onlineConfig.roomLifetimeMs) return close(room, "lifetime");
   if (room.phase === "lobby") {
-    if (now - room.createdAt >= onlineConfig.lobbyExpireMs) return close(room, "expired");
+    if (now - room.lobbyAt >= onlineConfig.lobbyExpireMs) return close(room, "expired");
     const host = room.members.find((member) => member.id === room.host);
     if (host && !host.connected && now - host.since >= onlineConfig.hostHandoffMs) {
       const next = nextHost(room.members, host.id);
@@ -488,7 +538,7 @@ function onTick(room: Room, now: number): ReduceResult {
   const span = clockSpan(room);
   if (span && span.deadline !== null && now >= span.deadline) {
     const finished = finishTurn(game, game.turn);
-    return progress(room, game, finished.state, finished.events, now, "update");
+    return progress(room, game, finished.state, finished.events, now, "update", [], game.turn);
   }
   return same(room);
 }
@@ -507,6 +557,7 @@ export function roomReduce(room: Room | null, input: RoomInput, now: number): Re
       seed: input.seed >>> 0,
       contentVersion: currentContentVersion(),
       createdAt: now,
+      lobbyAt: now,
       endedAt: null,
       closedReason: null,
       host: input.member,
@@ -517,6 +568,7 @@ export function roomReduce(room: Room | null, input: RoomInput, now: number): Re
       log: null,
       seq: 0,
       turnClock: null,
+      autoTurns: [],
     };
     const refusal = nameRefusal(empty, name);
     if (refusal) return same(null, refusal);
@@ -552,7 +604,7 @@ export function roomReduce(room: Room | null, input: RoomInput, now: number): Re
     case "message": {
       const parsed = decodeClientMessage(input.text);
       if (!parsed.ok) return { room, outbox: [reply(member.id, parsed.error === "outdated" ? { v, type: "outdated" } : { v, type: "error", code: "bad_message" })] };
-      return onMessage(room, member, parsed.message, now);
+      return onMessage(room, member, parsed.message, now, input.seed);
     }
   }
 }
@@ -566,7 +618,7 @@ export function nextDeadline(room: Room, now: number): number | null {
   if (room.phase === "closed") return null;
   const times: number[] = [room.createdAt + onlineConfig.roomLifetimeMs];
   if (room.phase === "lobby") {
-    times.push(room.createdAt + onlineConfig.lobbyExpireMs);
+    times.push(room.lobbyAt + onlineConfig.lobbyExpireMs);
     const host = room.members.find((member) => member.id === room.host);
     if (host && !host.connected) times.push(host.since + onlineConfig.hostHandoffMs);
   }

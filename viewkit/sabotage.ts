@@ -62,7 +62,7 @@ export function prankBlockerText(reason: PrankRejection, context: { readonly eff
     case "insufficient_money":
       return context.price !== undefined && context.cash !== undefined ? `Falta dinheiro em mão: custa $${context.price} e você tem $${context.cash}.` : "Falta dinheiro em mão.";
     case "insufficient_hours":
-      return `Falta tempo: custa ${prankCounter.hours} h${context.hours !== undefined ? ` e restam ${context.hours} h` : ""}.`;
+      return "Não dá mais tempo esta semana.";
   }
 }
 
@@ -80,7 +80,7 @@ export function priceParts(shop: PrankShop, effect: PrankShopEffect, behind: boo
 /** Regras da Banca em poucas linhas (aparecem no balcão). */
 export function counterRules(): readonly string[] {
   return [
-    `Cada compra custa ${prankCounter.hours} h, o preço e Estresse +${prankCounter.buyerStress} para quem manda (a consciência pesa).`,
+    `Cada compra leva um tempo, custa o preço e dá Estresse +${prankCounter.buyerStress} para quem manda (a consciência pesa).`,
     "O efeito vale na próxima semana do alvo, do começo ao fim. O alvo fica sabendo quem mandou.",
     `Uma por semana para cada um, sem repetir o alvo em semanas seguidas. O preço sobe $${prankLimits.escalation} a cada pegadinha sua e dobra contra quem está atrás de você.`,
   ];
@@ -101,11 +101,11 @@ export function hitConsequence(hit: PrankHit, notice: PrankNotice, placeName: Pl
     case "pickpocket":
       return notice.lost.money > 0 ? `Sumiram $${notice.lost.money} da sua mão. O banco ficou intacto.` : "Sua mão estava vazia: nada sumiu.";
     case "fine":
-      return `Pague $${def.amount} (mão, depois banco, depois dívida) ou perca ${def.contestHours} h contestando.`;
+      return `Pague $${def.amount} (mão, depois banco, depois dívida) ou perca parte da semana contestando.`;
     case "tripTax":
-      return `As ${def.trips} primeiras viagens desta semana custam +${def.hours} h cada, em qualquer modo.`;
+      return def.trips === 1 ? "A pegadinha atrasa a 1ª viagem desta semana, em qualquer modo." : `A pegadinha atrasa as ${def.trips} primeiras viagens desta semana, em qualquer modo.`;
     case "slowTrips":
-      return `Cada viagem a pé custa +${def.hours} h nesta semana, até +${def.maxHours} h. Ônibus e carro escapam.`;
+      return "A pegadinha atrasa as viagens a pé desta semana. Ônibus e carro escapam.";
     case "closePlace":
       return `${hit.placeId ? placeName(hit.placeId) : "Um lugar"} está fechado para você nesta semana.`;
   }
@@ -148,11 +148,11 @@ export function prankCard(view: Pick<GameView, "player" | "week" | "weeks" | "pl
   const prank = view.player.prank;
   const nameOf: NameOf = (index) => view.players[index]?.name ?? `Jogador ${index + 1}`;
   const lines: string[] = [];
-  lines.push(prank.insured ? "Seguro de pegadinha: ativo. A próxima que chegar é barrada." : `Seguro de pegadinha: nenhum. Custa $${prankInsurance.price} e ${prankInsurance.hours} h na ${counterName}, no Terminal.`);
+  lines.push(prank.insured ? "Seguro de pegadinha: ativo. A próxima que chegar é barrada." : `Seguro de pegadinha: nenhum. Custa $${prankInsurance.price} na ${counterName}, no Terminal.`);
   if (prank.active) {
     const def = prankById(prank.active.effect);
     const extra =
-      def?.kind === "tripTax" ? ` (faltam ${prank.active.tripsLeft} ${prank.active.tripsLeft === 1 ? "viagem" : "viagens"})` : def?.kind === "slowTrips" ? ` (ainda até +${prank.active.hoursLeft} h)` : def?.kind === "closePlace" && prank.active.placeId ? ` (${placeName(prank.active.placeId)})` : "";
+      def?.kind === "tripTax" ? ` (faltam ${prank.active.tripsLeft} ${prank.active.tripsLeft === 1 ? "viagem" : "viagens"})` : def?.kind === "slowTrips" ? (prank.active.hoursLeft > 0 ? " (ainda vale)" : " (já passou)") : def?.kind === "closePlace" && prank.active.placeId ? ` (${placeName(prank.active.placeId)})` : "";
     lines.push(`Nesta semana: ${prankName(prank.active.effect)} de ${nameOf(prank.active.from)}${extra}.`);
   }
   const sentWeek = prank.sent.some((hit) => hit.week === view.week);
@@ -161,7 +161,7 @@ export function prankCard(view: Pick<GameView, "player" | "week" | "weeks" | "pl
   const blocked = prank.received.filter((hit) => hit.blocked).length;
   lines.push(`Na partida: ${prank.sent.length} ${prank.sent.length === 1 ? "mandada" : "mandadas"}, ${received} ${received === 1 ? "recebida" : "recebidas"}${blocked > 0 ? `, ${blocked} barrada${blocked === 1 ? "" : "s"} pelo seguro` : ""}.`);
   const lost = prank.lost;
-  if (lost.money + lost.hours + lost.stress > 0) lines.push(`Perdido com pegadinhas: $${lost.money}, ${lost.hours} h e Estresse +${lost.stress}.`);
+  if (lost.money + lost.hours + lost.stress > 0) lines.push(`Perdido com pegadinhas: $${lost.money}${lost.hours > 0 ? ", parte da semana" : ""} e Estresse +${lost.stress}.`);
   return { insured: prank.insured, title: counterName, lines };
 }
 

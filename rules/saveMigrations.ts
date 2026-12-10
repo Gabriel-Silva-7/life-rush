@@ -2,6 +2,8 @@
 // à seguinte e é uma função pura: não lê o conteúdo do jogo, só reorganiza campos e dá padrão aos novos. O que mudou
 // no CONTEÚDO (ids que saíram, números novos) é outro assunto: ver `saveContent.ts`.
 
+import { drawPortraits, isPortraitId } from "./portraits";
+
 /** O payload ainda sem tipo: o que `JSON.parse` devolveu. */
 export type RawSave = Record<string, unknown>;
 
@@ -218,9 +220,56 @@ export const v10ToV11: Migration = (raw) => {
   return { ...raw, saveVersion: 11, session: { ...session, game: { ...game, order } } };
 };
 
+/**
+ * v11 → v12. Cada jogador ganha um retrato (`portraitId`). Os saves antigos não têm: o retrato é sorteado pela semente
+ * da sessão, o mesmo sorteio de uma partida nova com essa semente (única migração que lê a lista de retratos do
+ * conteúdo; um retrato já gravado fica). Nada de regra muda.
+ */
+export const v11ToV12: Migration = (raw) => {
+  const session = raw.session;
+  const game = isRecord(session) ? session.game : undefined;
+  if (!isRecord(session)) return null;
+  if (!isRecord(game)) return { ...raw, saveVersion: 12 };
+  if (!Array.isArray(game.players) || typeof session.seed !== "number") return null;
+  const drawn = drawPortraits(session.seed, game.players.length);
+  const players = game.players.map((player: unknown, index: number) => (isRecord(player) && isPortraitId(player.portraitId) ? player : isRecord(player) ? { ...player, portraitId: drawn[index] } : player));
+  return { ...raw, saveVersion: 12, session: { ...session, game: { ...game, players } } };
+};
+
+/**
+ * v12 → v13. Lazer decrescente: cada jogador ganha `leisureUses` (vezes de cada ação de lazer na semana). Os saves antigos
+ * não contavam: a semana em andamento recomeça a contagem do zero (`{}`), e a próxima semana zera como sempre.
+ */
+export const v12ToV13: Migration = (raw) => {
+  const session = raw.session;
+  const game = isRecord(session) ? session.game : undefined;
+  if (!isRecord(session)) return null;
+  if (!isRecord(game)) return { ...raw, saveVersion: 13 };
+  if (!Array.isArray(game.players) || !game.players.every(isRecord)) return null;
+  const players = (game.players as RawSave[]).map((player) => (isRecord(player.leisureUses) ? player : { ...player, leisureUses: {} }));
+  return { ...raw, saveVersion: 13, session: { ...session, game: { ...game, players } } };
+};
+
+/**
+ * v13 → v14. Hora que sobra vira descanso: o resumo da semana ganha `restStress` (Estresse aliviado pelas horas que
+ * sobraram). O resumo gravado veio de uma virada sem essa regra: nasce 0.
+ */
+export const v13ToV14: Migration = (raw) => {
+  const session = raw.session;
+  const game = isRecord(session) ? session.game : undefined;
+  if (!isRecord(session)) return null;
+  if (!isRecord(game)) return { ...raw, saveVersion: 14 };
+  const summary = game.lastSummary;
+  const lastSummary =
+    isRecord(summary) && Array.isArray(summary.players)
+      ? { ...summary, players: summary.players.map((row: unknown) => (isRecord(row) && isRecord(row.maintenance) ? { ...row, maintenance: { restStress: 0, ...row.maintenance } } : row)) }
+      : summary;
+  return { ...raw, saveVersion: 14, session: { ...session, game: { ...game, lastSummary } } };
+};
+
 /** As migrações desta build. Cada formato novo acrescenta uma entrada aqui (e um teste). */
 export const saveMigrations: MigrationMap = {
-  1: v1ToV2, 2: v2ToV3, 3: v3ToV4, 4: v4ToV5, 5: v5ToV6, 6: v6ToV7, 7: v7ToV8, 8: v8ToV9, 9: v9ToV10, 10: v10ToV11,
+  1: v1ToV2, 2: v2ToV3, 3: v3ToV4, 4: v4ToV5, 5: v5ToV6, 6: v6ToV7, 7: v7ToV8, 8: v8ToV9, 9: v9ToV10, 10: v10ToV11, 11: v11ToV12, 12: v12ToV13, 13: v13ToV14,
 };
 
 /** A versão que esta build grava: uma depois da última migração. */

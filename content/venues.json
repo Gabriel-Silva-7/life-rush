@@ -75,11 +75,13 @@
     },
     "parque": {
       "tagline": "Fonte, cerejeiras e bancos à sombra.",
-      "about": "Um passeio gratuito para respirar e baixar o estresse."
+      "about": "Um passeio gratuito para respirar e baixar o estresse.",
+      "artAlt": "Praça. Fonte azul sobre um mosaico de rosa dos ventos, entre bancos e árvores floridas."
     },
     "universidade": {
       "tagline": "Salas de aula e biblioteca de frente para o mar.",
       "about": "Uma tarde de estudo aumenta a sua Educação.",
+      "artAlt": "Universidade. Duas pessoas estudam na biblioteca à beira-mar, sob um teto em forma de livro aberto.",
       "article": "a",
       "actionsTitle": "Estudar"
     },
@@ -91,7 +93,8 @@
     },
     "agencia": {
       "tagline": "Quadro de vagas e balcão de atendimento.",
-      "about": "Quadro de vagas: cada uma mostra onde fica, quanto paga e o que ela exige. Candidatar-se leva 1 h e não custa nada; depois é só trabalhar no local da vaga."
+      "about": "Quadro de vagas: cada uma mostra onde fica, quanto paga e o que ela exige. Candidatar-se não custa nada; depois é só trabalhar no local da vaga.",
+      "artAlt": "Agência. Uma pessoa aponta para o quadro de vagas ao lado do balcão de atendimento."
     },
     "cinema": {
       "tagline": "Letreiro luminoso e cartazes de estreia.",

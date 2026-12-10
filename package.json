@@ -11,7 +11,11 @@
     "build": "tsc -p tsconfig.rules.json && tsc -p tsconfig.json && vite build",
     "lint": "eslint .",
     "test": "vitest run",
-    "sim": "SIM_REPORT=1 vitest run tests/simulation.report.test.ts --disable-console-intercept"
+    "sim": "SIM_REPORT=1 vitest run tests/simulation.report.test.ts --disable-console-intercept",
+    "report": "REPORT=1 vitest run tests/report.run.test.ts --disable-console-intercept",
+    "pets": "PETS_REPORT=1 vitest run tests/pets.run.test.ts --disable-console-intercept",
+    "sabotage": "SABOTAGE_REPORT=1 vitest run tests/sabotage.run.test.ts --disable-console-intercept",
+    "report:final": "FINAL_REPORT=1 vitest run tests/final-week.report.test.ts --disable-console-intercept"
   },
   "dependencies": {
     "@fontsource-variable/fredoka": "^5.3.0",

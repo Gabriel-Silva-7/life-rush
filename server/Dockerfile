@@ -1,17 +1,21 @@
 # Servidor da conta (Life Rush). Multi-stage: compila o TypeScript e leva só o necessário para rodar.
 FROM node:22-bookworm-slim AS build
-WORKDIR /app
+# Mesma estrutura do repositório (server/, rules/, content/): o servidor importa rules/ (as regras do jogo e o núcleo da
+# sala online) por caminho relativo, e o esbuild empacota rules/ e os JSONs de content/ num arquivo só (dist/src/).
+WORKDIR /repo/server
 COPY server/package.json server/package-lock.json ./
 RUN npm ci
-COPY server/tsconfig.json server/tsconfig.build.json ./
+COPY server/tsconfig.json ./
 COPY server/src ./src
+COPY rules ../rules
+COPY content ../content
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-bookworm-slim
 ENV NODE_ENV=production
 WORKDIR /app
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
+COPY --from=build /repo/server/node_modules ./node_modules
+COPY --from=build /repo/server/dist ./dist
 COPY server/package.json ./package.json
 COPY server/migrations ./migrations
 COPY server/data ./data

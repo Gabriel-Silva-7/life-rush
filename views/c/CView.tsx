@@ -239,7 +239,7 @@ function Overlay({ destinations, events, dispatch, cam, size }: Pick<StageProps,
             </span>
           );
         }
-        const status = destination.isCurrent ? "aqui" : `${destination.hours} h`;
+        const status = destination.isCurrent ? "aqui" : "";
         const shake = rejected?.type === "WalkRejected" && rejected.to === l.placeId;
         const walk = () => dispatch({ type: "Walk", to: l.placeId! });
         return (
@@ -249,7 +249,7 @@ function Overlay({ destinations, events, dispatch, cam, size }: Pick<StageProps,
               className={`place-hit${destination.isCurrent ? " is-current" : ""}${shake ? " is-rejected" : ""}`}
               data-lm={l.id}
               data-place={l.placeId!}
-              aria-label={`${l.label}, ${destination.isCurrent ? "local atual" : `caminhar, ${destination.hours} h`}`}
+              aria-label={`${l.label}, ${destination.isCurrent ? "local atual" : "caminhar"}`}
               style={{ visibility: "hidden" }}
               onClick={walk}
             />

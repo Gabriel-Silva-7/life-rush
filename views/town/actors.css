@@ -1,0 +1,130 @@
+/* Atores do mapa: cada um é um ponto (o pé) movido só por transform; o desenho fica em volta do pé pela âncora.
+   Só transform e opacity mudam com o tempo; a sombra vem no próprio desenho. */
+.town-actors,
+.town-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.actor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.actor img,
+.actor svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  -webkit-user-drag: none;
+}
+
+.actor-traffic,
+.actor-person,
+.actor-pawn[data-moving] {
+  will-change: transform;
+}
+
+/* Peão: o estado aparece pelos grupos do próprio desenho. */
+.actor-pawn[data-hidden] {
+  visibility: hidden;
+}
+
+.actor-pawn-art {
+  position: absolute;
+}
+
+.actor-pawn[data-state="bot"] [data-part="bot"],
+.actor-pawn[data-state="offline"] [data-part="offline"],
+.actor-pawn[data-state="reconectando"] [data-part="reconectando"] {
+  display: inline;
+}
+
+.actor-pawn[data-state="offline"] .actor-pawn-art {
+  opacity: 0.6;
+}
+
+.actor-crown,
+.actor-order {
+  position: absolute;
+}
+
+/* Nome sobre o peão (online): tamanho de tela, desfazendo a escala da câmera. */
+.actor-name {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border: 1.5px solid #4a3b35;
+  border-radius: 999px;
+  background: #fff4e0;
+  color: #4a3b35;
+  font-family: "Fredoka Variable", Fredoka, Nunito, sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  transform: translate(-50%, -100%) scale(var(--cam-inv, 1));
+  transform-origin: 50% 100%;
+}
+
+.actor-name-bot {
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #4a3b35;
+  color: #fff4e0;
+  font-size: 9.5px;
+  text-transform: lowercase;
+}
+
+/* Veículo: as duas vistas ficam carregadas; só a da direção atual aparece. O espelho é em torno da âncora. */
+.actor-vehicle-view {
+  position: absolute;
+  opacity: 0;
+}
+
+.actor-vehicle[data-view="sw"] [data-view-art="sw"],
+.actor-vehicle[data-view="nw"] [data-view-art="nw"] {
+  opacity: 1;
+}
+
+.actor-vehicle[data-mirror="true"] .actor-vehicle-view {
+  transform: scaleX(-1);
+}
+
+/* Pedestre: janela de um quadro sobre a tira de 4; a tira anda em degraus (só transform). */
+.actor-person-frame {
+  position: absolute;
+  overflow: hidden;
+}
+
+.actor-person-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  animation-name: actor-person-walk;
+  animation-timing-function: steps(4);
+  animation-iteration-count: infinite;
+}
+
+@keyframes actor-person-walk {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .actor-person-strip {
+    animation: none;
+  }
+}

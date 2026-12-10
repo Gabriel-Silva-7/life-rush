@@ -1,7 +1,7 @@
 {
-  "version": 5,
+  "version": 6,
   "recentLimit": 4,
-  "note": "Tabela de eventos pessoais da abertura da semana. `source` é só um rótulo de origem do dado e não aparece na interface. Os pesos fixos (`weight`) das cartas sem janela somam 100 antes de filtrar o histórico pessoal. `weeks` = janela `[primeira, última]` de semanas em que a carta pode sair; uma carta com janela sai no máximo uma vez por partida para cada jogador. `meals` numa opção: refeições da semana que a opção dá. `cashWeights` troca o peso fixo por um peso que depende do dinheiro em mão no começo da semana, quando o evento é sorteado: cada par é [mão mínima, peso], vale o par de maior mão mínima atingida e, abaixo do primeiro par, o peso é 0 (o evento não sai). `cashLoss` numa opção: perde `percent`% do dinheiro em mão (arredondado para baixo), no máximo `max`; nunca toca no banco.",
+  "note": "Tabela de eventos pessoais da abertura da semana. `source` é só um rótulo de origem do dado e não aparece na interface. Os pesos fixos (`weight`) das cartas sem janela somam 100 antes de filtrar o histórico pessoal. `weeks` = janela `[primeira, última]` de semanas em que a carta pode sair; uma carta com janela sai no máximo uma vez por partida para cada jogador. `meals` numa opção: refeições da semana que a opção dá. `cashWeights` troca o peso fixo por um peso que depende do dinheiro em mão no começo da semana, quando o evento é sorteado: cada par é [mão mínima, peso], vale o par de maior mão mínima atingida e, abaixo do primeiro par, o peso é 0 (o evento não sai). `cashLoss` numa opção: perde `percent`% do dinheiro em mão (arredondado para baixo), no máximo `max`; nunca toca no banco. `hours` positivo numa opção devolve horas à semana. `risk` numa opção: sorteio com o gerador do jogo no momento da escolha; `chance`% de valer `success`, senão `failure`, cada um com `money`, `cashLoss` e `effects` somados ao custo fixo da opção. A opção fica indisponível se faltar em mão o pior `money` possível.",
   "events": [
     {
       "id": "prazo_apertado",
@@ -11,6 +11,7 @@
       "source": "provisional",
       "options": [
         {"label": "Hora extra", "hours": -3, "money": 20, "effects": {"stress": 8}},
+        {"label": "Dividir a entrega com um colega", "hours": -1, "money": 5, "effects": {"stress": 2}},
         {"label": "Adiar", "effects": {"happiness": -2, "stress": 5}}
       ]
     },
@@ -22,7 +23,8 @@
       "source": "provisional",
       "options": [
         {"label": "Café forte", "money": -5, "effects": {"stress": 4}},
-        {"label": "Cochilo", "hours": -2, "effects": {"health": 1}}
+        {"label": "Cochilo", "hours": -2, "effects": {"health": 1}},
+        {"label": "Seguir assim", "effects": {"health": -2, "stress": 2}}
       ]
     },
     {
@@ -45,7 +47,8 @@
       "source": "provisional",
       "options": [
         {"label": "Pagar com multa", "money": -35},
-        {"label": "Pedir prazo", "effects": {"stress": 8}}
+        {"label": "Renegociar na fila", "hours": -2, "money": -20},
+        {"label": "Deixar para depois", "cashLoss": {"percent": 100, "max": 45}, "effects": {"stress": 8}}
       ]
     },
     {
@@ -55,8 +58,9 @@
       "blurb": "Seu celular parou de funcionar.",
       "source": "provisional",
       "options": [
-        {"label": "Consertar", "money": -40},
-        {"label": "Ficar sem", "effects": {"happiness": -4, "stress": 6}}
+        {"label": "Consertar na loja", "money": -40},
+        {"label": "Fazer uma gambiarra", "hours": -2, "money": -15, "effects": {"stress": 4}},
+        {"label": "Ficar sem", "hours": 1, "effects": {"happiness": -4, "stress": 6}}
       ]
     },
     {
@@ -89,8 +93,9 @@
       "blurb": "Você não encontra sua carteira.",
       "source": "provisional",
       "options": [
-        {"label": "Procurar", "hours": -3, "effects": {"stress": 2}},
-        {"label": "Deixar pra lá", "money": -25, "effects": {"stress": 3}}
+        {"label": "Procurar", "hours": -3},
+        {"label": "Pedir para a vizinha olhar as câmeras", "hours": -1, "risk": {"chance": 50, "success": {}, "failure": {"money": -25}}},
+        {"label": "Deixar pra lá", "money": -25}
       ]
     },
     {
@@ -145,7 +150,8 @@
       "blurb": "Uma pessoa vai devolver o que devia.",
       "source": "provisional",
       "options": [
-        {"label": "Receber", "money": 30}
+        {"label": "Receber", "money": 30},
+        {"label": "Perdoar a dívida", "effects": {"happiness": 3}}
       ]
     },
     {
@@ -155,7 +161,8 @@
       "blurb": "Seu número saiu no sorteio.",
       "source": "provisional",
       "options": [
-        {"label": "Receber", "money": 60, "effects": {"happiness": 2}}
+        {"label": "Receber", "money": 60},
+        {"label": "Dividir com os vizinhos", "money": 30, "effects": {"happiness": 4}}
       ]
     },
     {
@@ -228,10 +235,12 @@
       "id": "assalto",
       "cashWeights": [[50, 4], [150, 10], [300, 18]],
       "label": "Assalto",
-      "blurb": "Na volta para casa, alguém leva parte do dinheiro que você carregava. Quanto mais dinheiro na mão, maior a chance de assalto; o que está no banco fica a salvo.",
+      "blurb": "Na volta para casa, alguém exige o dinheiro que você carrega. Quanto mais dinheiro na mão, maior a chance de assalto; o que está no banco fica a salvo.",
       "source": "provisional",
       "options": [
-        {"label": "Entregar o dinheiro", "cashLoss": {"percent": 40, "max": 200}, "effects": {"stress": 6, "happiness": -3}}
+        {"label": "Entregar o dinheiro", "cashLoss": {"percent": 40, "max": 200}, "effects": {"stress": 6}},
+        {"label": "Tentar negociar", "hours": -1, "risk": {"chance": 50, "success": {"cashLoss": {"percent": 15, "max": 200}}, "failure": {"cashLoss": {"percent": 60, "max": 200}}}},
+        {"label": "Correr para a padaria e esperar passar", "hours": -2, "effects": {"stress": 3}}
       ]
     },
     {

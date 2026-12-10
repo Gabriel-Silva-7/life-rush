@@ -64,8 +64,8 @@ export function jobStatus(job: PlayerView["job"]): JobStatus {
 export interface WeekCounters {
   /** Refeições da semana e o mínimo que as regras cobram no fim dela. */
   readonly meals: { readonly count: number; readonly required: number; readonly met: boolean };
-  /** Lazer da semana. As regras não pedem um mínimo: `limit` é só até onde ele ainda rende felicidade. */
-  readonly leisure: { readonly count: number; readonly limit: number };
+  /** Lazer da semana. As regras não pedem um mínimo: `limit` é só até onde ele ainda rende felicidade (`null` = sem limite). */
+  readonly leisure: { readonly count: number; readonly limit: number | null };
 }
 
 export function weekCounters(player: Pick<PlayerView, "mealsThisWeek" | "leisureThisWeek">): WeekCounters {
@@ -102,7 +102,7 @@ export function rentBadge(player: Pick<PlayerView, "housing">): RentBadge | null
   const home = housingLabel(player.housing.tier);
   switch (status) {
     case "due":
-      return { status, label: "VENCE", detail: `Aluguel do ${home} ($${rent}) vence no fim desta semana. Pague em casa (1 h, sem multa) ou a virada cobra do banco e depois da mão.` };
+      return { status, label: "VENCE", detail: `Aluguel do ${home} ($${rent}) vence no fim desta semana. Pague em casa (rápido, sem multa) ou a virada cobra do banco e depois da mão.` };
     case "paid":
       return { status, label: "PAGO", detail: `Aluguel do ${home} pago. O próximo vence em ${player.housing.rentDueIn} ${player.housing.rentDueIn === 1 ? "semana" : "semanas"}.` };
     case "late":
@@ -117,7 +117,7 @@ export function evictionCardText(player: Pick<PlayerView, "housing" | "renegotia
   const { evicted, homeless, rentArrears } = player.housing;
   const { perGame, freezeWeeks } = balance.bank.renegotiation;
   const renegotiate = player.renegotiations < perGame
-    ? `Sem dinheiro? No Banco, “Renegociar dívida” (2 h, uma vez por partida) congela os juros por ${freezeWeeks} semanas e cancela o despejo.`
+    ? `Sem dinheiro? No Banco, “Renegociar dívida” (uma vez por partida) congela os juros por ${freezeWeeks} semanas e cancela o despejo.`
     : "Você já usou a renegociação da dívida nesta partida.";
   const help = "Para se reerguer: descansar na Praça é grátis, o bico na feira (Mercado) paga $15 uma vez por semana e os empregos de Atendente e Repositor não pedem requisito.";
   if (evicted) {
@@ -150,7 +150,7 @@ export function rentNoticeLines(player: Pick<PlayerView, "housing">): readonly s
   const home = housingLabel(player.housing.tier);
   return [
     `O aluguel do ${home} ($${rent}) vence no fim desta semana.`,
-    "Em casa: “Pagar aluguel” leva 1 h, usa o dinheiro em mão e não tem multa.",
+    "Em casa: “Pagar aluguel” é rápido, usa o dinheiro em mão e não tem multa.",
     "Se não pagar em casa, a virada da semana cobra sozinha: primeiro do banco, depois da mão, também sem multa.",
     `Se banco e mão não cobrirem, a falta vira dívida com multa de $${rentFine(rent)}.`,
   ];
@@ -178,8 +178,8 @@ export function activeEffects(player: Pick<PlayerView, "burnoutNext" | "hospital
   } else if (housing && housing.evictionNotice > 0) {
     effects.push({ id: "eviction", label: "Aviso de despejo", detail: `Quite o aluguel atrasado ($${housing.rentArrears}) no Banco ou renegocie a dívida até o fim desta semana.` });
   }
-  if (player.hospitalNext) effects.push({ id: "hospital", label: "Internado", detail: `Internação: esta semana tem ${balance.hours.hospitalNext} h.` });
-  if (player.burnoutNext) effects.push({ id: "burnout", label: "Esgotado", detail: `Esgotamento: esta semana tem ${balance.hours.burnoutNext} h.` });
+  if (player.hospitalNext) effects.push({ id: "hospital", label: "Internado", detail: "Internação: esta semana é mais curta." });
+  if (player.burnoutNext) effects.push({ id: "burnout", label: "Esgotado", detail: "Esgotamento: esta semana é mais curta." });
   if (player.debt > 0) {
     const cap = player.debt >= balance.bank.debtCap ? " A dívida está no limite: só dá para comprar comida e pagar a dívida." : "";
     effects.push({ id: "debt", label: "Em dívida", detail: `Você deve $${player.debt} ao banco; os juros são cobrados na virada da semana.${cap}` });

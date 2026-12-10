@@ -27,9 +27,14 @@ export interface MapSprite {
   readonly anchor: readonly [number, number];
   /** Tamanho no mapa (pixels da imagem base). */
   readonly size: readonly [number, number];
-  /** Lugar a que o desenho pertence (camada `estados`). */
+  /** Lugar a que o desenho pertence: o lote que é o prédio do lugar, ou o selo da camada `estados`. */
   readonly placeId?: string;
+  /** Situação da cidade em que o desenho aparece (sem isto, sempre). */
+  readonly when?: SpriteCondition;
 }
+
+/** Situações da cidade que ligam desenhos: `festa` é a semana de festa (rifa, quermesse). */
+export type SpriteCondition = "festa";
 
 export interface QualityProfile {
   readonly pedestres: boolean;
@@ -71,6 +76,11 @@ export function sortByFoot<T extends { readonly y: number }>(items: readonly T[]
 export function spriteBox(s: Pick<MapSprite, "x" | "y" | "anchor" | "size">): { left: number; top: number; width: number; height: number } {
   const [w, h] = s.size;
   return { left: s.x - s.anchor[0] * w, top: s.y - s.anchor[1] * h, width: w, height: h };
+}
+
+/** Desenhos que valem agora: os sem condição e os da situação ligada. */
+export function visibleSprites(active: ReadonlySet<SpriteCondition>, sprites: readonly MapSprite[] = SPRITES): MapSprite[] {
+  return sprites.filter((s) => s.when === undefined || active.has(s.when));
 }
 
 export function spritesOf(layer: MapSprite["layer"], sprites: readonly MapSprite[] = SPRITES): MapSprite[] {

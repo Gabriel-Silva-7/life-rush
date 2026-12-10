@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import balance from "../../content/balance.json";
 import { SoundToggle } from "../../viewkit/sound";
 import { Modal } from "../flow/Flow";
 import { HowToScore } from "../flow/Score";
@@ -13,11 +14,16 @@ import "./mainmenu.css";
 // Menu inicial: a primeira tela do jogo, antes de "Quem joga?". Só apresentação: cada botão chama o App, que monta a
 // configuração (ou retoma a partida salva). Nada aqui lê o estado do jogo.
 
+export type OnlineStatus = "checking" | "available" | "unavailable";
+
 export interface MainMenuProps {
   /** Partida solo salva e em andamento neste aparelho (só a semana); ausente = sem "Continuar partida". */
   readonly resume?: { readonly week: number; readonly weeks: number };
-  /** A sala online existe nesta build (ver viewkit/online.ts). Falso: o botão fica desabilitado com "em breve". */
-  readonly online: boolean;
+  /**
+   * "Convidar amigos" (online ao vivo). Ausente: a build não tem o online e o botão nem aparece. `checking`: conferindo
+   * se o servidor responde; `unavailable`: o servidor não respondeu e o botão fica desligado com "online indisponível".
+   */
+  readonly online?: OnlineStatus;
   /** Bloco da conta (só existe com a API configurada). Jogar como convidado nunca depende dele. */
   readonly account?: ReactNode;
   readonly onSolo: () => void;
@@ -25,6 +31,12 @@ export interface MainMenuProps {
   readonly onResume?: () => void;
   readonly onOnline?: () => void;
 }
+
+const onlineNote: Readonly<Record<OnlineStatus, string>> = {
+  checking: "Conferindo o servidor…",
+  available: "Cada um no seu aparelho, por link",
+  unavailable: "Online indisponível: o servidor não respondeu",
+};
 
 export function MainMenu({ resume, online, account, onSolo, onFriends, onResume, onOnline }: MainMenuProps) {
   const [how, setHow] = useState(false);
@@ -70,13 +82,15 @@ export function MainMenu({ resume, online, account, onSolo, onFriends, onResume,
               </button>
               <p id="mm-friends-info" className="mm-note">De 2 a 4 pessoas, passando o aparelho</p>
             </li>
-            <li>
-              <button type="button" className="mm-button" disabled={!online} aria-describedby="mm-online-info" onClick={online ? onOnline : undefined}>
-                Convidar amigos (online)
-                {!online && <span className="mm-soon">em breve</span>}
-              </button>
-              <p id="mm-online-info" className="mm-note">{online ? "Cada um no seu aparelho" : "A sala online ainda não está aberta"}</p>
-            </li>
+            {online && (
+              <li>
+                <button type="button" className="mm-button" disabled={online !== "available"} aria-describedby="mm-online-info" onClick={online === "available" ? onOnline : undefined}>
+                  Convidar amigos (online)
+                  {online === "unavailable" && <span className="mm-soon">indisponível</span>}
+                </button>
+                <p id="mm-online-info" className="mm-note">{onlineNote[online]}</p>
+              </li>
+            )}
           </ul>
         </nav>
         {account && <section className="mm-account" aria-label="Conta">{account}</section>}
@@ -96,7 +110,7 @@ export function MainMenu({ resume, online, account, onSolo, onFriends, onResume,
           footer={<button type="button" className="pm-back" onClick={() => setHow(false)}>Fechar</button>}
         >
           <p className="fl-small">
-            A partida tem 12 semanas. Em cada uma você tem horas para andar pela cidade, trabalhar, estudar, comer e descansar. No fim, ganha quem somar mais pontos.
+            A partida tem {balance.weeks} semanas. Em cada uma o tempo é curto para andar pela cidade, trabalhar, estudar, comer e descansar, e não cabe tudo: escolha. A barra da semana enche conforme o tempo passa; quando algo não couber mais, você vai saber ao tentar. No fim, ganha quem somar mais pontos.
           </p>
           <HowToScore />
         </Modal>

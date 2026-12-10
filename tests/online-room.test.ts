@@ -279,3 +279,54 @@ describe("simulação de 4 clientes com partidas completas", () => {
     }
   }, 120_000);
 });
+
+describe("“Jogar de novo” (depois do fim)", () => {
+  it("o anfitrião volta a sala ao saguão com quem continua conectado e uma semente nova; o saguão vence a partir daí", () => {
+    const { room: ended } = simulate({ seed: 5, humans: 3, clock: "off" });
+    expect(ended.phase).toBe("ended");
+    const host = memberId(0);
+    const guest = memberId(1);
+    const gone = memberId(2);
+    const now = ended.endedAt! + 5 * SEC;
+    // Quem caiu fica de fora; quem não é anfitrião não pode; durante a partida também não.
+    let room = roomReduce(ended, { type: "disconnect", member: gone }, now).room!;
+    expect(lastTo(roomReduce(room, msg(guest, { type: "again" }), now).outbox, guest)).toEqual({ v: PROTOCOL_VERSION, type: "error", code: "not_host" });
+    // O transporte manda a semente; o núcleo nunca a repassa.
+    const result = roomReduce(room, { ...msg(host, { type: "again" }), seed: 1_234_567 }, now);
+    room = result.room!;
+    checkOutbox(room, result.outbox);
+    expect(room.phase).toBe("lobby");
+    expect(room.seed).toBe(1_234_567);
+    expect(room.members.map((member) => member.id)).toEqual([host, guest]);
+    expect(room.members.every((member) => member.seat === null && !member.left && member.recent.length === 0)).toBe(true);
+    expect([room.game, room.seats, room.log, room.turnClock, room.endedAt]).toEqual([null, null, null, null, null]);
+    expect(room.host).toBe(host);
+    expect(result.outbox.map((entry) => [entry.to, entry.message.type])).toEqual([[host, "lobby"], [guest, "lobby"]]);
+    expect(JSON.stringify(result.outbox)).not.toContain("1234567");
+    expect(lastTo(roomReduce(room, msg(host, { type: "again" }), now).outbox, host)).toEqual({ v: PROTOCOL_VERSION, type: "error", code: "wrong_phase" });
+    // O saguão novo vence contado da volta, não da criação da sala.
+    expect(roomReduce(room, { type: "tick" }, now + onlineConfig.lobbyExpireMs - SEC).room!.phase).toBe("lobby");
+    expect(roomReduce(room, { type: "tick" }, now + onlineConfig.lobbyExpireMs).room!.phase).toBe("closed");
+    expect(nextDeadline(room, now)).toBe(now + onlineConfig.lobbyExpireMs);
+    // E a partida seguinte começa normalmente.
+    const again = roomReduce(room, msg(host, { type: "start" }), now + SEC);
+    expect(again.room!.phase).toBe("playing");
+    checkOutbox(again.room!, again.outbox);
+  });
+
+  it("sem semente do transporte, a próxima sai da anterior (nunca igual) e continua sem sair da sala", () => {
+    const { room: ended } = simulate({ seed: 6, humans: 2, clock: "off" });
+    const now = ended.endedAt! + SEC;
+    const result = roomReduce(ended, msg(memberId(0), { type: "again" }), now);
+    expect(result.room!.phase).toBe("lobby");
+    expect(result.room!.seed).not.toBe(ended.seed);
+    expect(JSON.stringify(result.outbox)).not.toContain(String(result.room!.seed));
+  });
+
+  it("a tela da partida diz quem é o anfitrião (o lugar dele), para o “Jogar de novo”", () => {
+    const { room } = lobbyWith(2, bigSeed(8));
+    const result = roomReduce(room, msg(memberId(0), { type: "start" }), 0);
+    const game = inboxOf(result.outbox, memberId(1)).find((message) => message.type === "game");
+    expect(game?.type === "game" && game.host).toBe(result.room!.members[0].seat);
+  });
+});

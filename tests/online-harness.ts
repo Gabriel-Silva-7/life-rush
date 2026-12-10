@@ -5,7 +5,7 @@ import { PROTOCOL_VERSION, roomCodeFrom, roomReduce } from "../rules/online";
 import type { Outgoing, Room, RoomInput, ServerMessage } from "../rules/online";
 import { drawBelow } from "../rules/rng";
 
-// Harness da sala online sem rede: 4 clientes falsos (bots do lado do cliente que escolhem uma ação legal na
+// Harness da sala online sem rede (PR L1): 4 clientes falsos (bots do lado do cliente que escolhem uma ação legal na
 // própria vez), relógio falso e injeção de falhas (quedas, voltas, ações fora da vez, `id` repetido, mensagens
 // malformadas, tempo esgotado). Cada mensagem que sai é conferida contra o estado da sala logo depois da entrada.
 

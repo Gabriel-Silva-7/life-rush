@@ -24,7 +24,6 @@ export const attributeNames: Readonly<Record<Attribute, string>> = {
 const money = (n: number) => `${n < 0 ? "−" : ""}$${Math.abs(n)}`;
 const signedMoney = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}$${Math.abs(n)}`;
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
-const hoursWord = (n: number) => `${n} ${n === 1 ? "hora" : "horas"}`;
 
 /** Faixa de dinheiro: “+$30”, “−$15”, ou, sorteada, “de $0 a $60”. */
 export function spanMoney(span: Span): string {
@@ -41,12 +40,22 @@ export function previewMoneyText(preview: Pick<ActionPreview, "money">): string 
   return `de ${signedMoney(min)} a ${signedMoney(max)}`;
 }
 
-/** Horas em texto curto: “sem gastar horas”, “3 h”, “1 h de caminhada + 2 h”. */
+/** Tempo em texto curto e sem número (o tempo fica escondido): “sem gastar tempo”, “leva um tempo”, “caminhada + ação”. */
 export function previewHoursText(preview: Pick<ActionPreview, "walkHours" | "actionHours" | "trip">): string {
   const how = preview.trip?.mode && preview.trip.mode !== "foot" ? "viagem" : "caminhada";
-  if (preview.walkHours > 0 && preview.actionHours > 0) return `${preview.walkHours} h de ${how} + ${preview.actionHours} h`;
-  if (preview.walkHours > 0) return `${preview.walkHours} h de ${how}`;
-  return preview.actionHours === 0 ? "sem gastar horas" : `${preview.actionHours} h`;
+  if (preview.walkHours > 0 && preview.actionHours > 0) return `leva um tempo · ${how} + ação`;
+  if (preview.walkHours > 0) return `leva um tempo · só a ${how}`;
+  return preview.actionHours === 0 ? "sem gastar tempo" : "leva um tempo";
+}
+
+/** Requisitos que o jogador vê: os de tempo ficam de fora (ele descobre o limite tentando). */
+export function visibleRequirements(preview: Pick<ActionPreview, "requirements">): readonly Requirement[] {
+  return preview.requirements.filter((item) => item.id !== "hours" && !(item.id === "trip" && item.reason === "insufficient_hours"));
+}
+
+/** O primeiro requisito em falta que o jogador vê (a falta de tempo nunca bloqueia antes do toque). */
+export function visibleBlocker(preview: Pick<ActionPreview, "requirements">): Requirement | null {
+  return visibleRequirements(preview).find((item) => !item.ok) ?? null;
 }
 
 /** Um atributo da prévia pronto para mostrar: seta, número com sinal e nome (e o texto falado, sem símbolo). */
@@ -86,13 +95,16 @@ export function effectItems(preview: Pick<ActionPreview, "attributes">): readonl
 }
 
 /** Outros efeitos certos da ação (geladeira, refeição, lazer, promoção), em texto. */
-export function extraItems(preview: Pick<ActionPreview, "fridge" | "meals" | "leisure" | "promotes">): readonly string[] {
+export function extraItems(preview: Pick<ActionPreview, "fridge" | "meals" | "leisure" | "promotes"> & Partial<Pick<ActionPreview, "promotion">>): readonly string[] {
   const items: string[] = [];
   if (preview.fridge > 0) items.push(`+${preview.fridge} refeições na geladeira`);
   if (preview.fridge < 0) items.push(`${-preview.fridge} refeição sai da geladeira`);
   if (preview.meals > 0) items.push("conta como refeição da semana");
   if (preview.leisure) items.push("conta como lazer da semana");
-  if (preview.promotes) items.push("este turno dá a promoção");
+  if (preview.promotes) {
+    const pay = preview.promotion;
+    items.push(pay ? `este turno dá a promoção: $${pay.before} → $${pay.after} por turno` : "este turno dá a promoção");
+  }
   return items;
 }
 
@@ -177,13 +189,11 @@ export function requirementText(item: Requirement, offer: Offer, state: Pick<Gam
         : missing(`$${item.need} em mão (você tem $${item.have}, faltam $${item.need - item.have}${bank})`);
     }
     case "hours":
-      return item.ok
-        ? `${item.need} h livres (restam ${item.have} h)`
-        : missing(`${item.need} h (restam ${item.have} h, faltam ${item.need - item.have} h)`);
+      return item.ok ? "Cabe nesta semana" : "Não dá mais tempo esta semana";
   }
 }
 
-/** A prévia no formato do relógio da semana (o mesmo relógio que mostra as horas que restam). */
+/** A prévia no formato da barra da semana. */
 export function clockPreview(preview: ActionPreview, hoursLeft: number, label: string): HoursPreview {
   const missing = Math.max(0, preview.totalHours - hoursLeft);
   return {
@@ -201,18 +211,13 @@ export function clockPreview(preview: ActionPreview, hoursLeft: number, label: s
 /** A prévia inteira em uma frase, para leitor de tela (o mesmo conteúdo do que se vê). */
 export function previewSpoken(preview: ActionPreview, offer: Offer, state: Pick<GameView, "player" | "hours">, labelOf?: LabelResolver): string {
   const parts: string[] = [];
-  const time =
-    preview.totalHours === 0
-      ? "Não gasta horas"
-      : preview.walkHours > 0
-        ? `Gasta ${hoursWord(preview.totalHours)} (${hoursWord(preview.walkHours)} de caminhada e ${hoursWord(preview.actionHours)} de ação)`
-        : `Gasta ${hoursWord(preview.totalHours)}`;
-  parts.push(`${time}; restam ${hoursWord(state.hours)}.`);
+  const time = preview.totalHours === 0 ? "Não gasta tempo" : preview.walkHours > 0 ? "Leva um tempo (caminhada e ação)" : "Leva um tempo";
+  parts.push(`${time}.`);
   parts.push(`Dinheiro: ${previewMoneyText(preview)}.`);
   const effects = effectItems(preview).map((item) => item.spoken);
   const extras = extraItems(preview);
-  if (effects.length + extras.length > 0) parts.push(`Efeitos: ${[...effects, ...extras].join(", ")}.`);
-  const reqs = preview.requirements.map((item) => `${item.ok ? "cumprido" : "não cumprido"}: ${requirementText(item, offer, state, labelOf).replace(/^Falta: /, "")}`);
+  if (effects.length + extras.length > 0) parts.push(`Efeitos: ${[...effects, ...extras.map((text) => text.replace(" → ", " para "))].join(", ")}.`);
+  const reqs = visibleRequirements(preview).map((item) => `${item.ok ? "cumprido" : "não cumprido"}: ${requirementText(item, offer, state, labelOf).replace(/^Falta: /, "")}`);
   if (reqs.length > 0) parts.push(`Requisitos: ${reqs.join("; ")}.`);
   return parts.join(" ");
 }

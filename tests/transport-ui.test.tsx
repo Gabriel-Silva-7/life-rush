@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { weekLeft } from "./ui";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -20,7 +21,7 @@ afterEach(() => {
 vi.setConfig({ testTimeout: 30_000 });
 
 const hud = (label: RegExp) => screen.getByLabelText(label).textContent;
-const hours = () => hud(/Horas restantes/);
+const hours = () => weekLeft();
 const money = () => hud(/^Mão:/);
 const mapButton = (label: string) => screen.findByRole("button", { name: new RegExp(`^${label}, (?:[^,]+, )?(caminhar|local atual)`) }, { timeout: 10_000 });
 const chooser = () => screen.queryByRole("group", { name: /^Como ir para/ });
@@ -39,7 +40,7 @@ describe("escolha de viagem na cidade padrão", () => {
     expect(money()).toBe("120");
     await user.click(await mapButton("Mercado"));
     expect(chooser()).toBeNull();
-    expect(hours()).toBe("58 h");
+    expect(hours()).toBe("29 h");
     expect(money()).toBe("120");
   });
 
@@ -50,7 +51,7 @@ describe("escolha de viagem na cidade padrão", () => {
     const box = chooser()!;
     expect(box).toBeTruthy();
     // nada foi cobrado só por selecionar
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
     expect(money()).toBe("120");
     expect(document.querySelector(".town")?.getAttribute("data-place")).toBe("home");
 
@@ -61,27 +62,27 @@ describe("escolha de viagem na cidade padrão", () => {
       ["bus", false, false],
       ["car", false, true],
     ]);
-    expect(within(box).getByText("3 h · grátis")).toBeTruthy();
-    expect(within(box).getByText("2 h · $8")).toBeTruthy();
+    expect(within(box).getByText("grátis")).toBeTruthy();
+    expect(within(box).getByText("encurta o caminho · $8")).toBeTruthy();
     expect(within(box).getByText("Você ainda não tem carro: compre na Revenda de carros.")).toBeTruthy();
-    expect(within(box).getByText("−1 h pelo ônibus")).toBeTruthy();
-    expect(within(box).getByRole("button", { name: "Ir para Terminal, 3 h" }).textContent).toBe("Ir a pé · 3 h");
+    expect(within(box).getByText("o ônibus encurta o caminho")).toBeTruthy();
+    expect(within(box).getByRole("button", { name: "Ir para Terminal" }).textContent).toBe("Ir a pé");
 
     // trocar para ônibus: o botão passa a dizer preço e tempo; continua sem cobrar
     await user.click(within(box).getByRole("radio", { name: /Ônibus/ }));
-    const pay = within(box).getByRole("button", { name: "Confirmar e ir para Terminal, de ônibus, 8 moedas, 2 horas" });
-    expect(pay.textContent).toBe("Pagar $8 e ir de ônibus · 2 h");
-    expect(hours()).toBe("60 h");
+    const pay = within(box).getByRole("button", { name: /^Confirmar e ir para Terminal, de ônibus, 8 moedas, encurta o caminho/ });
+    expect(pay.textContent).toBe("Pagar $8 e ir de ônibus");
+    expect(hours()).toBe("30 h");
     expect(money()).toBe("120");
     // voltar a pé e trocar de novo também não cobra
     await user.click(within(box).getByRole("radio", { name: /A pé/ }));
     await user.click(within(box).getByRole("radio", { name: /Ônibus/ }));
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
     expect(money()).toBe("120");
 
     // só a confirmação cobra, uma vez, exatamente o que foi mostrado
     await user.click(pay);
-    expect(hours()).toBe("58 h");
+    expect(hours()).toBe("29 h");
     expect(money()).toBe("112");
     expect(chooser()).toBeNull();
     expect(document.querySelector(".town")?.getAttribute("data-place")).toBe("terminal");
@@ -95,7 +96,7 @@ describe("escolha de viagem na cidade padrão", () => {
     await user.click(hit);
     await user.click(within(chooser()!).getByRole("button", { name: "Cancelar" }));
     expect(chooser()).toBeNull();
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
     expect(money()).toBe("120");
     expect(document.activeElement).toBe(hit);
 
@@ -103,7 +104,7 @@ describe("escolha de viagem na cidade padrão", () => {
     expect(chooser()).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(chooser()).toBeNull();
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
     expect(money()).toBe("120");
   });
 
@@ -113,11 +114,11 @@ describe("escolha de viagem na cidade padrão", () => {
     const hit = await mapButton("Terminal");
     act(() => hit.focus());
     await user.keyboard("{Enter}");
-    const go = within(chooser()!).getByRole("button", { name: "Ir para Terminal, 3 h" });
+    const go = within(chooser()!).getByRole("button", { name: "Ir para Terminal" });
     expect(document.activeElement).toBe(go);
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
     await user.keyboard("{Enter}");
-    expect(hours()).toBe("57 h");
+    expect(hours()).toBe("28 h");
     expect(money()).toBe("120");
   });
 
@@ -128,14 +129,14 @@ describe("escolha de viagem na cidade padrão", () => {
     fireEvent.click(hit);
     expect(chooser()).toBeTruthy();
     expect(document.querySelector(".town-banner h2")?.textContent).toBe("Terminal");
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
     fireEvent.pointerDown(hit, { pointerType: "touch" });
     fireEvent.click(hit); // segundo toque no mesmo prédio não caminha
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
     fireEvent.click(screen.getByRole("radio", { name: /Ônibus/ }));
     expect(money()).toBe("120");
     fireEvent.click(screen.getByRole("button", { name: /^Confirmar e ir para Terminal/ }));
-    expect(hours()).toBe("58 h");
+    expect(hours()).toBe("29 h");
     expect(money()).toBe("112");
   });
 
@@ -144,50 +145,50 @@ describe("escolha de viagem na cidade padrão", () => {
     open();
     await mapButton("Apartamento");
     await user.click(screen.getByRole("button", { name: "Destinos" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Destinos" })).getByRole("button", { name: /^Terminal.*\d h$/ }));
+    await user.click(within(screen.getByRole("dialog", { name: "Destinos" })).getByRole("button", { name: /^Terminal/ }));
     expect(screen.queryByRole("dialog", { name: "Destinos" })).toBeNull();
     expect(chooser()).toBeTruthy();
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
     expect(money()).toBe("120");
     await user.click(within(chooser()!).getByRole("button", { name: "Cancelar" }));
 
     await user.click(screen.getByRole("button", { name: "Destinos" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Destinos" })).getByRole("button", { name: /^Mercado.*\d h$/ }));
+    await user.click(within(screen.getByRole("dialog", { name: "Destinos" })).getByRole("button", { name: /^Mercado/ }));
     expect(chooser()).toBeNull();
-    expect(hours()).toBe("58 h");
+    expect(hours()).toBe("29 h");
   });
 
   it("comprar o bilhete no Terminal (mesmo valor), usá-lo uma vez e depois pagar ao confirmar", async () => {
     const user = userEvent.setup();
     open();
     await user.click(await mapButton("Terminal"));
-    await user.click(within(chooser()!).getByRole("button", { name: "Ir para Terminal, 3 h" })); // a pé: 3 h
+    await user.click(within(chooser()!).getByRole("button", { name: "Ir para Terminal" })); // a pé: 3 h
     const dialog = screen.getByRole("dialog");
-    const buy = within(dialog).getByRole("button", { name: "Bilhete unitário de ônibus, sem gastar horas, $8" });
+    const buy = within(dialog).getByRole("button", { name: "Bilhete unitário de ônibus, $8" });
     await user.click(buy);
     expect(money()).toBe("112");
-    expect(hours()).toBe("57 h"); // o bilhete não gasta horas
+    expect(hours()).toBe("28 h"); // o bilhete não gasta horas
     expect(screen.getByLabelText("Bilhete de ônibus guardado para a próxima viagem")).toBeTruthy();
     // um por vez: o botão fica como “guardado” e comprar de novo não cobra
     await user.click(within(dialog).getByRole("button", { name: /bilhete já guardado/ }));
     expect(money()).toBe("112");
     await user.click(within(dialog).getByRole("button", { name: "Voltar ao mapa" }));
 
-    await user.click(await mapButton("Apartamento")); // 3 h a pé; com o bilhete o ônibus custa 2 h e nada de dinheiro
+    await user.click(await mapButton("Apartamento")); // 2 h a pé; com o bilhete o ônibus custa 1 h e nada de dinheiro
     const box = chooser()!;
-    expect(within(box).getByText("2 h · bilhete pré-pago")).toBeTruthy();
+    expect(within(box).getByText("encurta o caminho · bilhete pré-pago")).toBeTruthy();
     await user.click(within(box).getByRole("radio", { name: /Ônibus/ }));
-    expect(within(box).getByRole("button", { name: /^Confirmar e ir para Apartamento, de ônibus, com o bilhete pendente, 2 horas$/ }).textContent).toBe("Ir de ônibus · bilhete · 2 h");
+    expect(within(box).getByRole("button", { name: /^Confirmar e ir para Apartamento, de ônibus, com o bilhete pendente, encurta o caminho$/ }).textContent).toBe("Ir de ônibus · bilhete");
     expect(money()).toBe("112");
     await user.click(within(box).getByRole("button", { name: /^Confirmar e ir para Apartamento, de ônibus/ }));
     expect(money()).toBe("112"); // o bilhete pagou: nenhuma tarifa
-    expect(hours()).toBe("55 h");
+    expect(hours()).toBe("27 h");
     expect(screen.queryByLabelText("Bilhete de ônibus guardado para a próxima viagem")).toBeNull();
 
     // sem bilhete, a próxima viagem longa paga a tarifa ao confirmar
     await user.keyboard("{Escape}");
     await user.click(await mapButton("Terminal"));
-    expect(within(chooser()!).getByText("2 h · $8")).toBeTruthy();
+    expect(within(chooser()!).getByText("encurta o caminho · $8")).toBeTruthy();
   });
 });
 
@@ -220,50 +221,54 @@ describe("escolha de viagem: motivos em texto e vantagem", () => {
     expect((screen.getByRole("radio", { name: /A pé/ }) as HTMLInputElement).disabled).toBe(false);
   });
 
-  it("ausência de vantagem: o carro numa viagem de 1 h fica inativo com o motivo; o ônibus numa de 2 h também", () => {
+  it("ausência de vantagem: o carro numa viagem de 1 h fica inativo com o motivo; o ônibus numa de 1 h também", () => {
     const state = game("home", { transport: { car: true, ticket: false, pass: 0 } });
     const padaria = tripOptions(state, from, place("padaria"));
     expect(padaria.alternatives).toBe(false);
-    expect(padaria.options.find((o) => o.mode === "car")).toMatchObject({ actionable: false, reason: "Sem vantagem: a pé também leva 1 h." });
+    expect(padaria.options.find((o) => o.mode === "car")).toMatchObject({ actionable: false, reason: "Sem vantagem sobre ir a pé." });
     const mercado = tripOptions(state, from, place("mercado"));
-    expect(mercado.options.find((o) => o.mode === "bus")).toMatchObject({ actionable: false, reason: "Ônibus só serve trechos de 3 h ou mais a pé." });
-    expect(mercado.options.find((o) => o.mode === "car")).toMatchObject({ actionable: true });
-    expect(mercado.alternatives).toBe(true);
+    expect(mercado.options.find((o) => o.mode === "bus")).toMatchObject({ actionable: false, reason: "O ônibus não serve este trecho." });
+    expect(mercado.options.find((o) => o.mode === "car")).toMatchObject({ actionable: false });
+    expect(mercado.alternatives).toBe(false);
+    // no trecho de 2 h (Terminal), ônibus e carro valem
+    const terminal = tripOptions(state, from, to);
+    expect(terminal.options.find((o) => o.mode === "bus")).toMatchObject({ actionable: true });
+    expect(terminal.alternatives).toBe(true);
   });
 
-  it("com carro: a pé 3 h, ônibus 2 h, carro 1 h sem tarifa; o carro é o mais barato em horas e dinheiro", () => {
+  it("com carro: a pé 2 h, ônibus 1 h, carro 1 h sem tarifa; o carro empata em horas e não paga tarifa", () => {
     const state = game("home", { transport: { car: true, ticket: false, pass: 0 } });
     const { options } = tripOptions(state, from, to);
     expect(options.map((o) => [o.mode, o.quote.hours, o.quote.fare, o.actionable])).toEqual([
-      ["foot", 3, 0, true],
-      ["bus", 2, 8, true],
+      ["foot", 2, 0, true],
+      ["bus", 1, 8, true],
       ["car", 1, 0, true],
     ]);
     renderChooser(state);
-    expect(screen.getByText("1 h · grátis")).toBeTruthy();
-    expect(screen.getByText("−2 h pelo carro")).toBeTruthy();
+    expect(screen.getByText("encurta o caminho · grátis")).toBeTruthy();
+    expect(screen.getByText("o carro encurta o caminho")).toBeTruthy();
   });
 
-  it("com sono: mostra a regra e a economia de carga (mercado: carro mantém a carga que a pé gastaria)", () => {
+  it("com sono: mostra a regra e a economia de carga (Terminal: carro mantém a carga que a pé gastaria)", () => {
     const state = game("home", { restBonus: { level: "simple", charges: 2 }, transport: { car: true, ticket: false, pass: 0 } });
-    const mercado = tripOptions(state, from, place("mercado"));
-    const [foot, , car] = mercado.options;
+    const terminal = tripOptions(state, from, to);
+    const [foot, , car] = terminal.options;
     expect([foot.quote.hours, foot.quote.sleepSaved, car.quote.hours, car.quote.sleepSaved]).toEqual([1, 1, 1, 0]);
-    expect(car.perk).toBe("mesmo tempo, mas poupa a carga do sono");
+    expect(car.perk).toBe("poupa a carga do sono");
     renderChooser(state, true);
-    expect(screen.getByText(/Regra do sono: −1 h depois do modo, só se ainda restar mais de 1 h/)).toBeTruthy();
+    expect(screen.getByText(/Regra do sono: depois de dormir numa cama, o sono encurta algumas viagens/)).toBeTruthy();
   });
 });
 
 describe("Terminal, Revenda e HUD", () => {
   it("o Terminal vende o bilhete (sem gastar horas) e a Revenda vende o carro, inacessível com o saldo inicial", () => {
     const terminal = render(<PlaceMenu state={game("terminal")} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Bilhete unitário de ônibus, sem gastar horas, $8" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Bilhete unitário de ônibus, $8" })).toBeTruthy();
     expect(screen.queryByText("Visita sem ação.")).toBeNull();
     terminal.unmount();
 
     render(<PlaceMenu state={game("revenda")} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
-    const buy = screen.getByRole("button", { name: "Carro simples, 2 h, $240" });
+    const buy = screen.getByRole("button", { name: "Carro simples, $240" });
     expect(buy.getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText("Falta dinheiro em mão: faltam $120.")).toBeTruthy();
     expect(screen.getByText("ainda não tem")).toBeTruthy();
@@ -271,11 +276,11 @@ describe("Terminal, Revenda e HUD", () => {
 
   it("a Revenda libera a compra com saldo e mostra o carro como já comprado depois", () => {
     const rich = render(<PlaceMenu state={game("revenda", { cash: 300 })} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Carro simples, 2 h, $240" }).getAttribute("aria-disabled")).toBeNull();
+    expect(screen.getByRole("button", { name: "Carro simples, $240" }).getAttribute("aria-disabled")).toBeNull();
     rich.unmount();
     render(<PlaceMenu state={game("revenda", { cash: 300, transport: { car: true, ticket: false, pass: 0 } })} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole("button", { name: /Carro simples.*já comprado/ }).getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText("O carro é seu: todas as viagens ficam mais curtas, de graça.")).toBeTruthy();
+    expect(screen.getByText("O carro é seu: ele encurta os caminhos, de graça.")).toBeTruthy();
   });
 
   it("o HUD só mostra carro e bilhete quando o jogador os tem", () => {

@@ -21,27 +21,27 @@ function menu(state: GameView, dispatch: (action: Action) => void = vi.fn()) {
 }
 
 describe("rede de segurança nos menus", () => {
-  it("Praça: “Descansar na praça” grátis, 4 h", async () => {
+  it("Praça: “Descansar na praça” grátis, 2 h", async () => {
     const dispatch = vi.fn();
     const dialog = menu(view("parque", homeless), dispatch);
-    const button = within(dialog).getByRole("button", { name: /^Descansar na praça, 4 h, grátis/ });
+    const button = within(dialog).getByRole("button", { name: /^Descansar na praça, grátis/ });
     await userEvent.setup().click(button);
     expect(dispatch).toHaveBeenCalledWith({ type: "DoAction", placeId: "parque", actionId: "rest_park" });
   });
 
   it("Mercado: “Bico na feira” aparece e, depois de feito, fica indisponível até a semana seguinte", () => {
     const free = menu(view("mercado"));
-    expect(within(free).getByRole("button", { name: /^Bico na feira, 3 h, paga \$15/ }).getAttribute("aria-disabled")).not.toBe("true");
+    expect(within(free).getByRole("button", { name: /^Bico na feira, paga \$15/ }).getAttribute("aria-disabled")).not.toBe("true");
     cleanup();
     const used = menu(view("mercado", { gigsThisWeek: 1 }));
-    expect(within(used).getByRole("button", { name: /^Bico na feira, 3 h/ }).getAttribute("aria-disabled")).toBe("true");
+    expect(within(used).getByRole("button", { name: /^Bico na feira/ }).getAttribute("aria-disabled")).toBe("true");
     expect(used.textContent).toContain("vale uma vez por semana");
   });
 
   it("Banco: “Renegociar dívida” junto das operações; sem dívida ou já usada, diz por quê", () => {
     const owing = menu(view("banco", { debt: 88 }));
     expect(within(owing).getByRole("list", { name: "Operações do banco" })).toBeTruthy();
-    expect(within(owing).getByRole("button", { name: /^Renegociar dívida, 2 h/ }).getAttribute("aria-disabled")).not.toBe("true");
+    expect(within(owing).getByRole("button", { name: /^Renegociar dívida/ }).getAttribute("aria-disabled")).not.toBe("true");
     cleanup();
     expect(menu(view("banco")).textContent).toContain("Você não tem dívida para renegociar.");
     cleanup();

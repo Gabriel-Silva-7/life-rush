@@ -56,12 +56,13 @@ describe("HUD: efeitos ativos", () => {
     expect(activeEffects(base)).toEqual([]);
   });
 
-  it("só efeitos que existem nas regras: internação, esgotamento e dívida, com as horas reais", () => {
+  it("só efeitos que existem nas regras: internação, esgotamento e dívida (a semana curta sem número)", () => {
     expect(activeEffects({ ...base, hospitalNext: true, burnoutNext: true, debt: 5 }).map((e) => e.id)).toEqual(["hospital", "burnout", "debt"]);
     const [hospital] = activeEffects({ ...base, hospitalNext: true });
     expect(hospital).toMatchObject({ label: "Internado" });
-    expect(hospital.detail).toContain(`${balance.hours.hospitalNext} h`);
-    expect(activeEffects({ ...base, burnoutNext: true })[0].detail).toContain(`${balance.hours.burnoutNext} h`);
+    expect(hospital.detail).toBe("Internação: esta semana é mais curta.");
+    expect(activeEffects({ ...base, burnoutNext: true })[0].detail).toBe("Esgotamento: esta semana é mais curta.");
+    expect(hospital.detail).not.toMatch(/\d/);
   });
 
   it("dívida vale com dívida positiva; zero não é dívida", () => {

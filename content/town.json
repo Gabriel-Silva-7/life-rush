@@ -7,7 +7,7 @@
  "walkSpeed": 380,
  "lift": {"ms": 700, "cabin": [30, 40]},
  "vehicles": {
-  "note": "Veículos da viagem de ônibus e de carro: só tamanho no mapa (pixels da imagem). O desenho fica em views/town/Vehicle.tsx; trocar pela arte final é trocar esse componente.",
+  "note": "Pegada no chão dos veículos (pixels da imagem). O desenho (src/assets/town/atores/veiculos) é escalado pela largura daqui e posicionado pela âncora de cada arquivo.",
   "bus": {"width": 96, "height": 42},
   "car": {"width": 62, "height": 30}
  },
@@ -30,9 +30,9 @@
   {"id":"barbearia","label":"Barbearia","rect":[752,676,912,822],"body":[752,724,912,822],"door":"n_barbearia","zone":0,"category":"servicos","pinAt":[832,750]},
   {"id":"lavanderia","label":"Lavanderia","rect":[1025,650,1160,780],"body":[1025,650,1160,780],"door":"n_lavanderia","zone":2,"category":"servicos","pinAt":[1095,720]},
   {"id":"cafe","label":"Café","rect":[1277,592,1452,775],"body":[1288,592,1452,768],"door":"n_cafe","zone":0,"category":"comida","pinAt":[1365,690]},
-  {"id":"shopping","label":"Loja de móveis","rect":[400,352,456,412],"body":[388,372,444,408],"door":"n_shopping","zone":0,"category":"compras","pinAt":[418,376],"note":"casinha decorativa ao lado da torre, vira a loja de móveis (sem arte nova do mapa)"},
-  {"id":"revenda","label":"Revenda de carros","rect":[1080,336,1150,394],"body":[1085,343,1145,388],"door":"n_revenda","zone":1,"category":"compras","pinAt":[1112,372],"note":"casinha decorativa entre a Padaria e o Restaurante, perto do Terminal, vira a revenda de carros (sem arte nova do mapa)"},
-  {"id":"banco","label":"Banco","rect":[1208,270,1286,334],"body":[1214,280,1282,326],"door":"n_banco","zone":2,"category":"servicos","pinAt":[1246,300],"note":"casinha decorativa entre o Terminal e a Clínica, vira o banco (sem arte nova do mapa)"}
+  {"id":"shopping","label":"Loja de móveis","rect":[376,318,462,406],"body":[388,372,444,408],"door":"n_shopping","zone":0,"category":"compras","pinAt":[418,376],"note":"lote ao lado da torre: o desenho da loja de móveis (camada lotes, sprite lote-loja-moveis) cobre a casinha da arte base"},
+  {"id":"revenda","label":"Revenda de carros","rect":[1064,304,1158,398],"body":[1085,343,1145,388],"door":"n_revenda","zone":1,"category":"compras","pinAt":[1112,372],"note":"lote entre a Padaria e o Restaurante, perto do Terminal: o desenho da revenda (camada lotes, sprite lote-revenda) cobre a casinha da arte base"},
+  {"id":"banco","label":"Banco","rect":[1208,236,1286,334],"body":[1214,280,1282,326],"door":"n_banco","zone":2,"category":"servicos","pinAt":[1246,300],"note":"lote entre o Terminal e a Clínica: o desenho do banco (camada lotes, sprite lote-banco) cobre a casinha da arte base"}
  ],
  "blockers": [],
  "stage": {
@@ -55,8 +55,43 @@
   },
   "pins": {"note": "Pino de cada lugar: a ponta fica em `pinTip` do lugar, se houver, ou no ponto do nome (labelAt, ou logo abaixo do prédio). Tamanho de tela em pixels (largura, altura).", "phone": [32, 42], "desktop": [36, 47], "collide": 28},
   "minimap": {"note": "Mini-mapa do celular: miniatura 96×54. `playerColors`: uma cor por lugar na mesa (índice do jogador), a mesma do anel do retrato no HUD.", "size": [96, 54], "playerColors": ["#E89B7A", "#5B7C99", "#F2C14E", "#7BAE7F"]},
+  "actors": {
+   "note": "Atores do mapa (camada `atores`). `speed`: pixels do mapa por segundo do trânsito; `pedestrianSpeed`, dos pedestres; `fps`: quadros por segundo da caminhada dos pedestres; `sidewalk`: distância entre o meio da rua e a calçada. Trânsito: rotas de mão única pelas ruas; cada veículo some no fim e volta no começo. `lane` desloca o veículo para a direita do sentido (mão dupla na mesma rua) e `offset` é a fase inicial (0..1). Pedestres: vão e voltam pela calçada (`side`: 1 à direita do traçado, -1 à esquerda); `look` é a pessoa (1..4). As rotas ficam fora da frente dos prédios altos.",
+   "speed": 90,
+   "pedestrianSpeed": 18,
+   "fps": 6,
+   "sidewalk": 20,
+   "traffic": [
+    {"id": "onibus-sul", "kind": "bus", "lane": 7, "offset": 0, "path": [[354, 766], [418, 758], [538, 850], [554, 850], [590, 830], [590, 818], [608, 822], [662, 798], [686, 798], [782, 866], [802, 862], [818, 886], [846, 886], [974, 790], [1002, 790], [1058, 826], [1078, 822], [1086, 842], [1170, 882], [1198, 910], [1238, 914], [1330, 855], [1366, 822], [1366, 806]]},
+    {"id": "carro-sul", "kind": "car", "lane": 7, "offset": 0.45, "path": [[1366, 806], [1366, 822], [1330, 855], [1238, 914], [1198, 910], [1170, 882], [1086, 842], [1078, 822], [1058, 826], [1002, 790], [974, 790], [846, 886], [818, 886], [802, 862], [782, 866], [686, 798], [662, 798], [608, 822], [590, 818], [570, 846], [538, 850], [418, 758], [354, 766]]},
+    {"id": "taxi-praca", "kind": "taxi", "lane": 6, "offset": 0.2, "path": [[962, 506], [1026, 566], [1026, 582], [874, 682], [826, 686], [870, 682], [978, 782], [1058, 826], [1078, 822], [1086, 842], [1170, 882], [1198, 910], [1238, 914], [1330, 855], [1366, 822], [1366, 806]]}
+   ],
+   "pedestrians": [
+    {"id": "praca-a", "look": 1, "side": 1, "offset": 0.0, "path": [[594, 546], [594, 582], [617, 602], [774, 686], [822, 682]]},
+    {"id": "praca-b", "look": 2, "side": -1, "offset": 0.5, "path": [[594, 546], [594, 582], [617, 602], [774, 686], [822, 682]]},
+    {"id": "padaria", "look": 3, "side": 1, "offset": 0.3, "path": [[822, 682], [874, 682], [1026, 582], [1026, 566], [962, 506]]},
+    {"id": "cafe", "look": 4, "side": -1, "offset": 0.8, "path": [[1078, 822], [1086, 842], [1170, 882], [1198, 910], [1238, 914], [1330, 855], [1366, 822], [1366, 806]]},
+    {"id": "litoral", "look": 1, "side": -1, "offset": 0.6, "path": [[322, 546], [310, 570], [274, 578], [178, 658], [166, 718], [194, 746], [306, 802], [334, 802], [354, 782], [354, 766]]},
+    {"id": "barbearia", "look": 2, "side": 1, "offset": 0.1, "path": [[1078, 822], [1058, 826], [1002, 790], [974, 790], [846, 886], [818, 886], [802, 862]]},
+    {"id": "lavanderia", "look": 3, "side": 1, "offset": 0.4, "path": [[822, 682], [870, 682], [978, 782], [1058, 826], [1078, 822]]},
+    {"id": "floricultura", "look": 4, "side": 1, "offset": 0.7, "path": [[590, 818], [570, 846], [538, 850], [418, 758], [354, 766]]}
+   ]
+  },
   "cutouts": {"enabled": false, "polygons": []},
-  "sprites": []
+  "lotesNote": "Lotes desenhados sobre a arte base (camada lotes). `file` é o nome na pasta src/assets/town/ (1× em <nome>.webp; 2× em <nome>@2x.webp, liberado em content/art.json). (x, y) é o pé do prédio no mapa e `anchor` é o pé dentro da imagem; `size` é o tamanho no mapa. Cada lote cobre uma casinha genérica da arte base. Com `placeId`, o lote é o prédio daquele lugar (porta e pino na frente da fachada); sem ele, é só cenário: o Only Patinhas e a Banca do Zoeiro continuam balcões dentro da Loja de móveis e do Terminal, a banca de jornal não é lugar e as casas (sobrado, laje, kitnet, vila) trocam casinhas repetidas. `when` liga o lote só numa situação da cidade (`festa`: a barraquinha da rifa e da quermesse); sem `when`, o lote aparece sempre.",
+  "sprites": [
+   {"id":"lote-loja-moveis","layer":"lotes","file":"lotes/lote-loja-moveis","placeId":"shopping","x":418,"y":402,"anchor":[0.5,0.93],"size":[96,96]},
+   {"id":"lote-banco","layer":"lotes","file":"lotes/lote-banco","placeId":"banco","x":1246,"y":326,"anchor":[0.5,0.93],"size":[100,109]},
+   {"id":"lote-revenda","layer":"lotes","file":"lotes/lote-revenda","placeId":"revenda","x":1112,"y":392,"anchor":[0.5,0.93],"size":[108,97]},
+   {"id":"lote-only-patinhas","layer":"lotes","file":"lotes/lote-only-patinhas","x":462,"y":610,"anchor":[0.5,0.93],"size":[104,99]},
+   {"id":"lote-banca-zoeiro","layer":"lotes","file":"lotes/lote-banca-zoeiro","x":1382,"y":592,"anchor":[0.5,0.93],"size":[96,99]},
+   {"id":"lote-banca-jornal","layer":"lotes","file":"lotes/lote-banca-jornal","x":1036,"y":336,"anchor":[0.5,0.93],"size":[76,75]},
+   {"id":"lote-barraquinha-festa","layer":"lotes","file":"lotes/lote-barraquinha-festa","when":"festa","x":1082,"y":542,"anchor":[0.5,0.93],"size":[73,73]},
+   {"id":"lote-sobrado-varal","layer":"lotes","file":"lotes/lote-sobrado-varal","x":266,"y":336,"anchor":[0.5,0.93],"size":[104,94]},
+   {"id":"lote-casa-laje","layer":"lotes","file":"lotes/lote-casa-laje","x":737,"y":375,"anchor":[0.5,0.93],"size":[86,77]},
+   {"id":"lote-kitnet-mural","layer":"lotes","file":"lotes/lote-kitnet-mural","x":1162,"y":628,"anchor":[0.5,0.93],"size":[83,75]},
+   {"id":"lote-casa-vila","layer":"lotes","file":"lotes/lote-casa-vila","x":1556,"y":663,"anchor":[0.5,0.93],"size":[104,94]}
+  ]
  },
  "occluders": [
   {"id":"cerejeira-praca","points":[[718,445],[732,427],[758,422],[782,427],[796,445],[792,468],[775,478],[762,480],[760,497],[752,497],[750,480],[733,476],[720,462]]},

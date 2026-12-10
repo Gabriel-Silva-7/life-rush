@@ -51,12 +51,12 @@ describe("aviso de despejo", () => {
     expect(player.housing).toMatchObject({ homeless: true, evicted: true, rentArrears: 38 });
   });
 
-  it("renegociar no banco (2 h) cancela o aviso, congela os juros e vale uma vez por partida", () => {
+  it("renegociar no banco (1 h) cancela o aviso, congela os juros e vale uma vez por partida", () => {
     const state = inGame(noticed({ cash: 0 }), "banco");
     const done = step(state, RENEGOTIATE);
-    expect(done.events[0]).toMatchObject({ type: "ActionDone", hours: 2 });
+    expect(done.events[0]).toMatchObject({ type: "ActionDone", hours: 1 });
     const after = me(done.state);
-    expect(after).toMatchObject({ debt: 88, renegotiations: 1, interestFreeWeeks: reneg.freezeWeeks, hours: 58 });
+    expect(after).toMatchObject({ debt: 88, renegotiations: 1, interestFreeWeeks: reneg.freezeWeeks, hours: me(state).hours - 1 });
     expect(after.housing).toMatchObject({ rentArrears: 0, evictionNotice: 0, evicted: false, evictionCard: false });
     expect(step(done.state, RENEGOTIATE).events[0]).toMatchObject({ reason: "already_renegotiated" });
     expect(offerBlocker(me(inGame(base({ debt: 0 }), "banco")), findOffer("banco", "renegotiate")!)).toBe("no_debt");
@@ -149,17 +149,17 @@ describe("sem-teto", () => {
 });
 
 describe("rede de segurança", () => {
-  it("descansar na praça: grátis, 4 h, Saúde +1, Estresse −3, também para o sem-teto", () => {
+  it("descansar na praça: grátis, 2 h, Saúde +1, Estresse −3, também para o sem-teto", () => {
     const state = inGame(homeless({ health: 50, stress: 40, cash: 0 }), "parque");
     const result = step(state, { type: "DoAction", placeId: "parque", actionId: "rest_park" });
-    expect(result.events[0]).toMatchObject({ type: "ActionDone", hours: 4, deltas: { money: 0, health: 1, stress: -3 } });
+    expect(result.events[0]).toMatchObject({ type: "ActionDone", hours: 2, deltas: { money: 0, health: 1, stress: -3 } });
   });
 
-  it("bico na feira: 3 h, +$15, Estresse +2, uma vez por semana (volta na semana seguinte)", () => {
+  it("bico na feira: 2 h, +$15, Estresse +2, uma vez por semana (volta na semana seguinte)", () => {
     const GIG: Action = { type: "DoAction", placeId: "mercado", actionId: "odd_job" };
     const state = inGame(base({ cash: 0, stress: 20 }), "mercado");
     const once = step(state, GIG);
-    expect(once.events[0]).toMatchObject({ type: "ActionDone", hours: 3, deltas: { money: 15, stress: 2 } });
+    expect(once.events[0]).toMatchObject({ type: "ActionDone", hours: 2, deltas: { money: 15, stress: 2 } });
     expect(me(once.state).gigsThisWeek).toBe(1);
     expect(step(once.state, GIG).events[0]).toMatchObject({ reason: "weekly_limit" });
     const nextWeek = endWeek(once.state);

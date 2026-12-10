@@ -1,9 +1,10 @@
-// Geometria do relógio da semana: as fatias do círculo (horas já gastas, caminhada e ação da prévia, horas que sobram)
-// e o caminho SVG de cada uma. TS puro e testado; o desenho em si fica em views/town/WeekClock.tsx.
+// Geometria da barra da semana: os trechos (semana encurtada, já gasto, caminhada e ação da prévia, o que sobra), em
+// horas, e o caminho SVG de pizza que a versão antiga desenhava. TS puro e testado; o desenho fica em
+// views/town/WeekClock.tsx. As horas ficam só aqui dentro: a interface nunca as mostra.
 import { weekHours } from "./hours";
 import type { HoursPreview } from "./hours";
 
-export type SliceKind = "spent" | "walk" | "action" | "left";
+export type SliceKind = "blocked" | "spent" | "walk" | "action" | "left";
 
 /** Uma fatia, em horas contadas a partir do topo (0 h) e no sentido horário. */
 export interface ClockSlice {
@@ -25,16 +26,20 @@ export interface ClockModel {
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 /**
- * Fatias do relógio para `left` horas restantes e, opcionalmente, a prévia de uma ação. A prévia começa onde as horas
- * gastas acabam: primeiro a caminhada, depois a ação. O que não cabe nas horas restantes não é desenhado (vira `missing`).
+ * Trechos da barra para `left` horas restantes e, opcionalmente, a prévia de uma ação. `length` é a semana deste jogador
+ * (menor que `total` depois de esgotamento ou internação): o que falta até `total` fica bloqueado no começo. A prévia
+ * começa onde o gasto acaba: primeiro a caminhada, depois a ação. O que não cabe não é desenhado (vira `missing`).
  */
-export function clockModel(left: number, preview: Pick<HoursPreview, "walk" | "action"> | null = null, total: number = weekHours): ClockModel {
-  const remaining = clamp(Math.round(left), 0, total);
-  const spent = total - remaining;
+export function clockModel(left: number, preview: Pick<HoursPreview, "walk" | "action"> | null = null, total: number = weekHours, length: number = total): ClockModel {
+  const week = clamp(Math.round(length), 0, total);
+  const remaining = clamp(Math.round(left), 0, week);
+  const blocked = total - week;
+  const spent = week - remaining;
   const walk = Math.min(Math.max(preview?.walk ?? 0, 0), remaining);
   const action = Math.min(Math.max(preview?.action ?? 0, 0), remaining - walk);
   const missing = Math.max(0, (preview?.walk ?? 0) + (preview?.action ?? 0) - remaining);
   const edges: readonly [SliceKind, number][] = [
+    ["blocked", blocked],
     ["spent", spent],
     ["walk", walk],
     ["action", action],

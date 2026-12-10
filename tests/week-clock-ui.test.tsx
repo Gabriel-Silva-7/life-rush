@@ -10,7 +10,7 @@ import type { GameState } from "../rules";
 import { hoursPreview } from "../viewkit/hours";
 import { HudDock } from "../views/town/hud/HudDock";
 import { at, fresh } from "./helpers";
-import { chooseFirstEvent, endWeek } from "./ui";
+import { chooseFirstEvent, endWeek, weekLeft } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -19,7 +19,7 @@ afterEach(() => {
 });
 vi.setConfig({ testTimeout: 30_000 });
 
-const hours = () => screen.getByLabelText("Horas restantes").textContent;
+const hours = () => weekLeft();
 // O relógio da semana fica no canto de baixo, à direita (doca do “Encerrar semana”).
 const hudClock = () => document.querySelector<HTMLElement>(".town-end-dock .week-clock")!;
 const hudFace = () => within(hudClock()).getByRole("img");
@@ -41,24 +41,25 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("relógio da semana no HUD", () => {
-  it("troca o número de horas por um relógio, com texto alternativo das horas restantes", () => {
+  it("mostra a semana numa barra sem número, com texto alternativo em palavras", () => {
     open();
     expect(document.querySelector(".town-hours-bar")).toBeNull();
-    expect(hudFace().getAttribute("aria-label")).toBe("Restam 60 de 60 horas da semana.");
-    // a semana cheia é toda de horas que restam
-    expect(sliceHours(hudClock(), "left")).toBe(60);
+    expect(hudFace().getAttribute("aria-label")).toBe("A semana está começando.");
+    // a semana cheia é toda de tempo que sobra
+    expect(sliceHours(hudClock(), "left")).toBe(30);
     expect(slice(hudClock(), "spent")).toBeNull();
-    // o número fica só no miolo do relógio
-    expect(hours()).toBe("60 h");
-    expect(hudClock().querySelector(".wc-num")?.textContent).toBe("60 h");
+    // nenhum número à vista
+    expect(hours()).toBe("30 h");
+    expect(hudClock().textContent).toBe("");
+    expect(hudClock().querySelector(".wc-num")).toBeNull();
   });
 
-  it("as horas gastas e as que restam seguem o estado", () => {
-    open(at(fresh(1), "home", {}, 41));
-    expect(hudFace().getAttribute("aria-label")).toBe("Restam 41 de 60 horas da semana.");
-    expect(sliceHours(hudClock(), "spent")).toBe(19);
-    expect(sliceHours(hudClock(), "left")).toBe(41);
-    expect(hours()).toBe("41 h");
+  it("o tempo gasto e o que sobra seguem o estado", () => {
+    open(at(fresh(1), "home", {}, 21));
+    expect(hudFace().getAttribute("aria-label")).toBe("Ainda há bastante tempo nesta semana.");
+    expect(sliceHours(hudClock(), "spent")).toBe(9);
+    expect(sliceHours(hudClock(), "left")).toBe(21);
+    expect(hours()).toBe("21 h");
   });
 
   it("sem prévia não há etiqueta nem fatias de prévia", () => {
@@ -73,7 +74,7 @@ describe("relógio da semana no HUD", () => {
     const user = userEvent.setup();
     open();
     await user.click(hudFace());
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
   });
 });
 
@@ -81,54 +82,53 @@ describe("prévia ao passar o mouse, focar ou tocar num destino", () => {
   it("mouse: a fatia da caminhada aparece no relógio e some ao sair", async () => {
     const user = userEvent.setup();
     open();
-    const mercado = await mapButton("Mercado");
-    await user.hover(mercado);
+    const uni = await mapButton("Universidade");
+    await user.hover(uni);
     expect(hudClock().getAttribute("data-preview")).toBe("trip");
-    expect(hudClock().getAttribute("data-fit")).toBe("ok");
     expect(sliceHours(hudClock(), "walk")).toBe(2);
-    expect(sliceHours(hudClock(), "left")).toBe(58);
-    expect(hudFace().getAttribute("aria-label")).toBe("Restam 60 de 60 horas da semana. Prévia de Ir para Mercado: consome 2 horas; sobrariam 58 horas.");
-    expect(note()).toBe("−2 h");
+    expect(sliceHours(hudClock(), "left")).toBe(28);
+    expect(hudFace().getAttribute("aria-label")).toBe("A semana está começando. Prévia de Ir para Universidade: leva um tempo.");
+    expect(note()).toBe("leva um tempo");
     // o número continua sendo as horas que restam: a prévia não o altera
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
 
-    await user.unhover(mercado);
+    await user.unhover(uni);
     expect(slice(hudClock(), "walk")).toBeNull();
     expect(note()).toBeNull();
-    expect(hudFace().getAttribute("aria-label")).toBe("Restam 60 de 60 horas da semana.");
+    expect(hudFace().getAttribute("aria-label")).toBe("A semana está começando.");
   });
 
   it("a prévia começa onde as horas gastas acabam", async () => {
     const user = userEvent.setup();
-    open(at(fresh(1), "home", {}, 40));
-    await user.hover(await mapButton("Mercado"));
+    open(at(fresh(1), "home", {}, 20));
+    await user.hover(await mapButton("Universidade"));
     const kinds = [...hudClock().querySelectorAll("[data-slice]")].map((el) => [el.getAttribute("data-slice"), el.getAttribute("data-hours")]);
     expect(kinds).toEqual([
-      ["spent", "20"],
+      ["spent", "10"],
       ["walk", "2"],
-      ["left", "38"],
+      ["left", "18"],
     ]);
   });
 
   it("teclado: focar o destino mostra a prévia, e tirar o foco a apaga", async () => {
     open();
-    const mercado = await mapButton("Mercado");
-    act(() => mercado.focus());
+    const uni = await mapButton("Universidade");
+    act(() => uni.focus());
     expect(sliceHours(hudClock(), "walk")).toBe(2);
-    expect(hudFace().getAttribute("aria-label")).toContain("Prévia de Ir para Mercado");
-    act(() => mercado.blur());
+    expect(hudFace().getAttribute("aria-label")).toContain("Prévia de Ir para Universidade");
+    act(() => uni.blur());
     expect(slice(hudClock(), "walk")).toBeNull();
   });
 
   it("toque: o primeiro toque seleciona o destino e a prévia fica no relógio até caminhar; nada é cobrado", async () => {
     open();
-    const mercado = await mapButton("Mercado");
-    touch(mercado);
-    expect(hours()).toBe("60 h");
+    const uni = await mapButton("Universidade");
+    touch(uni);
+    expect(hours()).toBe("30 h");
     expect(sliceHours(hudClock(), "walk")).toBe(2);
-    expect(note()).toBe("−2 h");
-    fireEvent.click(screen.getByRole("button", { name: "Ir para Mercado, 2 h" }));
-    expect(hours()).toBe("58 h");
+    expect(note()).toBe("leva um tempo");
+    fireEvent.click(screen.getByRole("button", { name: "Ir para Universidade" }));
+    expect(hours()).toBe("28 h");
   });
 
   it("a prévia usa a cotação do motor: chuva e bônus de sono entram na conta", async () => {
@@ -136,10 +136,10 @@ describe("prévia ao passar o mouse, focar ou tocar num destino", () => {
     const rain: GameState = { ...at(fresh(1), "home", { restBonus: { level: "simple", charges: 2 } }), weather: "rain" };
     open(rain);
     await user.hover(await mapButton("Universidade"));
-    // 3 h de base + 1 h de chuva − 1 h do sono = 3 h
-    expect(sliceHours(hudClock(), "walk")).toBe(3);
+    // 2 h de base + 1 h de chuva − 1 h do sono = 2 h
+    expect(sliceHours(hudClock(), "walk")).toBe(2);
     const real = hoursPreview(viewFor(rain, 0), { kind: "trip", to: "universidade" });
-    expect(real?.total).toBe(3);
+    expect(real?.total).toBe(2);
   });
 });
 
@@ -148,29 +148,29 @@ describe("prévia ao passar o mouse, focar ou tocar numa ação", () => {
     const user = userEvent.setup();
     open(at(fresh(1), "universidade", {}, 20));
     const menu = await openMenu(user);
-    const study = within(menu).getByRole("button", { name: /, 4 h, \$20$/ });
+    const study = within(menu).getByRole("button", { name: /, \$10$/ });
     await user.hover(study);
     const menuClock = menu.querySelector<HTMLElement>(".week-clock")!;
-    expect(sliceHours(menuClock, "action")).toBe(4);
+    expect(sliceHours(menuClock, "action")).toBe(3);
     expect(sliceHours(menuClock, "walk")).toBe(0);
-    expect(sliceHours(menuClock, "left")).toBe(16);
-    expect(menu.querySelector(".pm-hours-note")?.textContent).toBe("−4 h");
-    expect(sliceHours(hudClock(), "action")).toBe(4);
-    expect(within(menuClock).getByRole("img").getAttribute("aria-label")).toMatch(/^Restam 20 de 60 horas da semana\. Prévia de .+: consome 4 horas; sobrariam 16 horas\.$/);
+    expect(sliceHours(menuClock, "left")).toBe(17);
+    expect(menu.querySelector(".pm-hours-note")?.textContent).toBe("leva um tempo");
+    expect(sliceHours(hudClock(), "action")).toBe(3);
+    expect(within(menuClock).getByRole("img").getAttribute("aria-label")).toMatch(/^Ainda há bastante tempo nesta semana\. Prévia de .+: leva um tempo\.$/);
 
     await user.unhover(study);
     expect(slice(menuClock, "action")).toBeNull();
     expect(menu.querySelector(".wc-note")).toBeNull();
-    expect(menu.querySelector(".pm-hours-note")?.textContent).toBe("Restam 20 de 60 h da semana");
+    expect(menu.querySelector(".pm-hours-note")?.textContent).toBe("Ainda há bastante tempo nesta semana.");
   });
 
   it("foco por teclado também mostra a prévia da ação", async () => {
     const user = userEvent.setup();
     open(at(fresh(1), "universidade", {}, 20));
     const menu = await openMenu(user);
-    const study = within(menu).getByRole("button", { name: /, 4 h, \$20$/ });
+    const study = within(menu).getByRole("button", { name: /, \$10$/ });
     act(() => study.focus());
-    expect(sliceHours(menu.querySelector<HTMLElement>(".week-clock")!, "action")).toBe(4);
+    expect(sliceHours(menu.querySelector<HTMLElement>(".week-clock")!, "action")).toBe(3);
     act(() => study.blur());
     expect(slice(menu.querySelector<HTMLElement>(".week-clock")!, "action")).toBeNull();
   });
@@ -179,27 +179,27 @@ describe("prévia ao passar o mouse, focar ou tocar numa ação", () => {
     const user = userEvent.setup();
     open(at(fresh(1), "universidade", {}, 20));
     const menu = await openMenu(user);
-    const study = within(menu).getByRole("button", { name: /, 4 h, \$20$/ });
+    const study = within(menu).getByRole("button", { name: /, \$10$/ });
     await user.click(study); // o mouse continua em cima do botão
-    expect(hours()).toBe("16 h");
-    expect(hudFace().getAttribute("aria-label")).toMatch(/^Restam 16 de 60 horas da semana\. Prévia de .+: consome 4 horas; sobrariam 12 horas\.$/);
-    expect(hours()).toBe("16 h");
+    expect(hours()).toBe("17 h");
+    expect(hudFace().getAttribute("aria-label")).toMatch(/^Ainda há bastante tempo nesta semana\. Prévia de .+: leva um tempo\.$/);
+    expect(hours()).toBe("17 h");
   });
 
   it("toque: o primeiro toque só mostra a prévia (e arma o botão); o segundo confirma", async () => {
     const user = userEvent.setup();
     open(at(fresh(1), "universidade", {}, 20));
     const menu = await openMenu(user);
-    const study = within(menu).getByRole("button", { name: /, 4 h, \$20$/ });
+    const study = within(menu).getByRole("button", { name: /, \$10$/ });
     touch(study);
     expect(hours()).toBe("20 h");
-    expect(sliceHours(menu.querySelector<HTMLElement>(".week-clock")!, "action")).toBe(4);
-    const armed = within(menu).getByRole("button", { name: /^Confirmar: .*, 4 h, \$20$/ });
+    expect(sliceHours(menu.querySelector<HTMLElement>(".week-clock")!, "action")).toBe(3);
+    const armed = within(menu).getByRole("button", { name: /^Confirmar: .*, \$10$/ });
     expect(armed.getAttribute("data-armed")).toBe("true");
     expect(armed.textContent).toBe("Confirmar");
 
     touch(armed);
-    expect(hours()).toBe("16 h");
+    expect(hours()).toBe("17 h");
     expect(within(menu).queryByRole("button", { name: /^Confirmar:/ })).toBeNull();
   });
 
@@ -207,7 +207,7 @@ describe("prévia ao passar o mouse, focar ou tocar numa ação", () => {
     const user = userEvent.setup();
     open(at(fresh(1), "universidade", {}, 20));
     const menu = await openMenu(user);
-    touch(within(menu).getByRole("button", { name: /, 4 h, \$20$/ }));
+    touch(within(menu).getByRole("button", { name: /, \$10$/ }));
     expect(within(menu).getByRole("button", { name: /^Confirmar:/ })).toBeTruthy();
     fireEvent.pointerDown(menu.querySelector(".pm-wallet")!, { pointerType: "touch" });
     expect(within(menu).queryByRole("button", { name: /^Confirmar:/ })).toBeNull();
@@ -218,113 +218,87 @@ describe("prévia ao passar o mouse, focar ou tocar numa ação", () => {
     const user = userEvent.setup();
     open(at(fresh(1), "universidade", {}, 20));
     const menu = await openMenu(user);
-    const study = within(menu).getByRole("button", { name: /, 4 h, \$20$/ });
+    const study = within(menu).getByRole("button", { name: /, \$10$/ });
     act(() => study.focus());
     await user.keyboard("{Enter}");
-    expect(hours()).toBe("16 h");
+    expect(hours()).toBe("17 h");
   });
 });
 
-describe("sem horas: o botão fica inativo e diz o motivo na própria linha", () => {
-  it("ação que não cabe: aria-disabled, “Faltam N h” na linha, e o clique não chega às regras", async () => {
+describe("sem tempo: a ação segue tocável e a recusa diz que não dá mais tempo", () => {
+  it("ação que não cabe: nada a denuncia antes do toque; o toque responde e nada é gasto", async () => {
     const user = userEvent.setup();
-    open(at(fresh(1), "universidade", {}, 3));
+    open(at(fresh(1), "universidade", {}, 2));
     const menu = await openMenu(user);
-    const study = within(menu).getByRole("button", { name: /, 4 h, \$20$/ });
-    expect(study.getAttribute("aria-disabled")).toBe("true");
+    const study = within(menu).getByRole("button", { name: /, \$10$/ });
+    expect(study.getAttribute("aria-disabled")).toBeNull();
     const card = study.closest("li")!;
-    expect(card.getAttribute("data-blocked")).toBe("insufficient_hours");
-    const reason = within(card).getByText(/^Faltam 1 h/);
-    expect(reason.textContent).toBe("Faltam 1 h: custa 4 h e restam 3 h.");
-    // o leitor de tela ouve o motivo junto do botão
-    expect(study.getAttribute("aria-describedby")?.split(" ")).toContain(reason.id);
-
+    expect(card.getAttribute("data-blocked")).toBeNull();
+    expect(card.querySelector(".pm-reason")).toBeNull();
     await user.click(study);
-    expect(hours()).toBe("3 h");
-    // sem “erro depois do clique”: nada de “Nada mudou”
-    expect(within(menu).getByRole("status").textContent).toBe("");
+    expect(hours()).toBe("2 h");
+    expect(within(menu).getByRole("status").textContent).toContain("Não dá mais tempo esta semana.");
   });
 
-  it("passar o mouse numa ação que não cabe mostra o relógio marcado como “não cabe”", async () => {
+  it("passar o mouse numa ação que não cabe mostra a prévia só até o fim da barra, sem dizer que não cabe", async () => {
     const user = userEvent.setup();
-    open(at(fresh(1), "universidade", {}, 3));
+    open(at(fresh(1), "universidade", {}, 2));
     const menu = await openMenu(user);
-    await user.hover(within(menu).getByRole("button", { name: /, 4 h, \$20$/ }));
+    await user.hover(within(menu).getByRole("button", { name: /, \$10$/ }));
     const clock = menu.querySelector<HTMLElement>(".week-clock")!;
-    expect(clock.getAttribute("data-fit")).toBe("short");
-    expect(sliceHours(clock, "action")).toBe(3); // só vai até onde há horas
-    expect(menu.querySelector(".pm-hours-note")?.textContent).toBe("faltam 1 h · custa 4 h");
-    expect(within(clock).getByRole("img").getAttribute("aria-label")).toContain("não cabe: faltam 1 hora.");
+    expect(clock.getAttribute("data-fit")).toBeNull();
+    expect(sliceHours(clock, "action")).toBe(2); // só vai até o fim da barra
+    expect(menu.querySelector(".pm-hours-note")?.textContent).toBe("leva um tempo");
+    expect(within(clock).getByRole("img").getAttribute("aria-label")).not.toMatch(/cabe|falta|\d/);
   });
 
-  it("toque numa ação que não cabe só mostra a prévia; confirmar não existe", async () => {
+  it("toque numa ação que não cabe arma o botão como qualquer outra; confirmar recusa sem gastar", async () => {
     const user = userEvent.setup();
-    open(at(fresh(1), "universidade", {}, 3));
+    open(at(fresh(1), "universidade", {}, 2));
     const menu = await openMenu(user);
-    const study = within(menu).getByRole("button", { name: /, 4 h, \$20$/ });
+    const study = within(menu).getByRole("button", { name: /, \$10$/ });
     touch(study);
-    expect(menu.querySelector<HTMLElement>(".week-clock")!.getAttribute("data-fit")).toBe("short");
-    // não há o que confirmar: o botão segue com o nome de sempre e o texto da ação
-    expect(within(menu).queryByRole("button", { name: /^Confirmar:/ })).toBeNull();
-    expect(study.getAttribute("data-armed")).toBeNull();
-    expect(study.textContent).toBe("Estudar");
-    touch(study);
-    expect(hours()).toBe("3 h");
+    const armed = within(menu).getByRole("button", { name: /^Confirmar:/ });
+    touch(armed);
+    expect(hours()).toBe("2 h");
+    expect(within(menu).getByRole("status").textContent).toContain("Não dá mais tempo esta semana.");
   });
 
-  it("sem dinheiro e sem horas: o motivo principal é o dinheiro e as horas vêm numa segunda linha", async () => {
+  it("sem dinheiro e sem tempo: só o dinheiro aparece como motivo", async () => {
     const user = userEvent.setup();
-    open(at(fresh(1), "universidade", { cash: 5 }, 3));
+    open(at(fresh(1), "universidade", { cash: 5 }, 2));
     const menu = await openMenu(user);
-    const card = within(menu).getByRole("button", { name: /, 4 h, \$20$/ }).closest("li")!;
+    const card = within(menu).getByRole("button", { name: /, \$10$/ }).closest("li")!;
     expect(card.getAttribute("data-blocked")).toBe("insufficient_money");
     const lines = [...card.querySelectorAll(".pm-reason")].map((el) => el.textContent);
-    expect(lines).toEqual(["Falta dinheiro em mão: faltam $15.", "Faltam 1 h: custa 4 h e restam 3 h."]);
+    expect(lines).toEqual(["Falta dinheiro em mão: faltam $5."]);
   });
 
-  it("com horas de sobra não há linha de motivo de horas", async () => {
+  it("Destinos: o destino que não cabe segue tocável, sem horas na linha; tocar não anda", async () => {
     const user = userEvent.setup();
-    open(at(fresh(1), "universidade", {}, 4));
-    const menu = await openMenu(user);
-    const study = within(menu).getByRole("button", { name: /, 4 h, \$20$/ });
-    expect(study.getAttribute("aria-disabled")).toBeNull();
-    expect(study.closest("li")!.querySelector(".pm-reason")).toBeNull();
-  });
-
-  it("Destinos: o destino que não cabe fica inativo, com “faltam N h” na própria linha, e não caminha", async () => {
-    const user = userEvent.setup();
-    open(at(fresh(1), "home", {}, 1));
+    // sem dinheiro para o ônibus, a Universidade (longe a pé) não cabe no que resta
+    open(at(fresh(1), "home", { cash: 0 }, 1));
     await user.click(screen.getByRole("button", { name: "Destinos" }));
     const list = screen.getByRole("dialog", { name: "Destinos" });
     const uni = list.querySelector<HTMLElement>('button[data-place="universidade"]')!;
-    expect(uni.getAttribute("aria-disabled")).toBe("true");
+    expect(uni.getAttribute("aria-disabled")).toBeNull();
     expect(uni.querySelector(".proto-destinos-name > span")?.textContent).toBe("Universidade");
-    expect(uni.querySelector("small")?.textContent).toBe("faltam 2 h");
-    const mercado = list.querySelector<HTMLElement>('button[data-place="mercado"]')!;
-    expect(mercado.querySelector(".proto-destinos-name > span")?.textContent).toBe("Mercado");
-    expect(mercado.querySelector("small")?.textContent).toBe("faltam 1 h");
-    // o que cabe segue normal
-    const padaria = list.querySelector<HTMLElement>('button[data-place="padaria"]')!;
-    expect(padaria.getAttribute("aria-disabled")).toBeNull();
-    expect(padaria.querySelector(".proto-destinos-name > span")?.textContent).toBe("Padaria");
-    expect(padaria.querySelector("small")?.textContent).toBe("1 h");
+    expect(uni.querySelector("small")).toBeNull(); // sem pista de distância nem de tempo
 
     await user.click(uni);
     expect(hours()).toBe("1 h");
     expect(document.querySelector(".town")?.getAttribute("data-place")).toBe("home");
-    expect(within(screen.getByRole("dialog", { name: "Destinos" })).getByRole("button", { name: /^Universidade/ })).toBeTruthy(); // a lista segue aberta
   });
 
-  it("Destinos: passar o mouse mostra a viagem no relógio, e a que não cabe sai como “não cabe”", async () => {
+  it("Destinos: passar o mouse mostra a viagem na barra, sem marcar se cabe", async () => {
     const user = userEvent.setup();
-    open(at(fresh(1), "home", {}, 1));
+    open(at(fresh(1), "home", { cash: 0 }, 1));
     await user.click(screen.getByRole("button", { name: "Destinos" }));
     const list = screen.getByRole("dialog", { name: "Destinos" });
     await user.hover(list.querySelector<HTMLElement>('button[data-place="universidade"]')!);
-    expect(hudClock().getAttribute("data-fit")).toBe("short");
-    expect(note()).toBe("faltam 2 h · custa 3 h");
+    expect(hudClock().getAttribute("data-fit")).toBeNull();
+    expect(note()).toBe("leva um tempo");
     await user.hover(list.querySelector<HTMLElement>('button[data-place="padaria"]')!);
-    expect(hudClock().getAttribute("data-fit")).toBe("ok");
     expect(sliceHours(hudClock(), "walk")).toBe(1);
   });
 
@@ -335,39 +309,30 @@ describe("sem horas: o botão fica inativo e diz o motivo na própria linha", ()
     const mercado = screen.getByRole("dialog", { name: "Destinos" }).querySelector<HTMLElement>('button[data-place="mercado"]')!;
     touch(mercado);
     expect(hours()).toBe("5 h");
-    expect(sliceHours(hudClock(), "walk")).toBe(2);
+    expect(sliceHours(hudClock(), "walk")).toBe(1);
     touch(mercado);
-    expect(hours()).toBe("3 h");
+    expect(hours()).toBe("4 h");
   });
 
-  it("mapa: o destino que não cabe fica com “faltam N h” no nome e na faixa; clicar seleciona sem caminhar", async () => {
+  it("mapa: o destino que não cabe segue tocável e sem horas no nome; clicar tenta andar e as regras recusam", async () => {
     const user = userEvent.setup();
-    open(at(fresh(1), "home", {}, 1));
-    // com 1 h nem a pé nem de ônibus cabem: a pé é a única forma (a descrição não cita "outras formas de ir")
+    open(at(fresh(1), "home", { cash: 0 }, 1));
     const hit = await mapButton("Universidade");
-    expect(hit.getAttribute("aria-label")).toBe("Universidade, estudo, caminhar, 3 h, faltam 2 h");
-    expect(hit.getAttribute("aria-disabled")).toBe("true");
-
+    expect(hit.getAttribute("aria-label")).toBe("Universidade, estudo, caminhar");
+    expect(hit.getAttribute("aria-disabled")).toBeNull();
     await user.click(hit);
     expect(hours()).toBe("1 h");
     expect(document.querySelector(".town")?.getAttribute("data-place")).toBe("home");
-    expect(document.querySelector(".town-banner h2")?.textContent).toBe("Universidade");
-    expect(document.querySelector(".town-banner-short")?.textContent).toBe("faltam 2 h");
-    const go = screen.getByRole("button", { name: "Ir para Universidade, 3 h" });
-    expect(go.getAttribute("aria-disabled")).toBe("true");
-    await user.click(go);
-    expect(hours()).toBe("1 h");
-    expect(document.querySelector(".town")?.getAttribute("data-place")).toBe("home");
-    // e a prévia está no relógio
-    expect(hudClock().getAttribute("data-fit")).toBe("short");
+    expect(document.body.textContent).toContain("Não dá mais tempo esta semana.");
   });
 
   it("mapa: o destino que cabe continua caminhando num clique só", async () => {
     const user = userEvent.setup();
-    open(at(fresh(1), "home", {}, 2));
+    open(at(fresh(1), "home", {}, 1));
     await user.click(await mapButton("Mercado"));
-    expect(hours()).toBe("0 h");
+    // a caminhada gasta a última hora: a semana encerra sozinha (semana cheia) e a próxima começa cheia
     expect(document.querySelector(".town")?.getAttribute("data-place")).toBe("mercado");
+    expect(document.body.textContent).toContain("Semana cheia");
   });
 });
 
@@ -380,8 +345,7 @@ describe("Ir pra lá e hot-seat", () => {
     const go = within(menu).getByRole("button", { name: /^Ir pra lá, Lanchonete/ });
     expect(go.getAttribute("aria-disabled")).toBeNull();
     await user.hover(go);
-    const cost = Number(/Ir pra lá · (\d+) h/.exec(go.textContent ?? "")?.[1]);
-    expect(sliceHours(menu.querySelector<HTMLElement>(".week-clock")!, "walk")).toBe(cost);
+    expect(sliceHours(menu.querySelector<HTMLElement>(".week-clock")!, "walk")).toBeGreaterThan(0);
     await user.unhover(go);
     expect(slice(menu.querySelector<HTMLElement>(".week-clock")!, "walk")).toBeNull();
   });
@@ -404,14 +368,14 @@ describe("Ir pra lá e hot-seat", () => {
     await chooseFirstEvent(user);
     expect(slice(hudClock(), "walk")).toBeNull();
     expect(note()).toBeNull();
-    expect(hudFace().getAttribute("aria-label")).toMatch(/^Restam \d+ de 60 horas da semana\.$/);
+    expect(hudFace().getAttribute("aria-label")).not.toMatch(/\d/);
   });
 });
 
 describe("relógio da doca sozinho", () => {
   it("sem prévia (prop ausente) desenha só as horas que restam", () => {
     render(<HudDock state={viewFor(at(fresh(1), "home", {}, 12), 0)} preview={null} endWeek={null} />);
-    expect(hudFace().getAttribute("aria-label")).toBe("Restam 12 de 60 horas da semana.");
+    expect(hudFace().getAttribute("aria-label")).toBe("Já passou mais da metade da semana.");
     expect(hours()).toBe("12 h");
   });
 
@@ -419,9 +383,9 @@ describe("relógio da doca sozinho", () => {
     const state = viewFor(at(fresh(1), "home", {}, 12), 0);
     const preview = hoursPreview(state, { kind: "action", placeId: "universidade", actionId: "study" });
     render(<HudDock state={state} preview={preview} endWeek={null} />);
-    expect(sliceHours(hudClock(), "walk")).toBe(3);
-    expect(sliceHours(hudClock(), "action")).toBe(4);
-    expect(note()).toBe("−7 h · 3 h de caminhada + 4 h");
+    expect(sliceHours(hudClock(), "walk")).toBe(2);
+    expect(sliceHours(hudClock(), "action")).toBe(3);
+    expect(note()).toBe("leva um tempo · caminhada + ação");
   });
 });
 

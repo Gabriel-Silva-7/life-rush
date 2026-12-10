@@ -1,4 +1,5 @@
 import cookie from "@fastify/cookie";
+import websocket from "@fastify/websocket";
 import { isIP } from "node:net";
 import Fastify from "fastify";
 import type { FastifyInstance } from "fastify";
@@ -8,6 +9,9 @@ import type { Config } from "./config.js";
 import type { Ctx } from "./context.js";
 import type { Db } from "./db.js";
 import { createGoogleClient } from "./google.js";
+import { LiveHub } from "./live/hub.js";
+import type { HubHooks } from "./live/hub.js";
+import { liveRoutes } from "./live/routes.js";
 import type { GoogleClient } from "./google.js";
 import { createMailer } from "./mailer.js";
 import type { Mailer } from "./mailer.js";
@@ -27,11 +31,13 @@ export interface BuildOptions {
   readonly mailer?: Mailer;
   readonly google?: GoogleClient | null;
   readonly limiter?: RateLimiter;
+  /** Para testes do online: relógio, núcleo da sala e observador (ver `HubHooks`). */
+  readonly live?: HubHooks;
 }
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-export async function buildApp(options: BuildOptions): Promise<{ app: FastifyInstance; ctx: Ctx }> {
+export async function buildApp(options: BuildOptions): Promise<{ app: FastifyInstance; ctx: Ctx; hub: LiveHub | null }> {
   const { config, db } = options;
   const app = Fastify({
     // O Fastify aceita também um número de proxies; os tipos dele não o listam.
@@ -50,6 +56,14 @@ export async function buildApp(options: BuildOptions): Promise<{ app: FastifyIns
   });
   app.removeContentTypeParser("text/plain");
   await app.register(cookie);
+  // Online ao vivo. O fechamento das salas (1012, o cliente reconecta; a persistência das partidas ainda não existe, então a partida se perde) vem antes do
+  // `preClose` do plugin, que derrubaria os sockets sem código. O plugin precisa vir antes das rotas; o `maxPayload`
+  // fecha (1009) mensagens grandes.
+  const hub = config.live.enabled ? new LiveHub(config.live, config.sessionSecret, app.log, options.live) : null;
+  if (hub) {
+    app.addHook("preClose", async () => hub.close());
+    await app.register(websocket, { options: { maxPayload: config.live.maxPayload } });
+  }
 
   const commonPasswords = loadCommonPasswords(config.commonPasswordsFile);
   const ctx: Ctx = {
@@ -125,6 +139,7 @@ export async function buildApp(options: BuildOptions): Promise<{ app: FastifyIns
   await app.register(async (scope) => googleRoutes(scope, ctx));
   await app.register(async (scope) => accountRoutes(scope, ctx));
   await app.register(async (scope) => xpRoutes(scope, ctx));
+  if (hub) await app.register(async (scope) => liveRoutes(scope, ctx, hub));
 
   const timer = setInterval(() => {
     ctx.limiter.sweep(2 * 60 * 60 * 1000);
@@ -135,5 +150,5 @@ export async function buildApp(options: BuildOptions): Promise<{ app: FastifyIns
   timer.unref();
   app.addHook("onClose", async () => clearInterval(timer));
 
-  return { app, ctx };
+  return { app, ctx, hub };
 }

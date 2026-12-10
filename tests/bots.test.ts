@@ -104,12 +104,12 @@ describe("decisão do bot: regras duras, score e ε", () => {
     expect(weightsFor({ ...player, objective: { id: "bonvivant", revealed: true, done: false } }, 5).happiness).toBe(4 + balance.bots.objectiveBoost);
   });
 
-  it.each([["bot_grana", 6], ["bot_estudo", 6], ["bot_zen", 9]])("dobra o peso de estresse de %s acima de 10 só nas duas últimas semanas", (profile, weight) => {
+  it.each([["bot_grana", 6], ["bot_estudo", 6], ["bot_zen", 9]])("dobra o peso de estresse de %s acima do limiar da penalidade (20) só nas duas últimas semanas", (profile, weight) => {
     const player = { ...me(fresh(1), 1), profile };
     expect(weightsFor({ ...player, stress: 60 }, 10).stress).toBe(weight);
-    expect(weightsFor({ ...player, stress: 10 }, 11).stress).toBe(weight);
-    expect(weightsFor({ ...player, stress: 11 }, 11).stress).toBe(2 * weight);
-    expect(weightsFor({ ...player, stress: 11 }, 12).stress).toBe(2 * weight);
+    expect(weightsFor({ ...player, stress: 20 }, 11).stress).toBe(weight);
+    expect(weightsFor({ ...player, stress: 21 }, 11).stress).toBe(2 * weight);
+    expect(weightsFor({ ...player, stress: 21 }, 12).stress).toBe(2 * weight);
   });
 
   it("pesos explícitos recebem os mesmos ajustes dos perfis e decidem igual ao perfil de mesmos pesos", () => {
@@ -133,11 +133,12 @@ describe("decisão do bot: regras duras, score e ε", () => {
   it("escolhe a opção legal do evento pelo valor por hora, sem gastar RNG", () => {
     const state = botTurn({ pendingEvent: "prazo_apertado" });
     expect(botChoose(state)).toEqual({
-      action: { type: "ChooseEvent", eventId: "prazo_apertado", optionIndex: 0 },
+      action: { type: "ChooseEvent", eventId: "prazo_apertado", optionIndex: 1 },
       rngState: state.rngState,
     });
-    const withoutHours = botTurn({ pendingEvent: "prazo_apertado", hours: 2 });
-    expect(botChoose(withoutHours).action).toEqual({ type: "ChooseEvent", eventId: "prazo_apertado", optionIndex: 1 });
+    // sem horas, só a opção que não gasta tempo cabe
+    const withoutHours = botTurn({ pendingEvent: "prazo_apertado", hours: 0 });
+    expect(botChoose(withoutHours).action).toEqual({ type: "ChooseEvent", eventId: "prazo_apertado", optionIndex: 2 });
   });
 
   it("saúde < 35: só ações que dão saúde", () => {
@@ -155,7 +156,7 @@ describe("decisão do bot: regras duras, score e ε", () => {
   });
 
   it("faltam refeições e restam poucas horas: come antes de qualquer coisa", () => {
-    const state = { ...at(botTurn({ pendingEvent: null, mealsThisWeek: 0, money: 100 }), "fastfood", {}, 10), turn: 1 };
+    const state = { ...at(botTurn({ pendingEvent: null, mealsThisWeek: 0, money: 100 }), "fastfood", {}, 5), turn: 1 };
     const choice = botChoose(state);
     expect(choice.action).toEqual({ type: "DoAction", placeId: "fastfood", actionId: "eat_fast" });
     expect(choice.rngState).toBe(state.rngState); // regra dura não gasta o ε

@@ -71,9 +71,9 @@ describe("texto do resumo ao lado do botão", () => {
     expect(weekCheckText({ id: "meals", missing: 2, required })).toBe("faltam 2 refeições");
     expect(weekCheckText({ id: "leisure" })).toBe("sem lazer");
     expect(weekCheckText({ id: "rent", amount: 80 })).toBe("aluguel vence hoje");
-    expect(weekCheckText({ id: "hours", hours: 8 })).toBe("8 h sobrando");
+    expect(weekCheckText({ id: "hours", hours: 8 })).toBe("tempo sobrando");
     const list = weekChecklist(player({ mealsThisWeek: required - 1, rentPaid: false, rentDueIn: 1, hours: 8 }));
-    expect(weekChecklistText(list)).toBe("falta 1 refeição, aluguel vence hoje, 8 h sobrando");
+    expect(weekChecklistText(list)).toBe("falta 1 refeição, aluguel vence hoje, tempo sobrando");
     expect(weekChecklistText([])).toBe("tudo em dia");
   });
 });

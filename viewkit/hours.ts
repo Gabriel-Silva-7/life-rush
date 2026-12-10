@@ -3,9 +3,10 @@
 // Serve ao relógio da semana (prévia ao passar o mouse, tocar ou focar) e a qualquer outra prévia de ação.
 import balance from "../content/balance.json";
 import { actionPreview, bankHours, bankPlaceId, findOffer, places, prankCounter, travelQuote } from "../rules";
-import type { BankOp, GameView, Offer, TravelMode, TravelQuote } from "../rules";
+import type { BankOp, GameView, Offer, PlayerState, TravelMode, TravelQuote } from "../rules";
 import { bankOpLabels, placeLabel } from "./describe";
 import type { LabelResolver } from "./describe";
+import { shortWeekText, takesTime, weekLength, weekPhase } from "./time";
 
 /** Horas de uma semana cheia: o círculo inteiro do relógio. */
 export const weekHours = balance.hoursPerWeek;
@@ -107,25 +108,32 @@ export function hoursPreview(state: GameView, target: HoursTarget, labelOf?: Lab
   return { ...cost, kind: target.kind, label, missing, fits: missing === 0 };
 }
 
-const horas = (n: number) => `${n} ${n === 1 ? "hora" : "horas"}`;
 const walkWord = (mode: TravelMode) => (mode === "foot" ? "caminhada" : "viagem");
 
-/** Como o custo se divide, em texto curto: “1 h de caminhada + 2 h”, “2 h”. */
+/** Como o custo se divide, em palavras e sem número: “caminhada + ação”, “só a caminhada”, “leva um tempo”. */
 export function costBreakdown(cost: Pick<HoursCost, "walk" | "action" | "mode">): string {
-  if (cost.walk > 0 && cost.action > 0) return `${cost.walk} h de ${walkWord(cost.mode)} + ${cost.action} h`;
-  if (cost.walk > 0) return `${cost.walk} h de ${walkWord(cost.mode)}`;
-  return `${cost.action} h`;
+  if (cost.walk > 0 && cost.action > 0) return `${walkWord(cost.mode)} + ação`;
+  if (cost.walk > 0) return `só a ${walkWord(cost.mode)}`;
+  return takesTime(cost.action);
 }
 
-/** Texto alternativo do relógio: as horas que restam e, havendo prévia, o que ela consome e se cabe. */
-export function clockSpoken(left: number, preview: HoursPreview | null, total: number = weekHours): string {
-  const base = `Restam ${left} de ${total} horas da semana.`;
+/** Etiqueta curta da prévia ao lado da barra, sem número: “leva um tempo”, “leva um tempo · caminhada + ação”. */
+export function previewNoteText(preview: HoursPreview): string {
+  if (preview.kind === "bank" && preview.total === 0) return "grátis nesta visita";
+  if (preview.total === 0) return "sem gastar tempo";
+  return preview.walk > 0 && preview.action > 0 ? `leva um tempo · ${costBreakdown(preview)}` : "leva um tempo";
+}
+
+/**
+ * Texto alternativo da barra da semana: em que ponto da semana o jogador está e, havendo prévia, que ela leva um tempo.
+ * Nunca diz horas nem se a prévia cabe (o jogador descobre o limite tentando).
+ */
+export function weekSpoken(left: number, preview: HoursPreview | null, player?: Pick<PlayerState, "hospitalNext" | "burnoutNext">, total: number = weekHours): string {
+  const length = player ? weekLength(player) : total;
+  const short = player ? shortWeekText(player) : null;
+  const base = [weekPhase(left, total, length), short].filter(Boolean).join(" ");
   if (!preview) return base;
   if (preview.kind === "bank" && preview.total === 0) return `${base} Prévia de ${preview.label}: grátis nesta visita ao banco.`;
-  const parts: string[] = [];
-  if (preview.walk > 0) parts.push(`${horas(preview.walk)} de ${walkWord(preview.mode)}`);
-  if (preview.action > 0) parts.push(`${horas(preview.action)} de ação`);
-  const split = parts.length > 1 ? ` (${parts.join(" e ")})` : "";
-  const outcome = preview.fits ? `sobrariam ${horas(left - preview.total)}` : `não cabe: faltam ${horas(preview.missing)}`;
-  return `${base} Prévia de ${preview.label}: consome ${horas(preview.total)}${split}; ${outcome}.`;
+  const split = preview.walk > 0 && preview.action > 0 ? ` (${walkWord(preview.mode)} e ação)` : "";
+  return `${base} Prévia de ${preview.label}: ${takesTime(preview.total)}${split}.`;
 }

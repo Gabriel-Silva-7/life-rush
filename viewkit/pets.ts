@@ -81,7 +81,7 @@ export function petCard(player: Pick<PlayerState, "pet">, week: number): PetCard
       maxPoints: petPointsMax,
     };
   }
-  const careLine = pet.cared ? "Já cuidado nesta semana." : `Falta cuidar nesta semana: em casa, 1 h e $${def.food} de ração. Sem cuidado, o humor cai 1 na virada.`;
+  const careLine = pet.cared ? "Já cuidado nesta semana." : `Falta cuidar nesta semana: em casa, com $${def.food} de ração. Sem cuidado, o humor cai 1 na virada.`;
   const best = weeklyPetPoints(petMoodMax);
   const worst = weeklyPetPoints(Math.max(0, pet.mood - 1));
   const pts = (count: number) => `${count} ${count === 1 ? "ponto" : "pontos"}`;

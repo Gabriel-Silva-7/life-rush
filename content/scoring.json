@@ -1,15 +1,15 @@
 {
-  "version": 1,
+  "version": 3,
   "note": "Pontuação por categoria. Toda conta é inteira e arredonda para baixo. `max` é o teto da categoria; o total possível mostrado soma só os tetos das categorias ativas. `how` é o texto da tela “Como se ganha”. A penalidade de Estresse desconta do total.",
   "order": ["money", "health", "education", "happiness", "career", "home", "punctuality", "missions", "role", "pet", "stress"],
   "categories": {
     "money": {
       "label": "Dinheiro",
       "active": true,
-      "per": 20,
+      "per": 12,
       "points": 1,
       "max": 90,
-      "how": "1 ponto a cada $20 que você tem (em mão + no banco − dívida), até 90 pontos ($1.800)."
+      "how": "1 ponto a cada $12 que você tem (em mão + no banco − dívida), até 90 pontos ($1.080)."
     },
     "health": {
       "label": "Saúde",
@@ -47,11 +47,11 @@
     "home": {
       "label": "Casa",
       "active": true,
-      "housing": { "couch": 0, "cheap": 10, "nice": 20 },
-      "perItem": 4,
-      "itemsMax": 20,
+      "housing": { "couch": 0, "cheap": 16, "nice": 20 },
+      "perItem": 8,
+      "itemsMax": 24,
       "max": 40,
-      "how": "Moradia: Quarto 0, Kitnet 10, Cobertura 20. Mais 4 pontos por item de casa, até 20. Sem-teto conta 0, e itens bloqueados pelo despejo não contam."
+      "how": "Moradia: Quarto 0, Kitnet 16, Cobertura 20. Mais 8 pontos por item de casa, até 24. Tudo junto vale no máximo 40. Sem-teto conta 0, e itens bloqueados pelo despejo não contam."
     },
     "punctuality": {
       "label": "Pontualidade",
@@ -87,11 +87,11 @@
       "label": "Estresse",
       "active": true,
       "penalty": true,
-      "threshold": 10,
-      "per": 2,
+      "threshold": 20,
+      "per": 3,
       "points": 1,
-      "max": 45,
-      "how": "Perde 1 ponto a cada 2 de Estresse acima de 10, até −45."
+      "max": 30,
+      "how": "Perde 1 ponto a cada 3 de Estresse acima de 20, até −30."
     }
   }
 }

@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { loadLiveConfig } from "./live/config.js";
+import type { LiveConfig } from "./live/config.js";
 
 // Configuração do servidor: tudo vem de variáveis de ambiente (ver .env.example na raiz). Nenhum segredo no repositório.
 
@@ -53,6 +55,8 @@ export interface Config {
   /** INSEGURO: aceita qualquer certificado do banco externo. Só por opção explícita (DATABASE_SSL_INSECURE). */
   readonly databaseSslInsecure: boolean;
   readonly commonPasswordsFile: string | undefined;
+  /** Online ao vivo (`server/src/live/`): desligado por padrão (`LIVE_ENABLED`). */
+  readonly live: LiveConfig;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -114,6 +118,7 @@ export function loadConfig(env: Env = process.env): Config {
     logLevel: env.LOG_LEVEL?.trim() || "info",
     databaseSslInsecure: flag(env.DATABASE_SSL_INSECURE, false),
     commonPasswordsFile: env.COMMON_PASSWORDS_FILE?.trim() || undefined,
+    live: loadLiveConfig(env, mode),
   };
 }
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { actionPreview, attributes, findOffer, offerBlocker, offers, step, turnPreview, viewFor } from "../rules";
 import type { ActionPreview, GameState, Offer, PlayerState } from "../rules";
-import { effectItems, previewHoursText, previewMoneyText, requirementText, spanMoney } from "../viewkit/actionPreview";
+import { effectItems, extraItems, previewHoursText, previewMoneyText, requirementText, spanMoney, visibleBlocker, visibleRequirements } from "../viewkit/actionPreview";
+import { describeEvent, offerBlurb, optionLabels } from "../viewkit/describe";
 import { actionCost } from "../viewkit/hours";
 import { at, fresh, housing, me, patch } from "./helpers";
 
@@ -62,13 +63,13 @@ describe("prévia: ação de lugar (praça, academia)", () => {
   it("cumprida, sem caminhada: horas, dinheiro, efeitos e requisitos só de horas", () => {
     const state = at(fresh(1), "parque");
     const preview = previewAt(state, offer("parque", "walk_park"));
-    expect(preview).toMatchObject({ walkHours: 0, actionHours: 2, totalHours: 2, price: 0, money: { min: 0, max: 0 }, leisure: true, blocker: null, trip: null });
+    expect(preview).toMatchObject({ walkHours: 0, actionHours: 1, totalHours: 1, price: 0, money: { min: 0, max: 0 }, leisure: true, blocker: null, trip: null });
     expect(preview.attributes.map((change) => [change.attribute, change.delta.min])).toEqual([
       ["health", 1],
       ["happiness", 2],
-      ["stress", -5],
+      ["stress", -4],
     ]);
-    expect(preview.requirements).toEqual([{ id: "hours", ok: true, reason: "insufficient_hours", need: 2, have: 60 }]);
+    expect(preview.requirements).toEqual([{ id: "hours", ok: true, reason: "insufficient_hours", need: 1, have: me(state).hours }]);
   });
 
   it("com caminhada: a viagem entra nas horas e o requisito de horas é o total", () => {
@@ -76,26 +77,26 @@ describe("prévia: ação de lugar (praça, academia)", () => {
     const preview = previewAt(state, offer("academia", "train"));
     expect(preview.walkHours).toBeGreaterThan(0);
     expect(preview.trip?.mode).toBe("foot");
-    expect(preview.totalHours).toBe(preview.walkHours + 3);
+    expect(preview.totalHours).toBe(preview.walkHours + 2);
     expect(req(preview, "hours")).toMatchObject({ ok: true, need: preview.totalHours });
-    expect(previewHoursText(preview)).toBe(`${preview.walkHours} h de caminhada + 3 h`);
+    expect(previewHoursText(preview)).toBe("leva um tempo · caminhada + ação");
   });
 
-  it("não cumprida: sem horas para a caminhada mais a ação, o motivo é o tempo", () => {
-    const state = at(fresh(1), "home", {}, 4);
+  it("não cumprida por tempo: as regras sabem, mas o jogador não vê o requisito (descobre tentando)", () => {
+    const state = at(fresh(1), "home", {}, 3);
     const preview = previewAt(state, offer("academia", "train"));
-    expect(preview.blocker).toMatchObject({ id: "hours", ok: false, reason: "insufficient_hours", have: 4 });
-    expect(requirementText(preview.blocker!, offer("academia", "train"), viewFor(state, 0))).toBe(
-      `Falta: ${preview.totalHours} h (restam 4 h, faltam ${preview.totalHours - 4} h)`,
-    );
+    expect(preview.blocker).toMatchObject({ id: "hours", ok: false, reason: "insufficient_hours", have: 3 });
+    expect(visibleBlocker(preview)).toBeNull();
+    expect(visibleRequirements(preview).some((item) => item.id === "hours")).toBe(false);
+    expect(requirementText(preview.blocker!, offer("academia", "train"), viewFor(state, 0))).toBe("Não dá mais tempo esta semana");
   });
 
   it("ganho reduzido perto do máximo: a prévia mostra o que entra de fato", () => {
     const state = at(fresh(1), "academia", { health: 90 });
     const preview = previewAt(state, offer("academia", "train"));
     const health = preview.attributes.find((change) => change.attribute === "health")!;
-    expect(health).toMatchObject({ nominal: 6, delta: { min: 3, max: 3 } });
-    expect(effectItems(preview).find((item) => item.attribute === "health")?.text).toBe("▲ +3 Saúde (reduzido)");
+    expect(health).toMatchObject({ nominal: 5, delta: { min: 2, max: 2 } });
+    expect(effectItems(preview).find((item) => item.attribute === "health")?.text).toBe("▲ +2 Saúde (reduzido)");
   });
 });
 
@@ -131,8 +132,8 @@ describe("prévia: vaga de emprego", () => {
     expect(none.blocker).toMatchObject({ id: "job", reason: "no_job" });
     expect(none.income).toBe(0);
     const working = previewAt(at(fresh(1), "fastfood", { job: { jobId: "atendente", xp: 5, promoted: false } }), item);
-    expect(working).toMatchObject({ blocker: null, income: 30, money: { min: 30, max: 30 }, promotes: true });
-    expect(previewMoneyText(working)).toBe("ganha +$30");
+    expect(working).toMatchObject({ blocker: null, income: 36, money: { min: 36, max: 36 }, promotes: true });
+    expect(previewMoneyText(working)).toBe("ganha +$36");
   });
 });
 
@@ -162,14 +163,14 @@ describe("prévia: compras (loja de móveis, mercado, transporte)", () => {
     const state = at(fresh(1), "home", { cash: 300 });
     const preview = previewAt(state, offer("revenda", "buy_car"));
     expect(preview.walkHours).toBeGreaterThan(0);
-    expect(preview).toMatchObject({ price: 240, actionHours: 2, blocker: null });
+    expect(preview).toMatchObject({ price: 240, actionHours: 1, blocker: null });
   });
 
   it("bilhete do ônibus: sem horas, só a tarifa", () => {
     const preview = previewAt(at(fresh(1), "terminal"), offer("terminal", "buy_ticket"));
     expect(preview.totalHours).toBe(0);
     expect(req(preview, "hours")).toBeUndefined();
-    expect(previewHoursText(preview)).toBe("sem gastar horas");
+    expect(previewHoursText(preview)).toBe("sem gastar tempo");
   });
 });
 
@@ -177,7 +178,7 @@ describe("prévia: curso (estudar)", () => {
   it("com dinheiro e horas: educação sobe, estresse sobe", () => {
     const preview = previewAt(at(fresh(1), "universidade"), offer("universidade", "study"));
     expect(preview.blocker).toBeNull();
-    expect(effectItems(preview).map((item) => item.text)).toEqual(["▲ +4 Educação", "▲ +6 Estresse"]);
+    expect(effectItems(preview).map((item) => item.text)).toEqual(["▲ +4 Educação", "▲ +4 Estresse"]);
     expect(effectItems(preview).map((item) => item.tone)).toEqual(["good", "bad"]);
   });
 
@@ -186,8 +187,8 @@ describe("prévia: curso (estudar)", () => {
     const item = offer("universidade", "study");
     const preview = previewAt(state, item);
     expect(preview.walkHours).toBeGreaterThan(0);
-    expect(preview.blocker).toMatchObject({ id: "money", need: 20, have: 5 });
-    expect(requirementText(preview.blocker!, item, viewFor(state, 0))).toBe("Falta: $20 em mão (você tem $5, faltam $15; há $40 no banco)");
+    expect(preview.blocker).toMatchObject({ id: "money", need: 10, have: 5 });
+    expect(requirementText(preview.blocker!, item, viewFor(state, 0))).toBe("Falta: $10 em mão (você tem $5, faltam $5; há $40 no banco)");
   });
 });
 
@@ -242,7 +243,7 @@ describe("a prévia é a regra: mesmo motivo que `offerBlocker`", () => {
     let checked = 0;
     for (const fields of variants) {
       for (const item of offers) {
-        const state = at(fresh(1), item.placeId, fields, fields.hours ?? 60);
+        const state = at(fresh(1), item.placeId, fields, fields.hours ?? me(fresh(1)).hours);
         const preview = previewAt(state, item);
         expect(preview.blocker?.reason ?? null, `${item.placeId}/${item.actionId}/${item.job ?? ""} ${JSON.stringify(fields)}`).toBe(
           offerBlocker(me(state), item),
@@ -339,7 +340,7 @@ describe("hot-seat: a prévia é do jogador da vez", () => {
 
 describe("prévia das ações de aluguel e da rede de segurança", () => {
   const preview = (placeId: string, actionId: string, fields: Partial<PlayerState>) =>
-    previewAt(at(fresh(1), placeId, fields, fields.hours ?? 60), offer(placeId, actionId));
+    previewAt(at(fresh(1), placeId, fields, fields.hours ?? me(fresh(1)).hours), offer(placeId, actionId));
 
   it("Pagar aluguel: 1 h, o aluguel da moradia sai da mão; fora da semana ou já pago diz por quê", () => {
     const due = preview("home", "pay_rent", { housing: housing("couch", 1), cash: 200 });
@@ -352,23 +353,23 @@ describe("prévia das ações de aluguel e da rede de segurança", () => {
     expect(preview("cobertura", "pay_rent", { housing: housing("nice", 1), cash: 500 }).price).toBe(400);
   });
 
-  it("Descansar na praça: 4 h, grátis, Saúde +1 e Estresse −3", () => {
+  it("Descansar na praça: 2 h, grátis, Saúde +1 e Estresse −3", () => {
     const rest = preview("parque", "rest_park", { health: 50, stress: 40 });
-    expect(rest).toMatchObject({ actionHours: 4, price: 0, money: { min: 0, max: 0 }, blocker: null });
+    expect(rest).toMatchObject({ actionHours: 2, price: 0, money: { min: 0, max: 0 }, blocker: null });
     expect(rest.attributes.map((change) => [change.attribute, change.delta.min])).toEqual([["health", 1], ["stress", -3]]);
   });
 
-  it("Bico na feira: 3 h, +$15, Estresse +2; feito na semana, diz que vale uma vez", () => {
+  it("Bico na feira: 2 h, +$15, Estresse +2; feito na semana, diz que vale uma vez", () => {
     const gig = preview("mercado", "odd_job", { stress: 20 });
-    expect(gig).toMatchObject({ actionHours: 3, price: 0, income: 15, money: { min: 15, max: 15 }, blocker: null });
+    expect(gig).toMatchObject({ actionHours: 2, price: 0, income: 15, money: { min: 15, max: 15 }, blocker: null });
     expect(gig.attributes.map((change) => [change.attribute, change.delta.min])).toEqual([["stress", 2]]);
     const used = preview("mercado", "odd_job", { gigsThisWeek: 1 });
     expect(used.blocker).toMatchObject({ id: "weekly", reason: "weekly_limit" });
     expect(requirementText(used.blocker!, offer("mercado", "odd_job"), viewFor(at(fresh(1), "mercado", { gigsThisWeek: 1 }), 0))).toBe("Falta: a próxima semana (vale uma vez por semana)");
   });
 
-  it("Renegociar dívida: 2 h, grátis; sem dívida ou já usada diz por quê", () => {
-    expect(preview("banco", "renegotiate", { debt: 80 })).toMatchObject({ actionHours: 2, price: 0, money: { min: 0, max: 0 }, blocker: null });
+  it("Renegociar dívida: 1 h, grátis; sem dívida ou já usada diz por quê", () => {
+    expect(preview("banco", "renegotiate", { debt: 80 })).toMatchObject({ actionHours: 1, price: 0, money: { min: 0, max: 0 }, blocker: null });
     expect(preview("banco", "renegotiate", { debt: 0 }).blocker).toMatchObject({ id: "hasDebt", reason: "no_debt" });
     const used = preview("banco", "renegotiate", { debt: 80, renegotiations: 1 });
     expect(used.blocker).toMatchObject({ id: "renegotiation", reason: "already_renegotiated" });
@@ -378,9 +379,9 @@ describe("prévia das ações de aluguel e da rede de segurança", () => {
   });
 
   it("de longe: a caminhada entra nas horas (ir à praça descansar)", () => {
-    const far = previewAt(at(fresh(1), "home", {}, 60), offer("parque", "rest_park"));
+    const far = previewAt(at(fresh(1), "home"), offer("parque", "rest_park"));
     expect(far.walkHours).toBeGreaterThan(0);
-    expect(far.totalHours).toBe(far.walkHours + 4);
+    expect(far.totalHours).toBe(far.walkHours + 2);
   });
 
   it("sem-teto em casa: falta uma casa; despejado: a geladeira está bloqueada", () => {
@@ -391,5 +392,40 @@ describe("prévia das ações de aluguel e da rede de segurança", () => {
     const basket = preview("mercado", "buy_food", { ...homeless, cash: 100 });
     expect(basket.blocker).toMatchObject({ id: "fridge", reason: "no_fridge" });
     expect(requirementText(basket.blocker!, offer("mercado", "buy_food"), viewFor(at(fresh(1), "mercado", homeless), 0))).toBe("Falta: quitar o aluguel atrasado (a geladeira está bloqueada)");
+  });
+});
+
+describe("textos com os números da regra (promoção, turno, evento)", () => {
+  const instrutor = { job: { jobId: "instrutor", xp: 5, promoted: false }, education: 60 };
+
+  it("prévia do turno que promove: “$48 → $60 por turno” (Instrutor, $12/h; 12 × 125 / 100 = $15/h; turno de 4 h)", () => {
+    const state = at(fresh(1), "academia", instrutor);
+    const preview = previewAt(state, offer("academia", "work_shift"));
+    expect(preview.promotion).toEqual({ before: 48, after: 60 });
+    expect(extraItems(preview)).toContain("este turno dá a promoção: $48 → $60 por turno");
+  });
+
+  it("depois do turno: o texto da promoção traz o pagamento novo, não “25%”", () => {
+    const state = at(fresh(1), "academia", instrutor);
+    const done = step(state, { type: "DoAction", placeId: "academia", actionId: "work_shift" });
+    const text = describeEvent(done.events[0], viewFor(done.state, 0));
+    expect(text).toContain("Promoção! Pagamento do turno: $48 → $60 por turno.");
+    expect(text).not.toContain("25%");
+  });
+
+  it("linha do turno: o pagamento de agora e o de depois da promoção, pela mesma conta (sem horas)", () => {
+    const work = offer("centro_cultural", "work_shift");
+    expect(offerBlurb(work, { job: { jobId: "produtor", xp: 0, promoted: false } })).toBe("Um turno como Produtor paga $60. Promoção depois de 6 turnos: $72 por turno.");
+    expect(offerBlurb(work, { job: { jobId: "produtor", xp: 6, promoted: true } })).toBe("Um turno como Produtor paga $72 (já promovido).");
+    expect(offerBlurb(work, { job: { jobId: "produtor", xp: 0, promoted: false } })).not.toMatch(/\d h\b|\/h/);
+    expect(offerBlurb(work, { job: null })).toBe(work.blurb);
+  });
+
+  it("opção de evento na faixa alta: o rótulo mostra o ganho reduzido que a regra aplica", () => {
+    const option = { label: "Ir", hours: -4, money: -15, effects: { happiness: 6, stress: -4 }, leisure: 1 };
+    const high = me(at(fresh(1), "home", { happiness: 80 }));
+    expect(optionLabels(option, high)).toEqual(["perde parte da semana", "−$15", "+3 Felicidade (reduzido)", "−4 Estresse", "conta como lazer"]);
+    expect(optionLabels(option, { ...high, happiness: 100 })).toContain("Felicidade já no limite");
+    expect(optionLabels(option)).toContain("+6 Felicidade");
   });
 });

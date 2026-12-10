@@ -14,6 +14,7 @@ export function rankOrder(view: Pick<GameView, "players" | "result">): readonly 
 export interface Rival {
   readonly index: number;
   readonly name: string;
+  readonly portraitId: string;
   readonly bot: boolean;
   readonly rank: number;
   readonly score: number;
@@ -37,6 +38,7 @@ export function rivalsOf(view: Pick<GameView, "players" | "result" | "order" | "
       return {
         index,
         name: p.name,
+        portraitId: p.portraitId,
         bot: p.kind === "bot",
         rank: ranking.indexOf(index) + 1,
         score: p.score,

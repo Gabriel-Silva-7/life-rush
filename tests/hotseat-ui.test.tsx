@@ -202,7 +202,7 @@ describe("passagem do aparelho (2 humanos + 1 bot)", () => {
     expect(screen.getByText(/Vez de/).textContent).toBe("Vez de Jogador 1");
     await chooseFirstEvent(user);
     // o HUD do jogador 1 existe agora (e some inteiro na passagem)
-    expect(screen.getByLabelText("Horas restantes")).toBeTruthy();
+    expect(screen.getByLabelText("Tempo da semana")).toBeTruthy();
     await endTurn(user);
     await passDialog("Jogador 2");
     expectOnlyPass("Jogador 2", game(5, seats), 1);
@@ -233,7 +233,7 @@ describe("passagem do aparelho (2 humanos + 1 bot)", () => {
     expect(text).not.toContain("(você)");
     for (const hidden of [...objectiveLabels, ...objectiveTexts, "objetivo"]) expect(text).not.toContain(hidden);
     expect(screen.queryByLabelText("Mapa")).toBeNull();
-    expect(screen.queryByLabelText("Horas restantes")).toBeNull();
+    expect(screen.queryByLabelText("Tempo da semana")).toBeNull();
     await user.click(within(summary).getByRole("button", { name: "Continuar" }));
 
     // semana 2 na rotação: o Jogador 2 (que fechou a semana 1) abre a semana 2, sem passagem; o Jogador 1 joga por último
@@ -298,7 +298,7 @@ describe("bots no meio da fila e o fim de jogo", () => {
     expect(boards).toHaveLength(4);
     for (const board of boards) {
       expect(board.querySelectorAll(".sc-row")).toHaveLength(11);
-      expect(board.querySelector('[data-category="stress"]')?.textContent).toMatch(/^Estresse(0|−\d+) de −45$/);
+      expect(board.querySelector('[data-category="stress"]')?.textContent).toMatch(/^Estresse(0|−\d+) de −30$/);
       expect(board.querySelector('[data-category="pet"]')?.textContent).toMatch(/^Pet.* de 30$/);
     }
     expect(within(result).getByRole("list", { name: "Classificação final" }).querySelectorAll("li")).toHaveLength(4);

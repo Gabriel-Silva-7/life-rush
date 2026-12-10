@@ -7,9 +7,9 @@ import { venueById } from "./venues";
 import type { LabelResolver } from "./describe";
 import { placeLabel } from "./describe";
 
-/** Linha da vaga: “Atendente · Lanchonete · $5/h · turno de 6 h” (o lugar vem dos dados dos lugares). */
+/** Linha da vaga: “Atendente · Lanchonete · $36 por turno” (o lugar vem dos dados dos lugares; o tempo não aparece). */
 export function jobListing(job: Job, labelOf?: LabelResolver): string {
-  return [job.label, placeLabel(job.placeId, labelOf), `$${job.wage}/h`, `turno de ${shiftHours} h`].join(" · ");
+  return [job.label, placeLabel(job.placeId, labelOf), `$${job.wage * shiftHours} por turno`].join(" · ");
 }
 
 /** “na Lanchonete”, “no Mercado”: o artigo vem dos dados do lugar; sem ele, “em”. */

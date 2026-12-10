@@ -2,9 +2,8 @@ import { useId, useState } from "react";
 import type { CSSProperties } from "react";
 import type { GameView } from "../../../rules";
 import { rivalsOf } from "../../../viewkit/hudCorners";
-import { shirtOf } from "../../../viewkit/replay";
 import { hudStatLabels } from "../../../viewkit/hud";
-import { PlayerPortrait } from "../PlayerPortrait";
+import { Portrait } from "../Portrait";
 import { HudIcon } from "./HudIcon";
 
 // Rivais (canto de baixo, à esquerda): um retrato pequeno por jogador, com o selo de posição e, nos bots, o selo de
@@ -31,7 +30,7 @@ export function HudRivals({ state }: { state: GameView }) {
               onBlur={() => setOpen((o) => (o === r.index ? null : o))}
             >
               <span className="hud-portrait hud-portrait-small">
-                <PlayerPortrait outfit="b" shirt={shirtOf(r.index)} decorative />
+                <Portrait id={r.portraitId} />
                 <span className="hud-rank" aria-hidden="true">{r.rank}º</span>
                 {r.bot && <span className="hud-bot" aria-hidden="true"><HudIcon name="bot" size={12} /></span>}
               </span>

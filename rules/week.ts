@@ -24,7 +24,10 @@ import type {
 
 const end = balance.weekEnd;
 
-/** Horas da semana de um jogador conforme as flags da fim de semana anterior: hospital 30 h, esgotamento 48 h, senão 60 h. */
+/**
+ * Horas da semana de um jogador conforme as flags do fim da semana anterior: hospital (`hours.hospitalNext`),
+ * esgotamento (`hours.burnoutNext`), senão `hoursPerWeek`. Todas vêm de content/balance.json.
+ */
 export function hoursFor(player: Pick<PlayerState, "hospitalNext" | "burnoutNext">): number {
   if (player.hospitalNext) return balance.hours.hospitalNext;
   if (player.burnoutNext) return balance.hours.burnoutNext;
@@ -64,6 +67,7 @@ export function beginWeek(state: GameState, week: number): StepResult {
       bankVisitPaid: false,
       mealsThisWeek: 0,
       leisureThisWeek: 0,
+      leisureUses: {},
       repeat: null,
       pet: petNewWeek(player.pet),
       gigsThisWeek: 0,
@@ -136,7 +140,8 @@ export function previewWeekEnd(
 }
 
 /**
- * Fim de semana de um jogador, na ordem do contrato: fome → lazer → estresse → desgaste → aluguel → hospital.
+ * Fim de semana de um jogador, na ordem do contrato: fome → lazer → (descanso das horas que sobraram) → estresse →
+ * desgaste → aluguel → hospital.
  * Os juros da dívida incidem antes das cobranças do aluguel e da internação (a dívida que nasce nesta virada só rende
  * na próxima). Aluguel e internação saem do banco, depois da mão, e o que faltar vira dívida; no aluguel, a falta vem
  * com multa (`settleRent`) e o aluguel já pago em casa não é cobrado de novo.
@@ -159,7 +164,12 @@ export function maintain(input: PlayerState): { readonly player: PlayerState; re
     happiness: p.happiness + leisureHappiness,
   };
 
-  // 3. Estresse: alto cobra saúde e felicidade; no teto, esgotamento (48 h na semana seguinte) e alívio parcial.
+  // Descanso (entre o lazer e o estresse): cada hora que sobrou na semana alivia o Estresse
+  // (`balance.leftoverHourStress` por hora). Vem antes do esgotamento: a semana leve pode evitá-lo.
+  const restStress = clampAttribute(p.stress + Math.max(0, p.hours) * balance.leftoverHourStress) - p.stress;
+  p = { ...p, stress: p.stress + restStress };
+
+  // 3. Estresse: alto cobra saúde e felicidade; no teto, esgotamento (`hours.burnoutNext` na semana seguinte) e alívio parcial.
   const healthBeforeStress = p.health;
   const happinessBeforeStress = p.happiness;
   let burnout = false;
@@ -219,7 +229,7 @@ export function maintain(input: PlayerState): { readonly player: PlayerState; re
   p = settled.player;
   const rent = settled.rent;
 
-  // 6. Hospital: saúde esgotada interna o jogador (30 h na semana seguinte), com custo e saúde parcial de volta.
+  // 6. Hospital: saúde esgotada interna o jogador (`hours.hospitalNext` na semana seguinte), com custo e saúde parcial de volta.
   let hospital = false;
   let hospitalCost = 0;
   if (p.health <= end.hospitalAtHealth) {
@@ -247,6 +257,7 @@ export function maintain(input: PlayerState): { readonly player: PlayerState; re
   return {
     player: p,
     report: {
+      restStress,
       mealsMissing,
       hungerHealth,
       hungerStress,

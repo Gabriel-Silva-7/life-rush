@@ -34,7 +34,7 @@ export function NewsCard({ news, week }: { news: string | null; week: number }) 
   if (!headline) return null;
   return (
     <article className="gz-card" data-news={headline.id} aria-labelledby={`gz-title-${headline.id}`}>
-      <Masthead edition={`Edição da semana ${week} · leitura grátis, 0 h`} />
+      <Masthead edition={`Edição da semana ${week} · leitura grátis`} />
       <h4 id={`gz-title-${headline.id}`} className="gz-headline">{headline.headline}</h4>
       <p className="gz-text">{headline.text}</p>
       <p className="gz-effect"><strong>Vale para todos:</strong> {effectTextOf(headline)}</p>

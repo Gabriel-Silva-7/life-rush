@@ -22,7 +22,7 @@
       "weeks": 1,
       "headline": "Maré de vento",
       "text": "O vento espalhou areia e folhas por várias ruas da orla.",
-      "effectText": "Caminhadas custam +{valor} horas nesta semana.",
+      "effectText": "Caminhar a pé demora mais nesta semana.",
       "effect": { "kind": "walkHours", "hours": 1 }
     },
     {
@@ -82,7 +82,7 @@
       "weeks": 1,
       "headline": "Chuva na orla",
       "text": "Uma chuva persistente deixou as calçadas escorregadias.",
-      "effectText": "Caminhadas custam +{valor} horas nesta semana.",
+      "effectText": "Caminhar a pé demora mais nesta semana.",
       "effect": { "kind": "walkHours", "hours": 1 }
     },
     {

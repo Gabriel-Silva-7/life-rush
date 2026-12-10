@@ -1,4 +1,4 @@
 {
   "note": "Arte raster da cidade em duas densidades. Cada arquivo de src/assets/town/ existe em 1× (<nome>.webp, e opcionalmente <nome>.avif) e pode ganhar uma versão 2× (<nome>@2x.webp e/ou <nome>@2x.avif, com o dobro de largura e altura). Uma versão 2× só é usada quando o nome está na lista `dense` (ex.: \"litoral\", \"interior/home--cama\") e o arquivo existe; sem isso, vale o 1×. O 1× carrega primeiro e o 2× só depois, em segundo plano, nas telas que precisam de mais pixels do que o 1× tem.",
-  "dense": ["litoral"]
+  "dense": ["litoral", "interior/home", "interior/home--cama", "interior/home--geladeira", "interior/home--geladeira-cama", "interior/cobertura", "interior/cobertura--cama-luxuosa", "lotes/lote-loja-moveis", "lotes/lote-banco", "lotes/lote-revenda", "lotes/lote-only-patinhas", "lotes/lote-banca-zoeiro", "lotes/lote-banca-jornal", "lotes/lote-barraquinha-festa", "lotes/lote-sobrado-varal", "lotes/lote-casa-laje", "lotes/lote-kitnet-mural", "lotes/lote-casa-vila", "interior/parque", "interior/universidade", "interior/agencia"]
 }

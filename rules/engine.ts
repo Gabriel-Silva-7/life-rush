@@ -5,9 +5,9 @@ import { findOffer, offerCost, offers } from "./catalog";
 import type { Offer } from "./catalog";
 import { applyBank, atDebtCap, bankBlocker, bankMax, bankOps } from "./bank";
 import { applyChange, placeById, places, withPlayer } from "./core";
-import { applyOption, eventById, eventsVersion, optionBlocker } from "./events";
+import { applyOption, drawRisk, eventById, eventsVersion, optionBlocker } from "./events";
 import { afterShift, jobById, jobsVersion, shiftPay } from "./jobs";
-import { effectsFor, livesAt, offerHours, sleepLevel, usableEquipment } from "./living";
+import { effectsFor, livesAt, nextLeisureUses, offerHours, sleepLevel, usableEquipment } from "./living";
 import { newsClosed } from "./news";
 import type { NewsId } from "./news";
 import { assignObjectives } from "./objectives";
@@ -19,6 +19,7 @@ import { closedPlaceFor, passWeeks, prankAfterTrip, spendCharge, travelModes, tr
 import { forgiveArrears, newHousing, payArrears, rentPayable } from "./rent";
 import { nextInOrder, rotationOrder } from "./turnOrder";
 import { beginWeek, closeWeek } from "./week";
+import { drawPortraits } from "./portraits";
 import type {
   Action,
   ActionRejection,
@@ -71,6 +72,8 @@ export function newGame(seed: number, seats: readonly Seat[] = balance.solo.play
     happiness: balance.start.happiness,
     stress: balance.start.stress,
   };
+  // Retratos: fluxo próprio da semente, não gasta amostra do RNG principal.
+  const portraitOf = drawPortraits(seed >>> 0, roster.length);
   const players: PlayerState[] = roster.map((entry, index) => ({
     ...stats,
     cash: balance.start.cash,
@@ -78,6 +81,7 @@ export function newGame(seed: number, seats: readonly Seat[] = balance.solo.play
     debt: balance.start.debt,
     bankVisitPaid: false,
     name: entry.name,
+    portraitId: portraitOf[index],
     kind: entry.kind as PlayerState["kind"],
     profile: entry.profile,
     placeId: balance.startPlaceId,
@@ -86,6 +90,7 @@ export function newGame(seed: number, seats: readonly Seat[] = balance.solo.play
     fridge: balance.start.fridge,
     mealsThisWeek: 0,
     leisureThisWeek: 0,
+    leisureUses: {},
     job: null,
     housing: newHousing(balance.start.tier as PlayerState["housing"]["tier"]),
     equipment: { ...balance.start.equipment },
@@ -145,6 +150,58 @@ function turnGate(state: GameState, by: number | undefined): TurnRejection | nul
  * ações de quem não é o ativo. Toda recusa devolve o mesmo objeto `state`.
  */
 export function step(state: GameState, action: Action): StepResult {
+  return autoEndWeek(state, action, stepRaw(state, action));
+}
+
+/** Jogadas que gastam (ou podem gastar) horas: depois delas a semana pode encerrar sozinha. */
+const SPENDS_TIME: ReadonlySet<Action["type"]> = new Set(["DoAction", "Walk", "Bank", "Prank", "BuyInsurance", "ResolveFine", "ChooseEvent"]);
+
+/**
+ * Acima disto sempre sobra alguma ação que cabe (o passeio na praça é grátis, de 1 h, e a ida a pé até ela, com chuva e
+ * pegadinha, nunca passa de 6 h): a conta completa de `weekHasRoom` só roda nas últimas horas da semana.
+ */
+const ROOM_SURE_HOURS = 8;
+
+/**
+ * Ainda cabe alguma ação nesta semana: uma oferta do catálogo que as regras aceitariam (dinheiro, emprego, moradia…)
+ * e cuja ida a pé mais a ação cabem nas horas que restam. Sem horas, nada cabe.
+ */
+export function weekHasRoom(actor: Actor & { readonly hours: number; readonly tripLog?: PlayerState["tripLog"]; readonly pet?: PlayerState["pet"] }, weather: GameState["weather"], news: NewsId | null, week: number): boolean {
+  if (actor.hours <= 0) return false;
+  if (actor.hours >= ROOM_SURE_HOURS) return true;
+  const from = placeById(actor.placeId);
+  if (!from) return false;
+  return offers.some((offer) => {
+    const to = placeById(offer.placeId);
+    if (!to) return false;
+    if (offerBlocker({ ...actor, placeId: offer.placeId, hours: 99 }, offer, week, news) !== null) return false;
+    let walk = 0;
+    if (from.id !== to.id) {
+      const quote = travelQuote(actor, weather, from, to, "foot", undefined, news);
+      if (quote.blocker !== null && quote.blocker !== "insufficient_hours") return false;
+      walk = quote.hours;
+    }
+    return walk + offerHours(actor, offer) <= actor.hours;
+  });
+}
+
+/**
+ * Semana cheia: depois de uma jogada aceita que gasta horas, se o jogador ficou com 0 h ou nenhuma ação cabe nas horas
+ * que restam, a semana dele encerra sozinha (`TurnEnded` com `auto`). Vale para humanos, bots e o harness.
+ */
+function autoEndWeek(before: GameState, action: Action, result: StepResult): StepResult {
+  if (!SPENDS_TIME.has(action.type) || result.state === before) return result;
+  const state = result.state;
+  if (state.phase !== "playing" || state.turn !== before.turn || state.week !== before.week) return result;
+  const actor = state.players[state.turn];
+  if (actor.pendingEvent || actor.prank.fineDue) return result;
+  if (weekHasRoom(actor, state.weather, state.news, state.week)) return result;
+  const ended = endTurn(state, true);
+  return { state: ended.state, events: [...result.events, ...ended.events] };
+}
+
+/** A mesma jogada de `step`, sem o encerramento automático da semana (para avaliar candidatos sem passar a vez). */
+export function stepRaw(state: GameState, action: Action): StepResult {
   const player = state.turn;
   const actor = state.players[player];
   const gate = turnGate(state, action.by);
@@ -222,8 +279,8 @@ export function repeatKey(action: Extract<Action, { type: "DoAction" }>): string
   return `${action.actionId}${action.params?.jobId ? `:${action.params.jobId}` : ""}`;
 }
 
-function endTurn(state: GameState): StepResult {
-  const events: GameEvent[] = [{ type: "TurnEnded", player: state.turn }];
+function endTurn(state: GameState, auto = false): StepResult {
+  const events: GameEvent[] = [{ type: "TurnEnded", player: state.turn, ...(auto ? { auto: true as const } : {}) }];
   const next = nextInOrder(state.order, state.turn);
   if (next !== null) {
     events.push({ type: "TurnStarted", player: next });
@@ -280,7 +337,7 @@ function walk(state: GameState, action: Extract<Action, { type: "Walk" }>): Step
       ? actor.tripLog
       : {
           ...actor.tripLog,
-          now: { trips: now.trips + 1, bus: now.bus + (mode === "bus" ? 1 : 0), hours: now.hours + quote.hours },
+          now: { trips: now.trips + 1, bus: now.bus + (mode === "bus" ? 1 : 0), hours: now.hours + quote.hours, ...(quote.weatherHours > 0 || now.rain ? { rain: (now.rain ?? 0) + quote.weatherHours } : {}) },
         },
   };
   return {
@@ -490,6 +547,7 @@ function doAction(state: GameState, placeId: string, actionId: string, jobId: st
     ...applied.player,
     job,
     repeat,
+    leisureUses: nextLeisureUses(actor, offer),
     role: trackAction(actor.role, actionId, offer.kind === "work" && offer.job ? offer.job : null),
     restBonus,
     equipment: offer.unlock ? { ...actor.equipment, [offer.unlock]: true } : actor.equipment,
@@ -562,9 +620,12 @@ function chooseEvent(state: GameState, eventId: string, optionIndex: number, gat
   const blocked = optionBlocker(actor, option);
   if (blocked) return reject(blocked);
 
-  const applied = applyOption(actor, option);
+  // Opção com sorteio: uma amostra do PRNG do jogo decide o desfecho (a mesma semente dá o mesmo resultado).
+  const draw = option.risk ? drawRisk(state.rngState, option.risk) : null;
+  const applied = applyOption(actor, option, draw?.lucky ?? true);
+  const next = withPlayer(state, player, { ...applied.player, pendingEvent: null, role: trackEvent(actor.role, option.social === true) });
   return {
-    state: withPlayer(state, player, { ...applied.player, pendingEvent: null, role: trackEvent(actor.role, option.social === true) }),
-    events: [{ type: "EventChosen", player, eventId, optionIndex, hours: applied.hours, deltas: applied.deltas }],
+    state: draw ? { ...next, rngState: draw.rngState } : next,
+    events: [{ type: "EventChosen", player, eventId, optionIndex, hours: applied.hours, deltas: applied.deltas, ...(draw ? { lucky: draw.lucky } : {}) }],
   };
 }

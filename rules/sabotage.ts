@@ -86,9 +86,12 @@ const addLoss = (a: PrankLoss, b: Partial<PrankLoss>): PrankLoss => ({
   stress: a.stress + (b.stress ?? 0),
 });
 
-/** Pontos que uma perda equivale na conta do harness: $ ÷ 20 + horas ÷ 2 + Estresse ÷ 2. */
+/**
+ * Pontos que uma perda equivale na conta do harness: $ ÷ 20 + horas × 1 + Estresse ÷ 2. Com a semana de 30 h, a hora
+ * vale o dobro (antes, horas ÷ 2).
+ */
 export function lossPoints(loss: PrankLoss): number {
-  return loss.money / 20 + loss.hours / 2 + loss.stress / 2;
+  return loss.money / 20 + loss.hours + loss.stress / 2;
 }
 
 // ---------- semanas ----------

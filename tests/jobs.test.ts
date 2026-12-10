@@ -47,14 +47,14 @@ describe("o que se perde ao trocar de emprego", () => {
 });
 
 describe("a vaga mostra onde fica e quanto paga", () => {
-  it("formato: cargo · lugar · salário por hora · turno", () => {
-    expect(jobListing(atendente)).toBe(`Atendente · Lanchonete · $${atendente.wage}/h · turno de ${shiftHours} h`);
-    expect(jobListing(atendente, townLabelOf)).toBe("Atendente · Lanchonete · $5/h · turno de 6 h");
+  it("formato: cargo · lugar · quanto paga por turno (sem horas: o tempo fica escondido)", () => {
+    expect(jobListing(atendente)).toBe(`Atendente · Lanchonete · $${atendente.wage * shiftHours} por turno`);
+    expect(jobListing(atendente, townLabelOf)).toBe("Atendente · Lanchonete · $36 por turno");
   });
 
   it("o lugar e os números de toda vaga vêm dos dados, não de texto escrito à mão", () => {
     for (const job of jobs) {
-      expect(jobListing(job)).toBe(`${job.label} · ${placeName(job.placeId)} · $${job.wage}/h · turno de ${shiftHours} h`);
+      expect(jobListing(job)).toBe(`${job.label} · ${placeName(job.placeId)} · $${job.wage * shiftHours} por turno`);
       expect(jobListing(job, townLabelOf)).toContain(townLabelOf(job.placeId));
     }
   });
@@ -116,28 +116,23 @@ describe("contratação", () => {
     expect(hiredText(jobById("repositor")!, townLabelOf)).toEqual({ lead: "Contratado como Repositor!", where: "Trabalhe no Mercado." });
   });
 
-  it("“Ir pra lá” usa a mesma cotação da viagem: só a pé mostra as horas; com carro, abre a escolha", () => {
+  it("“Ir pra lá” usa a mesma cotação da viagem, sem horas; com carro, abre a escolha", () => {
     const state = viewFor(at(fresh(1), "agencia"), 0);
     const trip = destinationsFor(state).find((destination) => destination.place.id === "fastfood")?.trip;
-    const foot = trip!.options[0].quote.hours;
-    expect(goThere(trip, "Lanchonete")).toEqual({
-      chooses: false,
-      blocked: null,
-      text: `Ir pra lá · ${foot} h`,
-      label: `Ir pra lá, Lanchonete, a pé, ${foot} horas`,
-    });
+    expect(goThere(trip, "Lanchonete")).toEqual({ chooses: false, blocked: null, text: "Ir pra lá", label: "Ir pra lá, Lanchonete, a pé" });
 
-    const car = viewFor(at(fresh(1), "agencia", { transport: { car: true, ticket: false, pass: 0 } }), 0);
+    // de carro, um trecho de 2 h a pé (Apartamento → Lanchonete) tem escolha de como ir
+    const car = viewFor(at(fresh(1), "home", { transport: { car: true, ticket: false, pass: 0 } }), 0);
     const carTrip = destinationsFor(car).find((destination) => destination.place.id === "fastfood")?.trip;
     expect(carTrip?.alternatives).toBe(true);
     expect(goThere(carTrip, "Lanchonete")).toMatchObject({ chooses: true, text: "Ir pra lá · escolher como ir" });
   });
 
-  it("sem horas para ir a pé, o botão diz por quê; sem destino (já está lá), não há botão", () => {
-    const state = viewFor(at(fresh(1), "agencia", {}, 1), 0);
+  it("sem tempo para ir, o botão continua tocável (as regras recusam sem gastar); sem destino, não há botão", () => {
+    const state = viewFor(at(fresh(1), "agencia", {}, 0), 0);
     const trip = destinationsFor(state).find((destination) => destination.place.id === "fastfood")?.trip;
     const result = goThere(trip, "Lanchonete");
-    expect(result?.blocked).toMatch(/Faltam \d+ h/);
+    expect(result?.blocked).toBeNull();
     expect(goThere(undefined, "Lanchonete")).toBeNull();
   });
 });

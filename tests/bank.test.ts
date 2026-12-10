@@ -298,7 +298,7 @@ describe("assalto: chance por faixa de mão, leva 40% da mão, no máximo $200, 
     const state = patch(fresh(1), { pendingEvent: "assalto", cash: 200, bank: 500, debt: 40 });
     const result = step(state, { type: "ChooseEvent", eventId: "assalto", optionIndex: 0 });
     expect(me(result.state)).toMatchObject({ cash: 120, bank: 500, debt: 40, pendingEvent: null });
-    expect(result.events[0]).toMatchObject({ type: "EventChosen", deltas: { money: -80, stress: 6, happiness: -3 } });
+    expect(result.events[0]).toMatchObject({ type: "EventChosen", deltas: { money: -80, stress: 6, happiness: 0 } });
     // com a mão cheia, o teto de $200
     const rich = patch(fresh(1), { pendingEvent: "assalto", cash: 900, bank: 0 });
     expect(me(step(rich, { type: "ChooseEvent", eventId: "assalto", optionIndex: 0 }).state).cash).toBe(700);
@@ -328,7 +328,7 @@ describe("pontuação: mão + banco − dívida", () => {
   it("o dinheiro da pontuação soma mão e banco e desconta a dívida, com o mesmo teto", () => {
     const base = { ...me(fresh(1)), health: 0, education: 0, happiness: 0, stress: 0 };
     const money = (fields: Partial<typeof base>) => scoreOf({ ...base, ...fields }).breakdown.money;
-    expect(money({ cash: 360, bank: 0, debt: 0 })).toBe(18);
+    expect(money({ cash: 360, bank: 0, debt: 0 })).toBe(30);
     expect(money({ cash: 100, bank: 260, debt: 0 })).toBe(money({ cash: 360, bank: 0, debt: 0 }));
     expect(money({ cash: 300, bank: 160, debt: 100 })).toBe(money({ cash: 360, bank: 0, debt: 0 }));
     expect(money({ cash: 0, bank: 0, debt: 150 })).toBe(0);
@@ -437,7 +437,7 @@ describe("bots", () => {
     const hungry = botAt(bankPlaceId, { cash: 4, mealsThisWeek: 1 });
     const action = bankMove(hungry);
     expect(action).toMatchObject({ type: "Bank", op: "borrow" });
-    const meal = 12;
+    const meal = 9;
     const need = balance.weekEnd.mealsRequired - 1;
     expect(action).toEqual({ type: "Bank", op: "borrow", amount: meal * need - 4 });
     // sem fome (refeições feitas) ou com dinheiro para comer, nunca pega empréstimo

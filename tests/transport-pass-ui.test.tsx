@@ -7,7 +7,7 @@ import { App } from "../src/App";
 import { places, viewFor } from "../rules";
 import type { GameView, PlayerState } from "../rules";
 import { at, fresh } from "./helpers";
-import { endWeek } from "./ui";
+import { endWeek, weekLeft } from "./ui";
 import { tripOptions } from "../viewkit/travel";
 import { PlaceMenu } from "../views/town/PlaceMenu";
 import { TownHud } from "../views/town/TownHud";
@@ -21,7 +21,7 @@ afterEach(() => {
 vi.setConfig({ testTimeout: 30_000 });
 
 const hud = (label: RegExp) => screen.getByLabelText(label).textContent;
-const hours = () => hud(/Horas restantes/);
+const hours = () => weekLeft();
 const money = () => hud(/^Mão:/);
 const week = () => document.querySelector(".town-status .proto-stats dd")?.textContent;
 const mapButton = (label: string) => screen.findByRole("button", { name: new RegExp(`^${label}, (?:[^,]+, )?(caminhar|local atual)`) }, { timeout: 10_000 });
@@ -37,7 +37,7 @@ const transport = (pass: number, extra: Partial<PlayerState["transport"]> = {}) 
 describe("passe de ônibus na interface", () => {
   it("o card do Terminal mostra preço, duração, equivalência em viagens e o estado", () => {
     const view = render(<PlaceMenu state={game("terminal")} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
-    const buy = screen.getByRole("button", { name: "Passe de ônibus, sem gastar horas, $48" });
+    const buy = screen.getByRole("button", { name: "Passe de ônibus, $48" });
     expect(buy.textContent).toBe("Comprar");
     expect(buy.getAttribute("aria-disabled")).toBeNull();
     const card = buy.closest("li")!;
@@ -57,7 +57,7 @@ describe("passe de ônibus na interface", () => {
 
     // última semana: renovável (reinicia, não soma)
     render(<PlaceMenu state={game("terminal", { transport: transport(1) })} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
-    const renew = screen.getByRole("button", { name: "Passe de ônibus, sem gastar horas, $48" });
+    const renew = screen.getByRole("button", { name: "Passe de ônibus, $48" });
     expect(renew.textContent).toBe("Renovar passe");
     expect(renew.getAttribute("aria-disabled")).toBeNull();
     expect(screen.getByText(/última semana de validade. Renovar reinicia a duração para 3 semanas \(nunca soma\)/)).toBeTruthy();
@@ -85,8 +85,8 @@ describe("passe de ônibus na interface", () => {
         sheet={false}
       />,
     );
-    expect(screen.getByText("2 h · Passe ativo, $0")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Ir para Terminal, de ônibus, com passe ativo, tarifa zero, 2 horas" }).textContent).toBe("Ir de ônibus · passe ativo, $0 · 2 h");
+    expect(screen.getByText("encurta o caminho · Passe ativo, $0")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ir para Terminal, de ônibus, com passe ativo, tarifa zero, encurta o caminho" }).textContent).toBe("Ir de ônibus · passe ativo, $0");
   });
 
   it("comprar o passe (uma vez), usar duas viagens sem nova cobrança e virar a semana; selecionar, trocar e cancelar não cobram", async () => {
@@ -94,12 +94,12 @@ describe("passe de ônibus na interface", () => {
     open();
     // ida a pé ao Terminal (3 h) e compra explícita do passe
     await user.click(await mapButton("Terminal"));
-    await user.click(within(chooser()!).getByRole("button", { name: "Ir para Terminal, 3 h" }));
-    expect(hours()).toBe("57 h");
+    await user.click(within(chooser()!).getByRole("button", { name: "Ir para Terminal" }));
+    expect(hours()).toBe("28 h");
     const dialog = screen.getByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Passe de ônibus, sem gastar horas, $48" }));
+    await user.click(within(dialog).getByRole("button", { name: "Passe de ônibus, $48" }));
     expect(money()).toBe("72");
-    expect(hours()).toBe("57 h"); // não gasta horas
+    expect(hours()).toBe("28 h"); // não gasta horas
     expect(screen.getByLabelText("Passe de ônibus ativo: tarifa $0, 3 semanas restantes")).toBeTruthy();
     // uma única compra por confirmação: o segundo clique é recusado, sem cobrar
     await user.click(within(dialog).getByRole("button", { name: /passe ativo, 3 semanas restantes/ }));
@@ -109,28 +109,28 @@ describe("passe de ônibus na interface", () => {
     // prévia: selecionar, trocar de modo e cancelar não cobram nada
     await user.click(await mapButton("Apartamento")); // 3 h a pé
     const box = chooser()!;
-    expect(within(box).getByText("2 h · Passe ativo, $0")).toBeTruthy();
+    expect(within(box).getByText("encurta o caminho · Passe ativo, $0")).toBeTruthy();
     await user.click(within(box).getByRole("radio", { name: /Ônibus/ }));
     await user.click(within(box).getByRole("radio", { name: /A pé/ }));
     await user.click(within(box).getByRole("radio", { name: /Ônibus/ }));
     expect(money()).toBe("72");
-    expect(hours()).toBe("57 h");
+    expect(hours()).toBe("28 h");
     await user.click(within(box).getByRole("button", { name: "Cancelar" }));
     expect(money()).toBe("72");
-    expect(hours()).toBe("57 h");
+    expect(hours()).toBe("28 h");
 
     // duas viagens de ônibus com o passe: $0 e −1 h cada
     await user.click(await mapButton("Apartamento"));
     await user.click(within(chooser()!).getByRole("radio", { name: /Ônibus/ }));
     await user.click(screen.getByRole("button", { name: /^Ir para Apartamento, de ônibus, com passe ativo/ }));
     expect(money()).toBe("72");
-    expect(hours()).toBe("55 h");
+    expect(hours()).toBe("27 h");
     await user.keyboard("{Escape}");
     await user.click(await mapButton("Terminal"));
     await user.click(within(chooser()!).getByRole("radio", { name: /Ônibus/ }));
     await user.click(screen.getByRole("button", { name: /^Ir para Terminal, de ônibus, com passe ativo/ }));
     expect(money()).toBe("72");
-    expect(hours()).toBe("53 h");
+    expect(hours()).toBe("26 h");
     expect(screen.getByLabelText("Passe de ônibus ativo: tarifa $0, 3 semanas restantes")).toBeTruthy(); // usar não gasta semana
 
     // virar a semana gasta uma semana de validade
@@ -148,10 +148,10 @@ describe("passe de ônibus na interface", () => {
     fireEvent.click(hit);
     expect(chooser()).toBeTruthy();
     expect(money()).toBe("120");
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(chooser()).toBeNull();
     expect(money()).toBe("120");
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
   });
 });

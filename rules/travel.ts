@@ -5,7 +5,7 @@ import petsData from "../content/pets.json";
 import sabotageData from "../content/sabotage.json";
 import jobsData from "../content/jobs.json";
 import { sleepLevels } from "./catalog";
-import { baseHours, sameBuilding, weatherExtra } from "./core";
+import { baseHours, sameBuilding, weatherExtraFor } from "./core";
 import { newsWalkHours, walkExtraWith } from "./news";
 import type { NewsId } from "./news";
 import type { JobState, PetState, PrankActive, PrankState, RestBonus, Transport, TravelMode, TravelPayment, WalkRejection, WeatherId } from "./types";
@@ -36,6 +36,8 @@ export interface TravelActor {
   readonly prank?: Pick<PrankState, "active">;
   /** Emprego atual: o local de trabalho nunca fica fechado para o próprio jogador. */
   readonly job?: Pick<JobState, "jobId"> | null;
+  /** Viagens da semana (só as horas de chuva já pagas, para o teto semanal). Sem o campo, nada pago. */
+  readonly tripLog?: { readonly now: { readonly rain?: number } };
 }
 
 export interface TravelPlace {
@@ -249,7 +251,7 @@ export function travelQuote(
   }
   const modeSaved = modeSaving(mode, base);
   // A chuva e a manchete só alongam a caminhada a pé; ônibus e carro seguem como estão. Juntas, o extra tem teto.
-  const weatherHours = mode === "foot" ? weatherExtra(weather) : 0;
+  const weatherHours = mode === "foot" ? weatherExtraFor(weather, actor.tripLog?.now.rain ?? 0) : 0;
   const newsHours = mode === "foot" ? walkExtraWith(weatherHours, newsWalkHours(news)) - weatherHours : 0;
   const modeHours = base - modeSaved + weatherHours + newsHours;
   // O sono entra por cima, uma única vez, sobre o tempo já encurtado pelo modo (e alongado pela chuva, a pé).

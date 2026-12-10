@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import balance from "../../content/balance.json";
-import { assignBots, botStyle, defaultHumanName, isDrawnBotName, nameBots, seatCount } from "../../rules";
+import { assignBots, botStyle, defaultHumanName, drawPortraits, isDrawnBotName, nameBots, seatCount } from "../../rules";
 import type { GameView, Handoff, SaveInfo, Seats, SeatsRefusal, WeekSummary } from "../../rules";
 import { blockedTitle } from "../../viewkit/save";
 import { FlowDialogs, Modal, SummaryPanel } from "../flow/Flow";
 import { SlotsPanel } from "../save/Saves";
-import { PlayerPortrait } from "../town/PlayerPortrait";
-import { shirtOf } from "../../viewkit/replay";
+import { Portrait } from "../town/Portrait";
 import type { SlotsPanelProps } from "../save/Saves";
 import "../../src/prototype.css";
 import "../town/menu.css";
@@ -71,6 +70,8 @@ export interface SetupScreenProps {
 
 /** Configuração: cada lugar é Humano ou Bot (com o perfil do lugar) e tem um nome editável; ao menos 1 humano. */
 export function SetupScreen({ seats, seed = 0, refusal, save, slots, onChange, onStart, onResume, onDownload, onMenu }: SetupScreenProps) {
+  // O mesmo sorteio da partida que vai começar com esta semente: o retrato visto aqui é o do jogo.
+  const seatPortraits = drawPortraits(seed, seats.length);
   const [confirming, setConfirming] = useState(false);
   const startButton = useRef<HTMLButtonElement>(null);
   const resumeButton = useRef<HTMLButtonElement>(null);
@@ -163,7 +164,7 @@ export function SetupScreen({ seats, seed = 0, refusal, save, slots, onChange, o
           <div className="hs-seats">
             {seats.map((seat, slot) => (
               <fieldset key={slot} className="hs-seat" data-slot={slot} data-kind={seat.kind}>
-                <legend>Lugar {slot + 1}</legend>
+                <legend><Portrait id={seatPortraits[slot]} className="hs-seat-portrait" />Lugar {slot + 1}</legend>
                 <div className="hs-kind" role="radiogroup" aria-label={`Lugar ${slot + 1}: humano ou bot`}>
                   {(["human", "bot"] as const).map((kind) => (
                     <label key={kind} className="hs-radio">
@@ -253,7 +254,7 @@ const passKicker: Readonly<Record<Handoff["reason"], string>> = {
 };
 
 export interface PassScreenProps {
-  readonly to: { readonly index: number; readonly name: string };
+  readonly to: { readonly index: number; readonly name: string; readonly portraitId?: string };
   readonly reason: Handoff["reason"];
   readonly onAccept: () => void;
 }
@@ -273,7 +274,7 @@ export function PassScreen({ to, reason, onAccept }: PassScreenProps) {
         focusButton
         footer={<button type="button" className="pm-back hs-accept" onClick={onAccept}>Sou eu</button>}
       >
-        <PlayerPortrait outfit="a" shirt={shirtOf(to.index)} decorative className="hs-portrait" />
+        <Portrait id={to.portraitId} size="g" className="hs-portrait" />
       </Modal>
     </Frame>
   );

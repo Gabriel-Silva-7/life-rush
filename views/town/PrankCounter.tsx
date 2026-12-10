@@ -22,7 +22,8 @@ function EffectRow({ view, row, effect, dispatch, arm }: { view: GameView; row: 
   const key = `prank:${row.target}:${effect.id}`;
   useHoursTarget(`menu:${key}`, seen || arm.armed === key ? { kind: "counter", label: def?.label ?? effect.id, hours: prankCounter.hours } : null);
   if (!def || !shop) return null;
-  const reason = effect.blocker;
+  // Faltar tempo não bloqueia antes do toque: o jogador descobre tentando.
+  const reason = effect.blocker === "insufficient_hours" ? null : effect.blocker;
   const reasonId = `pm-why-${key.replace(/[^\w-]/g, "-")}`;
   const text = reason ? prankBlockerText(reason, { target: row.name, weeks: view.weeks, cash: view.player.cash, price: effect.price, hours: view.hours }) : null;
   return (
@@ -32,7 +33,6 @@ function EffectRow({ view, row, effect, dispatch, arm }: { view: GameView; row: 
         <h4>{def.label}</h4>
         <p>{def.blurb}</p>
         <ul className="pm-chips" aria-label="Custo e efeito">
-          <li className="pm-chip is-time">{prankCounter.hours} h</li>
           <li className="pm-chip is-price">${effect.price}</li>
           <li className="pm-chip">Estresse +{prankCounter.buyerStress} para você</li>
           <li className="pm-chip is-long">{def.effectText}</li>
@@ -54,7 +54,7 @@ function EffectRow({ view, row, effect, dispatch, arm }: { view: GameView; row: 
         aria-disabled={reason ? "true" : undefined}
         aria-describedby={text ? reasonId : undefined}
         data-armed={arm.armed === key && !reason ? "true" : undefined}
-        aria-label={`Mandar ${def.label} para ${row.name}, ${prankCounter.hours} h, $${effect.price}`}
+        aria-label={`Mandar ${def.label} para ${row.name}, $${effect.price}`}
         onPointerEnter={(event) => event.pointerType === "mouse" && setSeen(true)}
         onPointerLeave={() => setSeen(false)}
         onFocus={() => setSeen(true)}
@@ -76,7 +76,7 @@ function InsuranceRow({ view, dispatch, arm }: { view: GameView; dispatch: (acti
   const [seen, setSeen] = useState(false);
   useHoursTarget("menu:prank:insurance", seen || arm.armed === "insurance" ? { kind: "counter", label: prankInsurance.label, hours: prankInsurance.hours } : null);
   if (!shop) return null;
-  const reason = shop.insurance.insured ? null : shop.insurance.blocker;
+  const reason = shop.insurance.insured || shop.insurance.blocker === "insufficient_hours" ? null : shop.insurance.blocker;
   const text = reason ? prankBlockerText(reason, { weeks: view.weeks, cash: view.player.cash, price: shop.insurance.price, hours: view.hours }) : null;
   return (
     <li className="pm-offer is-product is-prank" data-prank="insurance" data-owned={shop.insurance.insured ? "true" : undefined} data-blocked={reason ?? undefined}>
@@ -85,7 +85,6 @@ function InsuranceRow({ view, dispatch, arm }: { view: GameView; dispatch: (acti
         <h4>{prankInsurance.label}</h4>
         <p>{insuranceLine(shop)}</p>
         <ul className="pm-chips" aria-label="Custo">
-          <li className="pm-chip is-time">{prankInsurance.hours} h</li>
           <li className="pm-chip is-price">${shop.insurance.price}</li>
           <li className="pm-chip">um por vez</li>
         </ul>

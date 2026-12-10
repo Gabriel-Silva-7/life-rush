@@ -382,6 +382,7 @@
     padding: 0.6rem;
   }
 
+  .pm-lead,
   .pm-art,
   .pm-side {
     flex: none;
@@ -1090,20 +1091,72 @@
   color: #a8341f;
 }
 
-/* Telas largas com mouse: a prévia flutua sob a linha (passar o mouse de uma ação para outra não empurra a lista). */
-@media (hover: hover) and (min-width: 761px) {
-  .pm-offer {
-    position: relative;
+/*
+ * Área própria da prévia (telas largas): fora da lista de ações, para nunca ficar por cima de um botão. Com arte, ela
+ * ocupa a coluna da arte (que é só imagem) e acompanha a rolagem; sem arte, é uma coluna ao lado da lista. Em telas
+ * estreitas não há área própria: a prévia entra no fluxo da linha (`.pm-preview` sem posição), empurrando as seguintes.
+ */
+.pm-lead {
+  position: relative;
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.pm-lead .pm-art {
+  align-self: auto;
+}
+
+.pm-preview-slot {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+@media (min-width: 761px) {
+  .pm-lead {
+    position: sticky;
+    top: 0;
+    align-self: start;
   }
 
-  .pm-preview {
+  /* Sobre a arte: a prévia cobre só a imagem, nunca a coluna das ações. */
+  .pm-lead .pm-preview-slot {
     position: absolute;
-    z-index: 4;
-    top: calc(100% - 6px);
-    right: 0.5rem;
-    width: min(25rem, calc(100% - 1rem));
-    min-width: min(17rem, calc(100vw - 3rem));
+    z-index: 2;
+    top: 0;
+    right: 0;
+    left: 0;
   }
+}
+
+.pm-body.is-shop.has-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+  align-items: start;
+}
+
+.pm-preview-slot.is-column {
+  position: sticky;
+  top: 0;
+}
+
+.pm-preview-hint {
+  margin: 0;
+  padding: 0.6rem 0.7rem;
+  border: 2px dashed rgba(59, 42, 32, 0.35);
+  border-radius: 14px;
+  font: 700 13px/1.35 var(--font-body);
+  opacity: 0.75;
+}
+
+.pm-preview-slot:has(.pm-preview) .pm-preview-hint {
+  display: none;
+}
+
+.place-menu:has(.pm-body.is-shop.has-slot) {
+  width: min(72rem, 100%);
 }
 
 /* Telefone: alvo de toque de 44 px no “i”, e o botão de ação ocupa o resto da linha. */

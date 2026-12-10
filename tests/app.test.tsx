@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { App } from "../src/App";
 import { fresh } from "./helpers";
-import { endWeek } from "./ui";
+import { weekLeft } from "./ui";
 import { selectView } from "../viewkit";
 
 afterEach(cleanup);
@@ -21,30 +21,25 @@ describe("vista Null", () => {
   it("desconta as horas ao clicar em um destino elegível", async () => {
     const user = userEvent.setup();
     render(<App search="?view=null" seed={1} initialState={fresh(1)} />);
-    expect(screen.getByText("60 h")).toBeTruthy();
+    expect(weekLeft()).toBe("30 h");
 
-    await user.click(screen.getByRole("button", { name: /Universidade.*3 h/ }));
-    expect(screen.getByText("57 h")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Universidade.*aminhar/ }));
+    expect(weekLeft()).toBe("28 h");
     expect(screen.getByRole("button", { name: /Universidade.*Local atual/ })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("Caminhada concluída");
   });
 
-  it("recusa o clique sem horas e permite encerrar a semana", async () => {
+  it("quando as horas acabam, a semana encerra sozinha e a próxima começa cheia", async () => {
     const user = userEvent.setup();
     render(<App search="?view=null" seed={1} initialState={fresh(1)} />);
-    for (let trip = 0; trip < 10; trip++) {
+    // 2 h por trecho: 7 idas e voltas gastam 28 h; a última ida zera as horas na Universidade
+    for (let trip = 0; trip < 7; trip++) {
       await user.click(screen.getByRole("button", { name: /^Universidade/ }));
       await user.click(screen.getByRole("button", { name: /^Casa/ }));
     }
-    expect(screen.getByText("0 h")).toBeTruthy();
-
+    // a última ida gasta as horas que restam: a semana encerra sozinha (semana cheia), sem precisar do botão
     await user.click(screen.getByRole("button", { name: /^Universidade/ }));
-    expect(screen.getByRole("status").textContent).toContain("Horas insuficientes");
-    expect(screen.getByText("0 h")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Casa.*Local atual/ })).toBeTruthy();
-
-    await endWeek(user);
-    expect(screen.getByRole("status").textContent).toBe("Semana 2 iniciada.");
-    expect(screen.getByText("60 h")).toBeTruthy();
+    expect(weekLeft()).toBe("30 h");
+    expect(screen.getByRole("button", { name: /Universidade.*Local atual/ })).toBeTruthy();
   }, 20_000); // 20 cliques com userEvent: sob carga do host passam dos 5 s padrão
 });

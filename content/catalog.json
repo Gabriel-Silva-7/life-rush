@@ -1,13 +1,13 @@
 {
-  "version": 10,
+  "version": 13,
   "note": "Catálogo de ações por lugar (DoAction). `source`: 'spec' = número das regras de referência (rest 4 h); 'gdd' = referência do GDD (comprar 4 refeições por 30/1 h, cozinhar 2 h); 'provisional' = valor inicial ajustável, editável aqui. `source` é só um rótulo de origem do dado e não aparece na interface. `extension: true` marca actionIds que NÃO estão na lista do contrato. Preço inteiro; `fridge` positivo enche, negativo consome; `meals` soma em mealsThisWeek; `leisure` soma em leisureThisWeek. `label` e `blurb` são texto de interface e as regras os ignoram. Progressão: `unlock` = compra única de um bem do jogador (só na Loja de móveis); `moves` = mudança de moradia (não é compra de bem); `resident` = só quem mora no lugar usa a ação; `shownWith` = a interface só lista a ação se o jogador tiver o bem; `sleeps` = descanso, cujos efeitos e bônus de tempo vêm de `sleep.levels`; `rent` = pagar o aluguel da moradia: o preço é o aluguel do patamar (balance.json › rent.byTier; o `price` dele fica em 0 e é ignorado) e só vale na semana do vencimento, uma vez; `pay` = dinheiro que a ação paga na mão; `perWeek` = quantas vezes por semana a ação vale (bico); `renegotiate` = renegociar a dívida (limites em balance.json › bank.renegotiation); Renda: vem dos empregos de content/jobs.json (o emprego `atendente` substituiu o antigo `work_shift`; renda = salário × horas-base do turno). Transporte: `ticket` = bilhete de ônibus para a PRÓXIMA viagem (no máximo um pendente; já ter é `already_owned`) e o preço é sempre a tarifa de balance.json › transport.bus.fare (o `price` dele fica em 0 e é ignorado: uma só tabela de tarifa); `pass` = passe de ônibus: dura balance.json › transport.passWeeks semanas (conta nas viradas), tarifa $0 no ônibus; comprar com passe ativo é `pass_active`, exceto na última semana, quando renovar reinicia a duração sem somar; `vehicle` = compra única de um veículo (já ter é `already_owned`). Horas poupadas e animação ficam em `transport` de content/balance.json. Marcas: `tags` agrupa ações para as manchetes de content/newspaper.json: `outdoor` = ação ao ar livre, `culture` = ação cultural, `shop` = compra no comércio.",
   "offers": [
     {
       "placeId": "home",
       "actionId": "rest",
       "label": "Descansar",
-      "blurb": "Quatro horas de sono. O descanso depende da cama; com cama, as próximas ações e caminhadas longas ficam mais rápidas.",
-      "hours": 4,
+      "blurb": "Uma boa soneca. O descanso depende da cama; com cama, o sono encurta as próximas ações e caminhadas.",
+      "hours": 2,
       "price": 0,
       "effects": {},
       "fridge": 0,
@@ -31,11 +31,11 @@
       "actionId": "cook",
       "label": "Preparar e comer",
       "blurb": "Usa 1 refeição do estoque da geladeira (que vem do Mercado) e vira um prato quente em casa.",
-      "hours": 2,
+      "hours": 1,
       "price": 0,
       "effects": {
-        "health": 3,
-        "happiness": 2
+        "health": 2,
+        "happiness": 1
       },
       "fridge": -1,
       "meals": 1,
@@ -64,8 +64,8 @@
       "placeId": "cobertura",
       "actionId": "rest",
       "label": "Descansar",
-      "blurb": "Quatro horas de sono na sua cobertura. Com a cama luxuosa o descanso é perfeito e o dia rende mais.",
-      "hours": 4,
+      "blurb": "Uma boa soneca na sua cobertura. Com a cama luxuosa o descanso é perfeito e o dia rende mais.",
+      "hours": 2,
       "price": 0,
       "effects": {},
       "fridge": 0,
@@ -80,11 +80,11 @@
       "actionId": "cook",
       "label": "Preparar e comer",
       "blurb": "A cozinha gourmet transforma 1 refeição do seu estoque em banquete.",
-      "hours": 2,
+      "hours": 1,
       "price": 0,
       "effects": {
-        "health": 4,
-        "happiness": 4
+        "health": 3,
+        "happiness": 2
       },
       "fridge": -1,
       "meals": 1,
@@ -114,7 +114,7 @@
       "actionId": "move_nice",
       "label": "Mudar-se para a cobertura",
       "blurb": "Taxa de mudança paga uma vez, mais o aluguel da cobertura nas semanas de cobrança. Bens comprados na Loja de móveis vêm com você, e a cama luxuosa só vale aqui.",
-      "hours": 3,
+      "hours": 2,
       "price": 360,
       "effects": {},
       "fridge": 0,
@@ -161,7 +161,7 @@
       "tags": ["shop"],
       "label": "Cama luxuosa",
       "blurb": "Cabeceira estofada e colchão de hotel. Só vale morando na cobertura: sono perfeito e mais tempo ganho.",
-      "hours": 2,
+      "hours": 1,
       "price": 280,
       "effects": {},
       "fridge": 0,
@@ -207,7 +207,7 @@
       "tags": ["shop"],
       "label": "Carro simples",
       "blurb": "Hatch usado, sem luxo e sem custo para rodar (sem gastos com combustível nem manutenção). Todas as suas viagens ficam bem mais curtas, de graça.",
-      "hours": 2,
+      "hours": 1,
       "price": 240,
       "effects": {},
       "fridge": 0,
@@ -239,7 +239,7 @@
       "label": "Cesta da semana",
       "blurb": "4 refeições para a geladeira. A compra da semana.",
       "hours": 1,
-      "price": 30,
+      "price": 24,
       "effects": {},
       "fridge": 4,
       "meals": 0,
@@ -252,7 +252,7 @@
       "tags": ["shop"],
       "label": "Cesta cheia",
       "blurb": "8 refeições para a geladeira. Compensa se houver espaço.",
-      "hours": 2,
+      "hours": 1,
       "price": 54,
       "effects": {},
       "fridge": 8,
@@ -266,7 +266,7 @@
       "actionId": "odd_job",
       "label": "Bico na feira",
       "blurb": "Ajudar a montar as barracas da feira em frente ao mercado. Paga na hora; vale uma vez por semana.",
-      "hours": 3,
+      "hours": 2,
       "price": 0,
       "effects": {
         "stress": 2
@@ -284,9 +284,9 @@
       "actionId": "eat_fast",
       "tags": ["shop"],
       "label": "Comer no balcão",
-      "blurb": "Refeição pronta, rápida e gordurosa. Conta como refeição da semana.",
+      "blurb": "Refeição pronta e gordurosa. Conta como refeição da semana.",
       "hours": 1,
-      "price": 12,
+      "price": 9,
       "effects": {
         "health": -1,
         "happiness": 2
@@ -301,10 +301,10 @@
       "actionId": "train",
       "label": "Treinar",
       "blurb": "Circuito de aparelhos e alongamento no fim.",
-      "hours": 3,
+      "hours": 2,
       "price": 15,
       "effects": {
-        "health": 6,
+        "health": 5,
         "stress": -4,
         "happiness": 1
       },
@@ -319,11 +319,11 @@
       "tags": ["outdoor"],
       "label": "Passear na praça",
       "blurb": "Caminhada tranquila entre a fonte e as cerejeiras.",
-      "hours": 2,
+      "hours": 1,
       "price": 0,
       "effects": {
         "happiness": 2,
-        "stress": -5,
+        "stress": -4,
         "health": 1
       },
       "fridge": 0,
@@ -337,7 +337,7 @@
       "tags": ["outdoor"],
       "label": "Descansar na praça",
       "blurb": "Um banco à sombra, de graça. Não é uma cama, mas alivia o estresse.",
-      "hours": 4,
+      "hours": 2,
       "price": 0,
       "effects": {
         "health": 1,
@@ -354,11 +354,11 @@
       "actionId": "study",
       "label": "Estudar",
       "blurb": "Uma tarde de aula e biblioteca.",
-      "hours": 4,
-      "price": 20,
+      "hours": 3,
+      "price": 10,
       "effects": {
         "education": 4,
-        "stress": 6
+        "stress": 4
       },
       "fridge": 0,
       "meals": 0,
@@ -371,10 +371,10 @@
       "tags": ["culture"],
       "label": "Ver a exposição",
       "blurb": "Mostra de arte e oficina aberta ao público.",
-      "hours": 3,
+      "hours": 2,
       "price": 10,
       "effects": {
-        "happiness": 10,
+        "happiness": 6,
         "education": 2
       },
       "fridge": 0,
@@ -387,7 +387,7 @@
       "actionId": "renegotiate",
       "label": "Renegociar dívida",
       "blurb": "Uma vez por partida, com dívida: congela os juros por 4 semanas e transforma o aluguel atrasado em dívida comum, cancelando o aviso de despejo.",
-      "hours": 2,
+      "hours": 1,
       "price": 0,
       "effects": {},
       "fridge": 0,
@@ -412,7 +412,7 @@
         "label": "Cama simples",
         "effects": {
           "health": 5,
-          "stress": -9
+          "stress": -12
         },
         "saving": {
           "charges": 2,
@@ -424,7 +424,7 @@
         "label": "Cama luxuosa na cobertura",
         "effects": {
           "health": 8,
-          "stress": -14,
+          "stress": -20,
           "happiness": 2
         },
         "saving": {

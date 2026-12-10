@@ -76,3 +76,16 @@ export async function acceptPass(user: UserEvent, name: string): Promise<void> {
   const catchUp = screen.queryByRole("button", { name: "Começar a minha vez" });
   if (catchUp) await user.click(catchUp);
 }
+
+/**
+ * Horas que restam na semana, lidas da barra (o tempo fica escondido do jogador: a barra não tem número, só os atributos
+ * internos `data-hours` dos trechos). Soma o que sobra com a prévia (que não gasta nada). Formato "N h", só para os testes.
+ */
+export function weekLeft(): string | undefined {
+  const group = document.querySelector<HTMLElement>('[aria-label="Tempo da semana"]');
+  if (!group) return undefined;
+  const bar = group.querySelector(".week-clock");
+  if (!bar) return `${Number(group.getAttribute("data-hours") ?? 0)} h`;
+  const left = ["walk", "action", "left"].reduce((sum, kind) => sum + Number(bar.querySelector(`[data-slice="${kind}"]`)?.getAttribute("data-hours") ?? 0), 0);
+  return `${left} h`;
+}

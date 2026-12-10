@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { accountsFromEnv } from "../viewkit/account";
+import { browserLiveDeps, liveFromEnv, searchWithRoom } from "../viewkit/live";
 import { browserSaveStorage, createSaveStore } from "../viewkit/save";
 import { browserSoundDeps, createSoundEngine, SoundProvider } from "../viewkit/sound";
 import { App } from "./App";
@@ -29,10 +30,13 @@ if (accounts) {
   void accounts.init();
 }
 
+// Online ao vivo ("Convidar amigos"): só com VITE_API_URL e VITE_LIVE=1 no build. Sem as duas, o botão nem aparece.
+const live = liveFromEnv(import.meta.env.VITE_API_URL, import.meta.env.VITE_LIVE, browserLiveDeps(searchWithRoom));
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <SoundProvider engine={sound}>
-      <App search={cleanSearch} seed={initialSeed(cleanSearch)} withSetup withMenu saves={saves} accounts={accounts ?? undefined} />
+      <App search={cleanSearch} seed={initialSeed(cleanSearch)} withSetup withMenu saves={saves} accounts={accounts ?? undefined} live={live ?? undefined} />
     </SoundProvider>
   </StrictMode>,
 );

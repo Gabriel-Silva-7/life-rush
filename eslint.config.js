@@ -1,7 +1,8 @@
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist/"] },
+  // Saídas de build: a do jogo e o pacote do servidor (esbuild).
+  { ignores: ["dist/", "server/dist/"] },
   ...tseslint.configs.recommended,
   {
     files: ["rules/**/*.{js,mjs,cjs,ts,tsx,mts,cts}"],
@@ -10,7 +11,7 @@ export default tseslint.config(
         "error",
         {
           patterns: [{
-            regex: "^(?!\\./[\\w-]+(?:\\.[\\w-]+)*$|\\.\\./content/(balance|map|catalog|events|jobs|save|scoring|roles|pets|sabotage|newspaper|turns|names|online)\\.json$)",
+            regex: "^(?!\\./[\\w-]+(?:\\.[\\w-]+)*$|\\.\\./content/(balance|map|catalog|events|jobs|save|scoring|roles|pets|sabotage|newspaper|turns|names|online|portraits)\\.json$)",
             message: "rules/ só pode importar módulos no mesmo diretório e JSONs de conteúdo.",
           }],
         },
@@ -33,7 +34,7 @@ export default tseslint.config(
         "error",
         {
           patterns: [{
-            regex: "^(?!\\.\\.?/[\\w-]+(?:\\.[\\w-]+)*$|\\.\\./\\.\\./content/(balance|map|catalog|events|jobs|save|scoring|roles|pets|sabotage|newspaper|turns|names|online)\\.json$)",
+            regex: "^(?!\\.\\.?/[\\w-]+(?:\\.[\\w-]+)*$|\\.\\./\\.\\./content/(balance|map|catalog|events|jobs|save|scoring|roles|pets|sabotage|newspaper|turns|names|online|portraits)\\.json$)",
             message: "rules/online/ só pode importar módulos dele mesmo, de rules/ e JSONs de conteúdo.",
           }],
         },

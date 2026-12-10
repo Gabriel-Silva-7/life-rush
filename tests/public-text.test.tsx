@@ -79,7 +79,7 @@ describe("eventos da semana", () => {
 
 describe("roupa fora da interface", () => {
   it("o resumo da semana não lista a roupa", () => {
-    const report = { mealsMissing: 0, hungerHealth: 0, hungerStress: 0, leisureHappiness: 0, stressHealth: 0, stressHappiness: 0, burnout: false, clothesWear: -4, wearHealth: -5, wearHappiness: -8, cityStress: 2, rentPaid: 0, rentLate: false, rentFine: 0, rentToDebt: 0, evictionNotice: false, evicted: false, homelessNow: false, homelessHealth: 0, interestFrozen: false, interest: 0, passWeeksLeft: 0, passExpired: false, sleepExpired: false, hospital: false, hospitalCost: 0, nextHours: 60 };
+    const report = { restStress: 0, mealsMissing: 0, hungerHealth: 0, hungerStress: 0, leisureHappiness: 0, stressHealth: 0, stressHappiness: 0, burnout: false, clothesWear: -4, wearHealth: -5, wearHappiness: -8, cityStress: 2, rentPaid: 0, rentLate: false, rentFine: 0, rentToDebt: 0, evictionNotice: false, evicted: false, homelessNow: false, homelessHealth: 0, interestFrozen: false, interest: 0, passWeeksLeft: 0, passExpired: false, sleepExpired: false, hospital: false, hospitalCost: 0, nextHours: 60 };
     const text = maintenanceLines(report).join("\n");
     expect(text).not.toMatch(/roupa/i);
     expect(text).toContain("Desgaste: Saúde −5, Felicidade −8.");

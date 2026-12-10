@@ -8,7 +8,7 @@ import { App } from "../src/App";
 import { createAccountController } from "../viewkit/account";
 import type { AccountController } from "../viewkit/account";
 import { FakeServer, settle, Store } from "./account-doubles";
-import { chooseFirstRole, closeRentNotice, skipLastChance } from "./ui";
+import { chooseFirstRole, closeRentNotice, skipLastChance, weekLeft } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -27,7 +27,7 @@ function open(server: FakeServer, options: { accounts?: boolean; storage?: Store
 
 const click = (user: UserEvent, name: string | RegExp) => user.click(screen.getByRole("button", { name }));
 const hud = () => document.querySelector("dl")?.textContent ?? "";
-const hours = () => [...document.querySelectorAll("dt")].find((dt) => dt.textContent === "Horas restantes")?.nextElementSibling?.textContent;
+const hours = () => weekLeft();
 
 /** Um passo da partida pela interface: papel, aviso, evento, resumo ou “Encerrar semana” (o que estiver na frente). */
 async function stepUI(user: UserEvent): Promise<"end" | "ok"> {
@@ -139,7 +139,7 @@ describe("API fora do ar", () => {
     expect(screen.queryByLabelText("E-mail")).toBeNull();
     await click(user, "Fechar");
     await click(user, "Começar a partida");
-    expect(hours()).toBe("60 h");
+    expect(hours()).toBe("30 h");
     for (let i = 0; i < 4; i++) await stepUI(user);
     expect(hud()).toContain("Semana");
     expect(document.querySelector(".ac-toasts")!.textContent).toBe("");

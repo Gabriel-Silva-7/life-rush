@@ -1,5 +1,5 @@
 import type { ActionPreview as ActionPreviewData, GameView, Offer } from "../../rules";
-import { clockPreview, effectItems, extraItems, previewHoursText, previewMoneyText, requirementText } from "../../viewkit/actionPreview";
+import { clockPreview, effectItems, extraItems, previewHoursText, previewMoneyText, requirementText, visibleBlocker, visibleRequirements } from "../../viewkit/actionPreview";
 import type { LabelResolver } from "../../viewkit/describe";
 import { WeekClock } from "./WeekClock";
 
@@ -15,26 +15,25 @@ export interface ActionPreviewProps {
 }
 
 /**
- * Prévia de uma ação (lugar, vaga, compra ou curso): horas no relógio da semana (caminhada + ação), dinheiro, efeitos com
- * seta e número, e os requisitos com ✅ ou ❌ e o texto do que falta. Só lê: nunca muda o jogo.
+ * Prévia de uma ação (lugar, vaga, compra ou curso): o trecho dela na barra da semana (sem número de horas), dinheiro,
+ * efeitos com seta e número, e os requisitos com ✅ ou ❌ e o texto do que falta. O tempo nunca vira requisito à vista:
+ * o jogador descobre o limite tentando. Só lê: nunca muda o jogo.
  */
 export function ActionPreview({ preview, offer, state, label, id, labelOf }: ActionPreviewProps) {
   const effects = effectItems(preview);
   const extras = extraItems(preview);
   const clock = clockPreview(preview, state.hours, label);
+  const requirements = visibleRequirements(preview);
   const titleId = id ? `${id}-title` : undefined;
   return (
-    <section className="ap" id={id} aria-labelledby={titleId} aria-label={titleId ? undefined : `Prévia: ${label}`} data-blocked={preview.blocker?.reason}>
+    <section className="ap" id={id} aria-labelledby={titleId} aria-label={titleId ? undefined : `Prévia: ${label}`} data-blocked={visibleBlocker(preview)?.reason}>
       <h5 className="ap-title" id={titleId}>Prévia: {label}</h5>
       <div className="ap-cost">
-        <WeekClock left={state.hours} preview={clock} showNumber={false} />
+        <WeekClock left={state.hours} player={state.player} preview={clock} />
         <dl className="ap-numbers">
           <div className="ap-time">
             <dt>Tempo</dt>
-            <dd>
-              {previewHoursText(preview)}
-              <small> · restam {state.hours} h</small>
-            </dd>
+            <dd>{previewHoursText(preview)}</dd>
           </div>
           <div className="ap-money" data-sign={preview.money.max > 0 ? "plus" : preview.money.min < 0 ? "minus" : "zero"}>
             <dt>Dinheiro</dt>
@@ -55,9 +54,9 @@ export function ActionPreview({ preview, offer, state, label, id, labelOf }: Act
           ))}
         </ul>
       )}
-      {preview.requirements.length > 0 && (
+      {requirements.length > 0 && (
         <ul className="ap-reqs" aria-label="Requisitos">
-          {preview.requirements.map((item, index) => (
+          {requirements.map((item, index) => (
             <li key={`${item.id}-${index}`} className="ap-req" data-ok={item.ok ? "true" : "false"} data-req={item.id}>
               <span className="ap-req-mark" aria-hidden="true">{item.ok ? "✅" : "❌"}</span>
               {item.ok && <span className="sr-only">Cumprido: </span>}

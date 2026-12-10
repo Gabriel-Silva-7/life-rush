@@ -3,7 +3,7 @@ import balance from "../content/balance.json";
 import catalog from "../content/catalog.json";
 import eventsData from "../content/events.json";
 import map from "../content/map.json";
-import { newGame, step } from "../rules";
+import { newGame, step, stepRaw } from "../rules";
 import type { Action, GameState } from "../rules";
 import { drawEvent } from "../rules/events";
 import { drawNews } from "../rules/news";
@@ -39,7 +39,7 @@ describe("partida solo: estado inicial", () => {
       ["Bot Estudo", "bot", "bot_estudo"],
     ]);
     for (const player of start.players) {
-      expect(player).toMatchObject({ placeId: "home", hours: 60, hospitalCount: 0, burnoutNext: false, eliminated: false, cash: balance.start.cash, bank: 0, debt: 0 });
+      expect(player).toMatchObject({ placeId: "home", hours: balance.hoursPerWeek, hospitalCount: 0, burnoutNext: false, eliminated: false, cash: balance.start.cash, bank: 0, debt: 0 });
       expect(player.housing).toEqual({ tier: "couch", rentDueIn: 4, rentPaid: false, rentLast: null, rentNotice: false, rentArrears: 0, evictionNotice: 0, evicted: false, homeless: false, evictionCard: false });
       expect(player.objective.revealed).toBe(false);
       expect(eventsData.events.map((e) => e.id)).toContain(player.pendingEvent);
@@ -87,22 +87,24 @@ describe("partida solo: estado inicial", () => {
 });
 
 describe("Walk: tarifa do mapa e recusas idempotentes", () => {
-  it("cobra 1 + |zonaA − zonaB| e mais 1 h na chuva", () => {
+  it("cobra 1 + floor(|zonaA − zonaB| ÷ 2) e mais 1 h na chuva", () => {
     const start = fresh(1);
-    expect(me(step(start, { type: "Walk", to: "universidade" }).state)).toMatchObject({ placeId: "universidade", hours: 57 });
-    expect(me(step(start, { type: "Walk", to: "agencia" }).state).hours).toBe(58);
+    const H = balance.hoursPerWeek;
+    expect(me(step(start, { type: "Walk", to: "universidade" }).state)).toMatchObject({ placeId: "universidade", hours: H - 2 });
+    expect(me(step(start, { type: "Walk", to: "agencia" }).state).hours).toBe(H - 1);
     const rain = { ...start, weather: "rain" as const };
-    expect(me(step(rain, { type: "Walk", to: "universidade" }).state).hours).toBe(56);
-    expect(step(rain, { type: "Walk", to: "agencia" }).events).toEqual([{ type: "Walked", player: 0, from: "home", to: "agencia", hours: 3 }]);
+    expect(me(step(rain, { type: "Walk", to: "universidade" }).state).hours).toBe(H - 3);
+    expect(step(rain, { type: "Walk", to: "agencia" }).events).toEqual([{ type: "Walked", player: 0, from: "home", to: "agencia", hours: 2 }]);
     expect(start.players[0].placeId).toBe("home"); // entrada intacta
   });
 
   it("aceita o custo exato e recusa o caro demais devolvendo o mesmo objeto de estado", () => {
-    const state = at(fresh(1), "home", {}, 2);
+    const state = at(fresh(1), "home", {}, 1);
     const rejected = step(state, { type: "Walk", to: "universidade" });
     expect(rejected.state).toBe(state);
     expect(rejected.events).toEqual([{ type: "WalkRejected", player: 0, to: "universidade", reason: "insufficient_hours" }]);
-    expect(me(step(state, { type: "Walk", to: "agencia" }).state)).toMatchObject({ placeId: "agencia", hours: 0 });
+    // só o custo (sem o encerramento automático da semana, que tem teste próprio)
+    expect(me(stepRaw(state, { type: "Walk", to: "agencia" }).state)).toMatchObject({ placeId: "agencia", hours: 0 });
   });
 
   it("recusa destino inexistente e a posição atual sem mudar o estado, e repetir a recusa dá o mesmo resultado", () => {
@@ -154,7 +156,7 @@ describe("turno ativo e evento pendente", () => {
       expect(result.events[0]).toMatchObject({ reason: "event_pending" });
     }
     const chosen = step(state, { type: "ChooseEvent", eventId: "convite_festa", optionIndex: 1 });
-    expect(me(chosen.state)).toMatchObject({ pendingEvent: null, stress: 22, hours: 60 });
+    expect(me(chosen.state)).toMatchObject({ pendingEvent: null, stress: 22, hours: balance.hoursPerWeek });
     const again = step(chosen.state, { type: "ChooseEvent", eventId: "convite_festa", optionIndex: 1 });
     expect(again.state).toBe(chosen.state);
     expect(again.events[0]).toMatchObject({ type: "EventRejected", reason: "no_event" });
@@ -176,7 +178,7 @@ describe("turno ativo e evento pendente", () => {
     expect(closed.state).toMatchObject({ week: 2, turn: 1, order: [1, 2, 3, 0], phase: "playing" });
     expect(closed.events.map((e) => e.type)).toEqual(["TurnEnded", "WeekEnded", "WeekStarted"]);
     for (const player of closed.state.players) {
-      expect(player.hours).toBe(60);
+      expect(player.hours).toBe(balance.hoursPerWeek);
       expect(player.pendingEvent).not.toBeNull();
     }
   });
@@ -223,10 +225,10 @@ describe("determinismo", () => {
   });
 });
 
-describe("hours 60 por padrão (balance.json)", () => {
-  it("hoursPerWeek é 60 e toda semana normal reabre com 60 h", () => {
-    expect(balance.hoursPerWeek).toBe(60);
+describe("horas da semana: um parâmetro só (balance.json › hoursPerWeek)", () => {
+  it("hoursPerWeek é 30 (reescala de 08/12) e toda semana normal reabre com ele", () => {
+    expect(balance.hoursPerWeek).toBe(30);
     const closed = endTurns(fresh(1), 4);
-    expect(closed.players.map((p) => p.hours)).toEqual([60, 60, 60, 60]);
+    expect(closed.players.map((p) => p.hours)).toEqual([30, 30, 30, 30]);
   });
 });

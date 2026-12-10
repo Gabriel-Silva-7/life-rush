@@ -6,7 +6,8 @@ import { maintain } from "../rules/week";
 import { fresh, housing, me, patch } from "./helpers";
 
 const end = balance.weekEnd;
-const base = (fields: Partial<PlayerState> = {}): PlayerState => ({ ...me(fresh(1), 0), mealsThisWeek: 3, leisureThisWeek: 1, ...fields });
+// Sem horas sobrando: o descanso das horas que sobram tem teste próprio.
+const base = (fields: Partial<PlayerState> = {}): PlayerState => ({ ...me(fresh(1), 0), mealsThisWeek: 3, leisureThisWeek: 1, hours: 0, ...fields });
 
 /** Fecha a semana: todos encerram o turno (os eventos pendentes são zerados antes). */
 function closeWeekOf(state: GameState): { state: GameState; events: GameEvent[] } {
@@ -24,7 +25,7 @@ function closeWeekOf(state: GameState): { state: GameState; events: GameEvent[] 
 describe("fim de semana (maintain): ordem fome → lazer → estresse → desgaste → aluguel → hospital", () => {
   it("semana tranquila só gasta o desgaste e conta o aluguel regressivo", () => {
     const { player, report } = maintain(base());
-    expect(report).toMatchObject({ mealsMissing: 0, hungerHealth: 0, leisureHappiness: 0, stressHealth: 0, burnout: false, rentPaid: 0, hospital: false, nextHours: 60 });
+    expect(report).toMatchObject({ mealsMissing: 0, hungerHealth: 0, leisureHappiness: 0, stressHealth: 0, burnout: false, rentPaid: 0, hospital: false, nextHours: balance.hoursPerWeek });
     expect(report).toMatchObject({ wearHealth: -5, wearHappiness: -8, clothesWear: -end.clothesWear });
     expect(player).toMatchObject({ health: 65, happiness: 52, stress: 20 + end.cityStress, clothes: 80 - end.clothesWear, debt: 0 });
     expect(player.housing.rentDueIn).toBe(3);
@@ -44,14 +45,14 @@ describe("fim de semana (maintain): ordem fome → lazer → estresse → desgas
     expect(player.happiness).toBe(47);
   });
 
-  it("estresse alto cobra saúde e felicidade; no teto vem o esgotamento (48 h) e o alívio parcial", () => {
+  it("estresse alto cobra saúde e felicidade; no teto vem o esgotamento (semana curta) e o alívio parcial", () => {
     const high = maintain(base({ stress: end.stressHigh }));
     expect(high.report).toMatchObject({ stressHealth: -end.stressHighHealth, stressHappiness: -end.stressHighHappiness, burnout: false });
     expect(high.player.burnoutNext).toBe(false);
     const burned = maintain(base({ stress: end.burnoutAtStress }));
     expect(burned.report).toMatchObject({ burnout: true, nextHours: balance.hours.burnoutNext });
     expect(burned.player).toMatchObject({ burnoutNext: true, stress: end.stressAfterBurnout + end.cityStress });
-    expect(balance.hours.burnoutNext).toBe(48);
+    expect(balance.hours.burnoutNext).toBe(24);
   });
 
   it.each([[95, 90, -11, -6], [60, 60, -8, -5]])("desgasta F %i e S %i proporcionalmente", (happiness, health, wearHappiness, wearHealth) => {
@@ -111,31 +112,31 @@ describe("fim de semana (maintain): ordem fome → lazer → estresse → desgas
     expect(maintain(base({ housing: housing("cheap", 1), cash: 0 })).report.interest).toBe(0);
   });
 
-  it("hospital (saúde esgotada, depois da fome): 30 h na semana seguinte, custo, saúde parcial e contagem", () => {
+  it("hospital (saúde esgotada, depois da fome): semana seguinte curta, custo, saúde parcial e contagem", () => {
     const { player, report } = maintain(base({ mealsThisWeek: 0, health: 10, cash: 200 }));
-    expect(report).toMatchObject({ hospital: true, hospitalCost: end.hospitalCost, nextHours: 30 });
+    expect(report).toMatchObject({ hospital: true, hospitalCost: end.hospitalCost, nextHours: balance.hours.hospitalNext });
     expect(player).toMatchObject({ health: end.hospitalRestoredHealth, cash: 200 - end.hospitalCost, hospitalCount: 1, hospitalNext: true });
     // a internação também sai do banco primeiro
     expect(maintain(base({ mealsThisWeek: 0, health: 10, cash: 5, bank: 100 })).player).toMatchObject({ cash: 5, bank: 100 - end.hospitalCost, debt: 0 });
-    expect(balance.hours.hospitalNext).toBe(30);
+    expect(balance.hours.hospitalNext).toBe(15);
     // As flags da semana anterior são consumidas; hospital ganha de esgotamento nas horas.
     const both = maintain(base({ stress: 100, health: 0, mealsThisWeek: 3, burnoutNext: true, hospitalNext: true }));
-    expect(both.report.nextHours).toBe(30);
+    expect(both.report.nextHours).toBe(balance.hours.hospitalNext);
     expect(both.player.hospitalCount).toBe(1);
   });
 });
 
 describe("fechamento da semana", () => {
-  it("gera o resumo público, zera contadores, repõe horas (48/30 conforme o caso) e abre a semana seguinte", () => {
+  it("gera o resumo público, zera contadores, repõe horas (esgotamento e hospital conforme o caso) e abre a semana seguinte", () => {
     let state = fresh(2);
-    state = patch(state, { mealsThisWeek: 3, leisureThisWeek: 1, stress: 100 }, 0);
+    state = patch(state, { mealsThisWeek: 3, leisureThisWeek: 1, stress: 100, hours: 0 }, 0);
     state = patch(state, { mealsThisWeek: 0, health: 4 }, 1);
     const closed = closeWeekOf(state);
     const ended = closed.events.find((e) => e.type === "WeekEnded");
     expect(ended?.type === "WeekEnded" && ended.summary.week).toBe(1);
     expect(closed.state.lastSummary?.players).toHaveLength(4);
     expect(closed.state.week).toBe(2);
-    expect(closed.state.players.map((p) => p.hours)).toEqual([48, 30, 60, 60]);
+    expect(closed.state.players.map((p) => p.hours)).toEqual([balance.hours.burnoutNext, balance.hours.hospitalNext, balance.hoursPerWeek, balance.hoursPerWeek]);
     expect(closed.state.players.map((p) => p.mealsThisWeek)).toEqual([0, 0, 0, 0]);
     expect(closed.state.lastSummary?.players[0].maintenance.burnout).toBe(true);
     expect(closed.state.lastSummary?.players[1].maintenance.hospital).toBe(true);
@@ -143,12 +144,12 @@ describe("fechamento da semana", () => {
   });
 
   it("a flag de esgotamento dura a semana afetada e some na seguinte se o estresse baixar", () => {
-    let state = patch(fresh(2), { stress: 100, mealsThisWeek: 3, leisureThisWeek: 1 }, 0);
+    let state = patch(fresh(2), { stress: 100, mealsThisWeek: 3, leisureThisWeek: 1, hours: 0 }, 0);
     state = closeWeekOf(state).state;
-    expect(me(state, 0)).toMatchObject({ burnoutNext: true, hours: 48 });
+    expect(me(state, 0)).toMatchObject({ burnoutNext: true, hours: balance.hours.burnoutNext });
     state = patch(state, { mealsThisWeek: 3, leisureThisWeek: 1, stress: 60 }, 0);
     state = closeWeekOf(state).state;
-    expect(me(state, 0)).toMatchObject({ burnoutNext: false, hours: 60 });
+    expect(me(state, 0)).toMatchObject({ burnoutNext: false, hours: balance.hoursPerWeek });
   });
 });
 

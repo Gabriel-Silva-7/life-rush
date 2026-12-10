@@ -10,7 +10,7 @@ import type { GameState, PlayerState } from "../rules";
 import { pendingItems } from "../viewkit/hudCorners";
 import { TownHud } from "../views/town/TownHud";
 import { at, fresh, housing, patch, withChosenRoles } from "./helpers";
-import { endWeek } from "./ui";
+import { endWeek, weekLeft } from "./ui";
 
 afterEach(cleanup);
 vi.setConfig({ testTimeout: 30_000 });
@@ -113,8 +113,9 @@ describe("HUD da cidade: efeitos ativos", () => {
       expect(item.querySelector("span:not(.sr-only)")?.textContent).toBe(names[index]);
       expect(item.getAttribute("title")).toBe(item.querySelector(".sr-only")?.textContent?.replace(/^\. /, ""));
     });
-    expect(items[0].textContent).toContain("30 h");
-    expect(items[1].textContent).toContain("48 h");
+    expect(items[0].textContent).toContain("esta semana é mais curta");
+    expect(items[1].textContent).toContain("esta semana é mais curta");
+    expect(items[0].textContent).not.toMatch(/\d h\b/);
     expect(status.textContent).not.toMatch(/roupa/i);
   });
 });
@@ -154,7 +155,7 @@ describe("barra de baixo e mapa", () => {
     for (const name of ["Local", "Destinos", "Placar"]) expect(texts).toContain(name);
     const end = document.querySelector(".town-end-dock .end-week-button")!;
     expect(end.querySelector("strong")?.textContent).toBe("Encerrar semana");
-    expect(end.querySelector("small")?.textContent).toMatch(/h sobrando$/);
+    expect(end.querySelector("small")?.textContent).toMatch(/tempo sobrando$/);
   });
 
   it("cada destino tem um pino da categoria com nome e categoria no rótulo; o nome só aparece no pino ativo", async () => {
@@ -208,7 +209,7 @@ describe("HUD da cidade: aluguel", () => {
     await user.click(within(card).getByRole("button", { name: "Entendi" }));
     expect(screen.queryByRole("dialog", { name: "Aluguel vence esta semana" })).toBeNull();
     expect(document.querySelector(".ts-rent-seal")?.textContent).toBe("VENCE");
-    expect(screen.getByLabelText("Horas restantes").textContent).toBe("60 h");
+    expect(weekLeft()).toBe("30 h");
   });
 });
 

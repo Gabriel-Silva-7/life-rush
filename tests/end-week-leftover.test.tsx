@@ -12,7 +12,7 @@ import { createSaveStore, SAVE_STORAGE_KEY } from "../viewkit/save";
 import { MemoryStorage } from "./audio-doubles";
 import { withChosenRoles } from "./helpers";
 import { fresh, patch } from "./helpers";
-import { acceptPass, chooseFirstEvent } from "./ui";
+import { acceptPass, chooseFirstEvent, weekLeft } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -27,7 +27,7 @@ const meals = balance.weekEnd.mealsRequired;
 const dialogName = /Antes de encerrar a semana/;
 const weekButton = () => screen.getByRole("button", { name: "Encerrar semana" });
 const todo = () => document.getElementById("end-week-todo")?.textContent ?? "";
-const hoursLeft = () => screen.getByLabelText("Horas restantes").textContent;
+const hoursLeft = () => weekLeft();
 /** Semana alimentada e com lazer: o único motivo para o aviso abrir é a pergunta das horas. */
 const fed = (state: GameState, index = state.turn) => patch(state, { mealsThisWeek: meals, leisureThisWeek: 1 }, index);
 const skipBox = () => screen.queryByRole("checkbox", { name: "Não perguntar de novo" });
@@ -48,14 +48,14 @@ describe("botão Encerrar semana com o resumo do que falta", () => {
     const user = userEvent.setup();
     render(<App search="" seed={1} animate={false} initialState={patch(fresh(1), { mealsThisWeek: meals - 1, leisureThisWeek: 0 })} />);
     expect(weekButton().getAttribute("aria-describedby")).toBe("end-week-todo");
-    expect(todo()).toBe("falta 1 refeição, sem lazer, 60 h sobrando");
+    expect(todo()).toBe("falta 1 refeição, sem lazer, tempo sobrando");
 
     await rest(user);
     // O menu do lugar segue aberto: o botão está no rodapé dele, com o resumo já atualizado.
     const menu = screen.getByRole("dialog", { name: /Apartamento|Casa/ });
     expect(within(menu).getByRole("button", { name: "Encerrar semana" })).toBeTruthy();
-    expect(todo()).toBe("falta 1 refeição, sem lazer, 56 h sobrando");
-    expect(hoursLeft()).toBe("56 h");
+    expect(todo()).toBe("falta 1 refeição, sem lazer, tempo sobrando");
+    expect(hoursLeft()).toBe("28 h");
     expect(screen.queryByRole("dialog", { name: /Resumo da semana/ })).toBeNull();
 
     await user.click(within(menu).getByRole("button", { name: "Voltar ao mapa" }));
@@ -67,10 +67,10 @@ describe("botão Encerrar semana com o resumo do que falta", () => {
     expect(todo()).toBe("tudo em dia");
     cleanup();
     render(<App search="?view=null" seed={1} animate={false} initialState={fed(fresh(1))} />);
-    expect(todo()).toBe("60 h sobrando");
+    expect(todo()).toBe("tempo sobrando");
     cleanup();
     render(<App search="?view=a" seed={1} animate={false} initialState={fed(fresh(1))} />);
-    expect(todo()).toBe("60 h sobrando");
+    expect(todo()).toBe("tempo sobrando");
   });
 });
 
@@ -81,14 +81,14 @@ describe("pergunta das horas sobrando (solo)", () => {
     await rest(user);
     await user.click(screen.getByRole("button", { name: "Encerrar semana" }));
     const dialog = screen.getByRole("dialog", { name: dialogName });
-    expect(within(dialog).getByText("Sobraram 56 h.")).toBeTruthy();
+    expect(within(dialog).getByText("Ainda sobra tempo nesta semana: o que sobrar vira descanso.")).toBeTruthy();
     expect(within(dialog).getByText("Encerrar mesmo assim?")).toBeTruthy();
     expect(within(dialog).getByRole("checkbox", { name: "Não perguntar de novo" })).toBeTruthy();
     expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Voltar e planejar" }));
 
     await user.click(within(dialog).getByRole("button", { name: "Voltar e planejar" }));
     expect(screen.queryByRole("dialog", { name: dialogName })).toBeNull();
-    expect(hoursLeft()).toBe("56 h");
+    expect(hoursLeft()).toBe("28 h");
 
     // Uma vez por semana: o segundo clique encerra direto (refeição e lazer em dia).
     await user.click(weekButton());
@@ -112,7 +112,7 @@ describe("pergunta das horas sobrando (solo)", () => {
     await nextWeek(user);
     await user.click(weekButton());
     const dialog = screen.getByRole("dialog", { name: dialogName });
-    expect(within(dialog).getByText(/^Sobraram \d+ h\.$/)).toBeTruthy();
+    expect(within(dialog).getByText(/^Ainda sobra tempo nesta semana: o que sobrar vira descanso\.$/)).toBeTruthy();
     expect(skipBox()).toBeTruthy();
   });
 
@@ -182,7 +182,7 @@ describe("hot-seat com 2 humanos: a preferência é de cada um", () => {
   const seats = seatsOfKinds(["human", "bot", "human", "bot"]);
   const open = (): GameState => {
     const game = withChosenRoles(newGame(5, seats));
-    return { ...game, weather: "normal", players: game.players.map((player) => ({ ...player, pendingEvent: null, hours: 60, mealsThisWeek: meals, leisureThisWeek: 1 })) };
+    return { ...game, weather: "normal", players: game.players.map((player) => ({ ...player, pendingEvent: null, hours: 30, mealsThisWeek: meals, leisureThisWeek: 1 })) };
   };
   const confirmLeftover = (user: UserEvent) => user.click(screen.getByRole("button", { name: "Encerrar mesmo assim" }));
 
@@ -192,14 +192,14 @@ describe("hot-seat com 2 humanos: a preferência é de cada um", () => {
 
     // Semana 1, Jogador 1: pergunta, marca “não perguntar de novo” e encerra.
     await user.click(weekButton());
-    expect(within(screen.getByRole("dialog", { name: dialogName })).getByText("Sobraram 60 h.")).toBeTruthy();
+    expect(within(screen.getByRole("dialog", { name: dialogName })).getByText("Ainda sobra tempo nesta semana: o que sobrar vira descanso.")).toBeTruthy();
     await user.click(skipBox()!);
     await confirmLeftover(user);
 
     // Jogador 3 tem a própria pergunta.
     await acceptPass(user, "Jogador 3");
     await user.click(weekButton());
-    expect(within(screen.getByRole("dialog", { name: dialogName })).getByText("Sobraram 60 h.")).toBeTruthy();
+    expect(within(screen.getByRole("dialog", { name: dialogName })).getByText("Ainda sobra tempo nesta semana: o que sobrar vira descanso.")).toBeTruthy();
     expect(skipBox()?.matches(":checked")).toBe(false);
     await confirmLeftover(user);
 
@@ -209,7 +209,7 @@ describe("hot-seat com 2 humanos: a preferência é de cada um", () => {
     expect(screen.queryByRole("dialog", { name: /Passe o aparelho/ })).toBeNull();
     await chooseFirstEvent(user);
     await user.click(weekButton());
-    expect(within(screen.getByRole("dialog", { name: dialogName })).getByText(/^Sobraram \d+ h\.$/)).toBeTruthy();
+    expect(within(screen.getByRole("dialog", { name: dialogName })).getByText(/^Ainda sobra tempo nesta semana: o que sobrar vira descanso\.$/)).toBeTruthy();
     expect(skipBox()).toBeTruthy();
     await confirmLeftover(user);
 

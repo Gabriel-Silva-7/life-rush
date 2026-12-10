@@ -131,7 +131,7 @@ export function renderSabotage(analysis: SabotageAnalysis, baseline?: SabotageAn
   const lines = [
     "## Sabotagem",
     "",
-    `Regras de content/sabotage.json (versão ${sabotageData.version}); limite do líder isolado: imune depois de ${sabotageData.limits.leader.maxStreak} semana(s) seguidas como alvo. Perda por sabotagem de um jogador = ($ perdido ÷ 20 + horas perdidas ÷ 2 + Estresse extra ÷ 2) ÷ pontuação final. Eficiência = soma dessa perda (em pontos) ÷ ($ gasto em pegadinhas ÷ 20). O líder da semana 6 é o 1º do placar logo depois da virada da semana 6.`,
+    `Regras de content/sabotage.json (versão ${sabotageData.version}); limite do líder isolado: imune depois de ${sabotageData.limits.leader.maxStreak} semana(s) seguidas como alvo. Perda por sabotagem de um jogador = ($ perdido ÷ 20 + horas perdidas × 1 + Estresse extra ÷ 2) ÷ pontuação final. Eficiência = soma dessa perda (em pontos) ÷ ($ gasto em pegadinhas ÷ 20). O líder da semana 6 é o 1º do placar logo depois da virada da semana 6.`,
     "",
     `${analysis.games} partidas, ${analysis.purchases} pegadinhas compradas (${analysis.senders} de ${analysis.players} jogadores mandaram ao menos uma), ${analysis.blocked} bloqueadas pelo seguro. Gasto total $${analysis.spent}; perda total ${num(analysis.lostPoints, 1)} pontos.`,
     "",

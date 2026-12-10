@@ -98,7 +98,7 @@ describe("bairro 3D de exemplo (vista C)", () => {
     const home = places.find((p) => p.id === "home")!;
     const agencia = places.find((p) => p.id === "agencia")!;
     const uni = places.find((p) => p.id === "universidade")!;
-    expect([walkCost(home, agencia), walkCost(home, uni), walkCost(agencia, uni)]).toEqual([2, 3, 2]);
+    expect([walkCost(home, agencia), walkCost(home, uni), walkCost(agencia, uni)]).toEqual([1, 2, 1]);
     expect(cityWalkDurationMs("home", "agencia")).toBeGreaterThan(3000);
     expect(walkDurationFor("c", "home", "agencia")).toBe(cityWalkDurationMs("home", "agencia"));
     expect(walkDurationFor("a", "home", "agencia")).toBe(2000);

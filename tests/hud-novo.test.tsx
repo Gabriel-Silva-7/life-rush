@@ -38,8 +38,8 @@ describe("pendências da semana (pílulas)", () => {
     expect(tip.textContent).toContain("−Saúde, +Estresse");
     expect(tip.textContent).toContain("−Felicidade");
     expect(tip.textContent).toContain("Você pode encerrar mesmo assim.");
-    expect(screen.getByLabelText("Horas restantes")).toBeTruthy();
-    expect(document.querySelector(".hud-week")?.textContent).toContain("de 12 · 60 h sobrando");
+    expect(screen.getByLabelText("Tempo da semana")).toBeTruthy();
+    expect(document.querySelector(".hud-week")?.textContent).toContain("de 12");
   });
 
   it("sem pendência, sem pílula e sem número no botão", () => {

@@ -14,7 +14,7 @@ import type { SaveStore } from "../viewkit/save";
 import { createSoundEngine, SOUND_STORAGE_KEY, SoundProvider } from "../viewkit/sound";
 import { makeEnv, MemoryStorage } from "./audio-doubles";
 import { withLegacyMoney } from "./helpers";
-import { endWeek } from "./ui";
+import { endWeek, weekLeft } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -65,7 +65,7 @@ const setHumans = async (user: UserEvent, humans: readonly number[]) => {
 };
 const hud = () => document.querySelector("dl")?.textContent ?? "";
 /** Horas do HUD da vista Null (`undefined` se não há HUD na tela). */
-const hours = () => [...document.querySelectorAll("dt")].find((dt) => dt.textContent === "Horas restantes")?.nextElementSibling?.textContent;
+const hours = () => weekLeft();
 
 /** Um clique da interface, decidido só pelo que está na tela (por isso igual com ou sem recarga no meio). */
 async function stepUI(user: UserEvent): Promise<"end" | "ok"> {
@@ -78,7 +78,7 @@ async function stepUI(user: UserEvent): Promise<"end" | "ok"> {
   else if (document.querySelector(".fl-choice:not([aria-disabled='true'])")) await user.click(document.querySelector(".fl-choice:not([aria-disabled='true'])")!);
   else {
     const walk = screen.queryByRole("button", { name: /Universidade/ });
-    if (hours() === "60 h" && walk && !walk.hasAttribute("disabled")) await user.click(walk);
+    if (hours() === "30 h" && walk && !walk.hasAttribute("disabled")) await user.click(walk);
     else await endWeek(user);
   }
   return "ok";

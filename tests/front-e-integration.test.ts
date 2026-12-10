@@ -83,7 +83,7 @@ describe("prévia universal das ações de pets e pegadinhas", () => {
 
   it("cuidar: a ração do pet como preço e os motivos (sem pet, já cuidado, fora de casa)", () => {
     const home = at({ ...fresh(), week: 4 }, "home", { cash: 100, pet: cat });
-    expect(sameAsRules(home, "home", "care_pet")).toMatchObject({ price: 12, actionHours: 1, blocker: null });
+    expect(sameAsRules(home, "home", "care_pet")).toMatchObject({ price: 6, actionHours: 1, blocker: null });
     expect(sameAsRules(patch(home, { pet: { ...cat, id: null } }), "home", "care_pet").blocker?.reason).toBe("no_pet");
     expect(sameAsRules(patch(home, { pet: { ...cat, cared: true } }), "home", "care_pet").blocker?.reason).toBe("pet_cared");
     expect(sameAsRules(at(home, "parque"), "parque", "care_pet").blocker?.reason).toBe("not_resident");

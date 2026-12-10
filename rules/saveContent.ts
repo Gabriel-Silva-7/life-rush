@@ -4,10 +4,11 @@ import map from "../content/map.json";
 import saveData from "../content/save.json";
 import { equipmentIds, sleepLevels } from "./catalog";
 import { clampCash, places } from "./core";
-import { eventById, eventsVersion, isOncePerGame, recentEventLimit } from "./events";
+import { eventById, eventHoursGain, eventsVersion, isOncePerGame, recentEventLimit } from "./events";
 import { jobById, jobsVersion } from "./jobs";
 import { headlineById } from "./news";
 import { objectiveIds } from "./objectives";
+import { isPortraitId } from "./portraits";
 import { isTurnOrder } from "./turnOrder";
 import { petById, petMoodMax, petPointsMax } from "./pets";
 import { roleById, roleOfferSize } from "./roles";
@@ -79,7 +80,7 @@ const limits = balance.limits;
 const statKeys = ["money", "health", "education", "happiness", "stress"] as const;
 /** Campos do relatório de manutenção que a tela do resumo lê (número ou verdadeiro/falso). */
 const maintenanceKeys = [
-  "mealsMissing", "hungerHealth", "hungerStress", "leisureHappiness", "stressHealth", "stressHappiness", "burnout", "clothesWear", "wearHealth", "wearHappiness", "cityStress",
+  "restStress", "mealsMissing", "hungerHealth", "hungerStress", "leisureHappiness", "stressHealth", "stressHappiness", "burnout", "clothesWear", "wearHealth", "wearHappiness", "cityStress",
   "rentPaid", "rentLate", "rentFine", "rentToDebt", "evictionNotice", "evicted", "homelessNow", "homelessHealth", "interestFrozen", "interest", "passWeeksLeft", "passExpired", "sleepExpired", "hospital", "hospitalCost", "nextHours",
 ] as const;
 const tiers = Object.keys(balance.rent.byTier);
@@ -130,6 +131,7 @@ export function inspectSession(session: Rec): SaveProblem[] {
       if (!rec(player)) return bad("format", at);
       const seat = seats[slot];
       if (player.name !== seat.name || player.kind !== seat.kind || player.profile !== seat.profile) bad("format", `${at}.seat`);
+      if (!isPortraitId(player.portraitId)) bad("format", `${at}.portraitId`);
       for (const key of ["hours", "mealsThisWeek", "leisureThisWeek", "hospitalCount", "renegotiations", "interestFreeWeeks", "gigsThisWeek", "rentOnTime"] as const) if (!isInt(player[key])) bad("format", `${at}.${key}`);
       for (const key of ["clothes", "fridge"] as const) if (!isNum(player[key])) bad("format", `${at}.${key}`);
       for (const key of ["burnoutNext", "hospitalNext", "eliminated", "bankVisitPaid"] as const) if (!isBool(player[key])) bad("format", `${at}.${key}`);
@@ -142,10 +144,11 @@ export function inspectSession(session: Rec): SaveProblem[] {
         else if (!within(player[key], range.min, range.max)) bad("range", `${at}.${key}`);
       }
       stats(player.weekStart, `${at}.weekStart`);
-      if (isInt(player.hours) && !within(player.hours, 0, balance.hoursPerWeek)) bad("range", `${at}.hours`);
+      if (isInt(player.hours) && !within(player.hours, 0, weekHoursMax + eventHoursGain)) bad("range", `${at}.hours`);
       if (isNum(player.clothes) && !within(player.clothes, limits.clothes.min, limits.clothes.max)) bad("range", `${at}.clothes`);
       if (isNum(player.fridge) && !within(player.fridge, limits.fridge.min, limits.fridge.max)) bad("range", `${at}.fridge`);
       for (const key of ["mealsThisWeek", "leisureThisWeek", "hospitalCount", "renegotiations", "interestFreeWeeks", "gigsThisWeek", "rentOnTime"] as const) if (isInt(player[key]) && player[key] < 0) bad("range", `${at}.${key}`);
+      if (!rec(player.leisureUses) || !Object.values(player.leisureUses).every((count) => isInt(count) && count >= 0)) bad("format", `${at}.leisureUses`);
 
       if (!isStr(player.placeId)) bad("format", `${at}.placeId`);
       else if (!places.some((place) => place.id === player.placeId)) bad("place", `${at}.placeId`, player.placeId);
@@ -189,7 +192,7 @@ export function inspectSession(session: Rec): SaveProblem[] {
       }
 
       const log = player.tripLog;
-      const logOk = (value: unknown) => rec(value) && isInt(value.trips) && isInt(value.bus) && isInt(value.hours) && value.trips >= 0 && value.bus >= 0 && value.hours >= 0;
+      const logOk = (value: unknown) => rec(value) && isInt(value.trips) && isInt(value.bus) && isInt(value.hours) && value.trips >= 0 && value.bus >= 0 && value.hours >= 0 && (value.rain === undefined || (isInt(value.rain) && value.rain >= 0));
       if (!rec(log) || !logOk(log.now) || !logOk(log.prev)) bad("format", `${at}.tripLog`);
 
       const objective = player.objective;
@@ -356,6 +359,13 @@ export function retireNews(session: Session, tables: ReplacedTables = replacedTa
 /** Manchete que o conteúdo de hoje não tem mais: a semana segue sem ela (o efeito só valia naquela semana). */
 const knownNews = (id: string | null): string | null => (id !== null && headlineById(id) ? id : null);
 
+/** O máximo de horas que uma semana pode ter hoje (a normal, a do esgotamento ou a do hospital, a maior). */
+const weekHoursMax = Math.max(balance.hoursPerWeek, balance.hours.burnoutNext, balance.hours.hospitalNext);
+
+/** As horas da semana deste jogador pelo conteúdo de hoje (hospital, esgotamento ou a semana normal). */
+const weekHoursOf = (player: Pick<PlayerState, "hospitalNext" | "burnoutNext">): number =>
+  player.hospitalNext ? balance.hours.hospitalNext : player.burnoutNext ? balance.hours.burnoutNext : balance.hoursPerWeek;
+
 const compensate = (player: PlayerState, replacement: Replacement | undefined): PlayerState =>
   replacement?.compensation?.money ? { ...player, cash: clampCash(player.cash + replacement.compensation.money) } : player;
 
@@ -369,6 +379,10 @@ export function adaptSession(session: Session, tables: ReplacedTables = replaced
   const game = session.game as GameState;
   const players = game.players.map((original): PlayerState => {
     let player = original;
+
+    // A semana encurtou desde a gravação (por exemplo de 60 h para 30 h): a semana em andamento fica com no máximo as
+    // horas que ela tem hoje.
+    if (Number.isInteger(player.hours) && player.hours > weekHoursOf(player)) player = { ...player, hours: weekHoursOf(player) };
 
     if (!places.some((place) => place.id === player.placeId)) {
       const replacement = tables.places[player.placeId];

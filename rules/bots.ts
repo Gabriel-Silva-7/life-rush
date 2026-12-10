@@ -6,8 +6,8 @@ import { findOffer, offerCost, offerPrice, offers } from "./catalog";
 import type { Offer } from "./catalog";
 import { placeById, walkCost } from "./core";
 import { rentOf, rentPayable } from "./rent";
-import { isFood, legalActions, legalDoActions, legalWalks, offerBlocker, repeatKey, step } from "./engine";
-import { eventById } from "./events";
+import { isFood, legalActions, legalDoActions, legalWalks, offerBlocker, repeatKey, step, stepRaw } from "./engine";
+import { eventById, previewOption } from "./events";
 import { jobById, shiftHours, wageOf } from "./jobs";
 import { offerHours } from "./living";
 import { objectiveTarget } from "./objectives";
@@ -197,7 +197,7 @@ function applyRoleValue(player: PlayerState, jobId: string): number {
 }
 
 function stepOf(state: GameState, action: Extract<Action, { type: "DoAction" }>): Step | null {
-  const result = step(state, action);
+  const result = stepRaw(state, action);
   const done = result.events[0];
   if (done?.type !== "ActionDone") return null;
   const offer = findOffer(action.placeId, action.actionId, action.params?.jobId);
@@ -243,7 +243,7 @@ function candidates(state: GameState, weights: Weights, boost: number): readonly
     if (action.type === "DoAction") {
       add(action, state, 0, 0, action);
     } else if (action.type === "Walk") {
-      const moved = step(state, action);
+      const moved = stepRaw(state, action);
       const walked = moved.events[0];
       if (walked?.type !== "Walked") continue;
       for (const next of legalDoActions(moved.state)) {
@@ -266,17 +266,23 @@ const byUrgency = (a: Candidate, b: Candidate) => {
   return positiveA ? byScore(a, b) : a.hours - b.hours || b.score - a.score || a.order - b.order;
 };
 
-/** Resposta ao evento pendente: a opção legal de maior valor por hora (sem ε). */
+/**
+ * Resposta ao evento pendente: a opção legal de maior valor por hora (sem ε). Numa opção com sorteio o valor é a média
+ * dos dois desfechos pesada pela chance (o bot não vê o resultado antes de escolher).
+ */
 function chooseEventOption(state: GameState, weights: Weights, boost: number): Action {
   const legal = legalActions(state);
   const actor = state.players[state.turn];
   let best: { action: Action; value: number } | null = null;
   for (const action of legal) {
-    const result = step(state, action);
-    const choice = result.events[0];
-    if (choice?.type !== "EventChosen") continue;
+    if (action.type !== "ChooseEvent") continue;
+    const option = eventById(action.eventId)?.options[action.optionIndex];
+    const result = stepRaw(state, action);
+    if (!option || result.events[0]?.type !== "EventChosen") continue;
+    const preview = previewOption(actor, option);
+    const expected = preview.outcomes.reduce((sum, outcome) => sum + outcome.chance * valueOf(weights, outcome.deltas), 0) / 100;
     const role = roleProgressPoints(result.state.players[state.turn]) - roleProgressPoints(actor);
-    const value = Math.floor(((valueOf(weights, choice.deltas) + roleWorth(boost, role)) * 100) / Math.max(1, choice.hours));
+    const value = Math.floor(((expected + roleWorth(boost, role)) * 100) / Math.max(1, preview.hours));
     if (!best || value > best.value) best = { action, value };
   }
   return best?.action ?? { type: "EndWeek" };
@@ -288,6 +294,20 @@ function chooseEventOption(state: GameState, weights: Weights, boost: number): A
  */
 function foodCost(news: string | null): number {
   return Math.min(...offers.filter((offer) => isFood(offer) && offerPrice(offer) > 0).map((offer) => offerPrice(offer, undefined, news)));
+}
+
+/** Alguma comida paga cabe nas horas que restam (caminhada a pé até ela, mais a ação), sem olhar o dinheiro. */
+function foodInReach(state: GameState): boolean {
+  const actor = state.players[state.turn];
+  const here = placeById(actor.placeId);
+  if (!here) return false;
+  return offers.some((offer) => {
+    if (!isFood(offer) || offerPrice(offer) <= 0) return false;
+    const there = placeById(offer.placeId);
+    if (!there) return false;
+    const walk = there.id === here.id ? 0 : walkCost(here, there, state.weather);
+    return walk + offerHours(actor, offer) <= actor.hours;
+  });
 }
 
 /** Menor parcela que o bot leva ao banco para abater a dívida com os juros congelados (a dívida menor vai inteira). */
@@ -305,7 +325,7 @@ function cheapestWalk(state: GameState, to: string): { readonly walk: Action; re
   const trips = legalWalks(state).filter((walk): walk is Extract<Action, { type: "Walk" }> => walk.type === "Walk" && walk.to === to);
   return (
     trips
-      .map((walk) => ({ walk, result: step(state, walk) }))
+      .map((walk) => ({ walk, result: stepRaw(state, walk) }))
       .flatMap(({ walk, result }) => (result.events[0]?.type === "Walked" ? [{ walk, hours: result.events[0].hours, fare: result.events[0].fare ?? 0 }] : []))
       .sort((a, b) => a.hours - b.hours || a.fare - b.fare)[0] ?? null
   );
@@ -416,7 +436,9 @@ export function bankMove(state: GameState, reserve = 0, options: BotOptions = {}
   const rentOnly = borrowsOnlyForRent(options.petProfile ?? actor.profile);
   const rentDue = rentPayable(actor.housing) ? rentOf(actor.housing.tier) : 0;
   const rentShort = rentOnly ? rentDue - actor.cash - actor.bank : 0;
-  const shortfall = missing > 0 ? foodCost(state.news) * missing - actor.cash : 0;
+  // Sem nenhuma comida ao alcance nas horas que restam, o empréstimo não serve para nada (e, devolvido pela regra de
+  // pagar a dívida, viraria um laço de operações grátis na mesma visita ao banco).
+  const shortfall = missing > 0 && foodInReach(state) ? foodCost(state.news) * missing - actor.cash : 0;
   const cover = (short: number, borrow: boolean): { readonly op: "withdraw" | "borrow"; readonly amount: number } | null =>
     short > 0 && bankMax(actor, "withdraw") > 0
       ? { op: "withdraw", amount: Math.min(short, bankMax(actor, "withdraw")) }

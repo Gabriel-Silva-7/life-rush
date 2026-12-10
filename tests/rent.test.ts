@@ -173,7 +173,8 @@ describe("selo do aluguel no HUD", () => {
   it("a carta diz quanto vence, como pagar e a multa", () => {
     const text = rentNoticeLines(view({ housing: housing("couch", 1) })).join(" ");
     expect(text).toContain("$80");
-    expect(text).toContain("1 h");
+    expect(text).toContain("rápido");
+    expect(text).not.toMatch(/\d h\b/);
     expect(text).toContain("$8");
   });
 });

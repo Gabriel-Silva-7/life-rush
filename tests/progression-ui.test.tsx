@@ -53,12 +53,12 @@ describe("apartamento: arte e ações conforme os bens (uma imagem por vez)", ()
     expect(within(none).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
       "Fechar menu",
       "Prévia: Descansar",
-      "Descansar, 4 h, grátis",
+      "Descansar, grátis",
       "Voltar ao mapa",
     ]);
     cleanup();
     const withFridge = menu(game("home", { fridge: true }));
-    expect(within(withFridge).getByRole("button", { name: "Preparar e comer, 2 h, grátis" })).toBeTruthy();
+    expect(within(withFridge).getByRole("button", { name: "Preparar e comer, grátis" })).toBeTruthy();
     expect(within(withFridge).queryByRole("button", { name: /Comprar/ })).toBeNull();
     expect(withFridge.querySelector(".pm-offer.is-upgrade")).toBeNull();
   });
@@ -75,8 +75,8 @@ describe("apartamento: arte e ações conforme os bens (uma imagem por vez)", ()
     const bed = menu(game("home", { bed: true }));
     const rest2 = bed.querySelector('[data-action="rest"]')!;
     expect(rest2.textContent).toMatch(/▲ \+2 Saúde \(reduzido\)/);
-    expect(rest2.textContent).toMatch(/▼ −9 Estresse/);
-    expect(rest2.textContent).toMatch(/−1 h nas próximas 2 ações ou caminhadas de mais de 1 h/);
+    expect(rest2.textContent).toMatch(/▼ −12 Estresse/);
+    expect(rest2.textContent).toMatch(/o sono encurta as próximas 2 ações ou caminhadas/);
     expect(bed.querySelector(".pm-sleep")?.textContent).toMatch(/Cama simples/);
   });
 
@@ -95,19 +95,19 @@ describe("cobertura: visita, moradia e cama luxuosa", () => {
     expect(within(dialog).getByRole("img", { name: /sofá/ })).toBeTruthy();
     expect(dialog.querySelector(".pm-fridge-badge")).toBeNull(); // a geladeira de inox é cenário; o estoque não é de visita
     expect(within(dialog).queryByRole("button", { name: /Descansar|Preparar/ })).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Mudar-se para a cobertura, 3 h, $360" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Mudar-se para a cobertura, $360" })).toBeTruthy();
     expect(dialog.querySelector(".pm-sleep")).toBeNull();
   });
 
   it("morando mas sem a cama luxuosa: sala normal, descanso pelo que tiver (colchão ou cama simples)", () => {
     const dialog = menu(game("cobertura", {}, "nice"));
     expect(stage(dialog)).toBe("inicial");
-    expect(within(dialog).getByRole("button", { name: "Descansar, 4 h, grátis" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Descansar, grátis" })).toBeTruthy();
     expect(dialog.querySelector(".pm-sleep")?.textContent).toMatch(/Colchão no chão/);
     expect(within(dialog).getByRole("button", { name: /você já mora aqui/ }).textContent).toBe("Você mora aqui");
   });
 
-  it("morando com a cama luxuosa: arte de cama de casal, sono perfeito, −1 h nas próximas 3 e caminhada mais rápida", () => {
+  it("morando com a cama luxuosa: arte de cama de casal, sono perfeito, mais rápido nas próximas 3 e caminhada mais rápida", () => {
     const dialog = menu(game("cobertura", { luxuryBed: true, fridge: true }, "nice", { fridge: 5 }));
     expect(stage(dialog)).toBe("cama-luxuosa");
     expect(within(dialog).getByRole("img", { name: /cama de casal luxuosa/ })).toBeTruthy();
@@ -115,13 +115,13 @@ describe("cobertura: visita, moradia e cama luxuosa", () => {
     expect(within(dialog).getByRole("img", { name: "Geladeira: 5 de 14 refeições" })).toBeTruthy();
     const rest = dialog.querySelector('[data-action="rest"]')!;
     expect(rest.textContent).toMatch(/▲ \+4 Saúde \(reduzido\)/);
-    expect(rest.textContent).toMatch(/▼ −14 Estresse/);
+    expect(rest.textContent).toMatch(/▼ −20 Estresse/);
     expect(rest.textContent).toMatch(/\+2 Felicidade/);
-    expect(rest.textContent).toMatch(/−1 h nas próximas 3 ações/);
+    expect(rest.textContent).toMatch(/o sono encurta as próximas 3 ações/);
     expect(dialog.querySelector(".pm-sleep")?.textContent).toMatch(/Cama luxuosa na cobertura/);
     cleanup();
     const slept = menu(game("cobertura", { luxuryBed: true }, "nice", { restBonus: { level: "luxury", charges: 3 } }));
-    expect(slept.querySelector(".pm-sleep")?.textContent).toMatch(/−1 h nas próximas 3 ações ou caminhadas de mais de 1 h, caminhada mais rápida/);
+    expect(slept.querySelector(".pm-sleep")?.textContent).toMatch(/o sono encurta as próximas 3 ações ou caminhadas/);
   });
 });
 
@@ -131,34 +131,34 @@ describe("loja de móveis: cards por bem", () => {
     const cards = [...fresh.querySelectorAll(".pm-offers .pm-offer:not([data-action^='buy_pet_'])")];
     expect(cards).toHaveLength(3);
     expect(cards.every((card) => card.querySelector("svg"))).toBe(true); // ícone por bem
-    expect(within(fresh).getByRole("button", { name: "Geladeira usada, 1 h, $90" }).getAttribute("aria-disabled")).toBeNull();
-    expect(within(fresh).getByRole("button", { name: "Cama luxuosa, 2 h, $280" }).getAttribute("aria-disabled")).toBe("true");
+    expect(within(fresh).getByRole("button", { name: "Geladeira usada, $90" }).getAttribute("aria-disabled")).toBeNull();
+    expect(within(fresh).getByRole("button", { name: "Cama luxuosa, $280" }).getAttribute("aria-disabled")).toBe("true");
     expect(within(fresh).getByText("Falta dinheiro em mão: faltam $160.")).toBeTruthy();
     cleanup();
 
     const rich = menu(game("shopping", { fridge: true, luxuryBed: true }, "couch", { cash: 500 }));
-    expect(within(rich).getByRole("button", { name: "Geladeira usada, 1 h, $90, já comprada" }).getAttribute("aria-disabled")).toBe("true");
+    expect(within(rich).getByRole("button", { name: "Geladeira usada, $90, já comprada" }).getAttribute("aria-disabled")).toBe("true");
     expect(within(rich).getByText(/Entra em ação quando você morar na cobertura/)).toBeTruthy();
     expect(rich.querySelector(".pm-owns")?.textContent).toMatch(/Seus bens: geladeira usada, cama luxuosa\./);
-    expect(within(rich).getByRole("button", { name: "Cama simples, 1 h, $120" }).getAttribute("aria-disabled")).toBeNull();
+    expect(within(rich).getByRole("button", { name: "Cama simples, $120" }).getAttribute("aria-disabled")).toBeNull();
     expect(rich.querySelector(".pm-art")).toBeNull();
   });
 });
 
 describe("custo exibido igual ao cobrado", () => {
-  it("com o bônus do sono, o card de uma ação de 4 h mostra 3 h e −1 h pelo sono; ações de 1 h ficam como são", () => {
+  it("com o bônus do sono, o card diz “o sono encurta” (sem horas); ações curtas ficam como são", () => {
     const state = game("universidade", { bed: true }, "couch", { restBonus: { level: "simple", charges: 2 } });
     const dialog = menu(state);
-    expect(within(dialog).getByRole("button", { name: "Estudar, 3 h, $20" })).toBeTruthy();
-    expect(dialog.querySelector(".pm-chip.is-saving")?.textContent).toBe("−1 h pelo sono");
+    expect(within(dialog).getByRole("button", { name: "Estudar, $10" })).toBeTruthy();
+    expect(dialog.querySelector(".pm-chip.is-saving")?.textContent).toBe("o sono encurta");
     cleanup();
     const meal = menu(
       game("fastfood", { bed: true }, "couch", { restBonus: { level: "simple", charges: 2 }, job: { jobId: "atendente", xp: 0, promoted: false } }),
     );
-    expect(within(meal).getByRole("button", { name: "Comer no balcão, 1 h, $12" })).toBeTruthy();
+    expect(within(meal).getByRole("button", { name: "Comer no balcão, $9" })).toBeTruthy();
     expect(meal.querySelector('[data-action="eat_fast"] .pm-chip.is-saving')).toBeNull();
-    // o turno (6 h do emprego de atendente, antes um turno temporário de 4 h) encurta para 5 h mas paga o mesmo ($30)
-    expect(within(meal).getByRole("button", { name: "Turno de Atendente, 5 h, grátis" })).toBeTruthy();
-    expect(meal.querySelector('[data-action="work_shift"]')?.textContent).toMatch(/\+\$30 no turno/);
+    // o turno de 4 h do emprego de atendente encurta para 3 h mas paga o mesmo ($36)
+    expect(within(meal).getByRole("button", { name: "Turno de Atendente, grátis" })).toBeTruthy();
+    expect(meal.querySelector('[data-action="work_shift"]')?.textContent).toMatch(/\+\$36 no turno/);
   });
 });

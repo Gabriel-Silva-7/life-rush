@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { baseHours, busFare, legalWalks, places, sameBuilding, step, travelQuote, viewFor, walkCost } from "../rules";
+import balance from "../content/balance.json";
+import { baseHours, busFare, legalWalks, places, sameBuilding, step, stepRaw, travelQuote, viewFor, walkCost } from "../rules";
 import { hoursPreview } from "../viewkit/hours";
 import type { PlayerState, RestBonus, TravelMode } from "../rules";
 import { at, fresh, me, patch } from "./helpers";
@@ -32,7 +33,7 @@ describe("lugares do mesmo prédio", () => {
     const moved = step(rainy, { type: "Walk", to: "cobertura" });
     expect(moved.events).toEqual([{ type: "Walked", player: 0, from: "home", to: "cobertura", hours: 0, sameBuilding: true }]);
     const player = me(moved.state);
-    expect(player).toMatchObject({ placeId: "cobertura", hours: 60, cash: me(rainy).cash, restBonus: sleep });
+    expect(player).toMatchObject({ placeId: "cobertura", hours: balance.hoursPerWeek, cash: me(rainy).cash, restBonus: sleep });
     // Não conta como viagem (a conta de viagens serve à avaliação dos bots).
     expect(player.tripLog).toEqual(me(rainy).tripLog);
   });
@@ -40,7 +41,8 @@ describe("lugares do mesmo prédio", () => {
   it("vale nos dois sentidos e mesmo sem horas sobrando", () => {
     const broke = at(fresh(1), "cobertura", {}, 0);
     expect(quote(broke, "cobertura", "home").blocker).toBeNull();
-    const result = step(broke, { type: "Walk", to: "home" });
+    // só o custo (sem o encerramento automático da semana, que tem teste próprio)
+    const result = stepRaw(broke, { type: "Walk", to: "home" });
     expect(me(result.state)).toMatchObject({ placeId: "home", hours: 0 });
     // Fora do prédio, sem horas, a pé continua recusado.
     expect(quote(broke, "cobertura", "padaria").blocker).toBe("insufficient_hours");
@@ -69,12 +71,12 @@ describe("lugares do mesmo prédio", () => {
 
   it("ônibus e carro entre prédios diferentes cobram como antes", () => {
     const rich = at(fresh(1), "home", { cash: 100, transport: { car: true, ticket: false, pass: 0 } });
-    expect(quote(rich, "home", "terminal", "bus")).toMatchObject({ hours: 2, fare: busFare, baseHours: 3, sameBuilding: false, blocker: null });
+    expect(quote(rich, "home", "terminal", "bus")).toMatchObject({ hours: 1, fare: busFare, baseHours: 2, sameBuilding: false, blocker: null });
     expect(quote(rich, "home", "terminal", "car")).toMatchObject({ hours: 1, fare: 0, sameBuilding: false, blocker: null });
-    expect(quote(rich, "cobertura", "terminal", "bus").hours).toBe(2);
+    expect(quote(rich, "cobertura", "terminal", "bus").hours).toBe(1);
     const bought: PlayerState = me(step(rich, { type: "Walk", to: "terminal", mode: "bus", pay: "cash" }).state);
-    expect(bought).toMatchObject({ cash: 100 - busFare, hours: 58 });
-    expect(bought.tripLog.now).toEqual({ trips: 1, bus: 1, hours: 2 });
+    expect(bought).toMatchObject({ cash: 100 - busFare, hours: balance.hoursPerWeek - 1 });
+    expect(bought.tripLog.now).toEqual({ trips: 1, bus: 1, hours: 1 });
   });
 
   it("o bônus de sono segue valendo nas viagens de fora do prédio", () => {

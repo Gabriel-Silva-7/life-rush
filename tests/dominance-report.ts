@@ -7,6 +7,8 @@ import { drawBelow, nextRandom } from "../rules/rng";
 import { AVAILABLE, UNAVAILABLE, chooseFor } from "./bot-strategies";
 import type { AvailableStrategy } from "./bot-strategies";
 import { freeRoles } from "./role-assign";
+import { PlaytestTracker } from "./playtest-report";
+import type { PlaytestSeat } from "./playtest-report";
 import { simulate } from "./sim";
 
 /** Limiares dos alertas automáticos. */
@@ -53,6 +55,16 @@ export interface PlayerRecord {
   readonly pet: { readonly bought: number; readonly gone: number; readonly points: number };
   /** Pegadinhas na partida: mandadas e recebidas (com as barradas pelo seguro), o que tiraram e o que custaram. */
   readonly prank: { readonly sent: readonly PrankHit[]; readonly received: readonly PrankHit[]; readonly lost: PrankLoss; readonly spent: number };
+  /** Medidas do playtest (pontos por hora por ação, horas por tipo, horas sobrando, fome e despejo). */
+  readonly playtest: PlaytestSeat;
+  /** Respostas aos eventos da semana, na ordem: o evento, a opção e, numa opção com sorteio, se deu certo. */
+  readonly choices: readonly EventPick[];
+}
+
+export interface EventPick {
+  readonly eventId: string;
+  readonly optionIndex: number;
+  readonly lucky?: boolean;
 }
 
 export interface GameRecord {
@@ -137,7 +149,13 @@ export function playGame(
   let finalOrder: readonly number[] = lineup.map((_, seat) => seat);
   let finalStandings: readonly number[] = finalOrder;
   const news: (string | null)[] = [];
+  const playtest = new PlaytestTracker(lineup.length);
+  const choices: EventPick[][] = lineup.map(() => []);
   const onStep = (before: GameState, result: StepResult) => {
+    playtest.observe(before, result);
+    for (const event of result.events) {
+      if (event.type === "EventChosen") choices[event.player].push({ eventId: event.eventId, optionIndex: event.optionIndex, ...(event.lucky === undefined ? {} : { lucky: event.lucky }) });
+    }
     // O fim da partida limpa a manchete: a da semana 12 é a que valia durante a semana.
     news[before.week - 1] = before.news;
     if (result.state.phase === "playing") news[result.state.week - 1] = result.state.news;
@@ -157,6 +175,7 @@ export function playGame(
     setup,
   });
   const episodes = trackers.map((tracker) => tracker.finish());
+  const measured = playtest.finish();
   const ranking = stats.final.result!.ranking;
   const players = ranking
     .map((row): PlayerRecord => ({
@@ -177,6 +196,8 @@ export function playGame(
         const prank = stats.final.players[row.player].prank;
         return { sent: prank.sent, received: prank.received, lost: prank.lost, spent: prank.spent };
       })(),
+      playtest: measured[row.player],
+      choices: choices[row.player],
     }))
     .sort((a, b) => a.seat - b.seat);
   return { seed, players, winnerSeat: stats.winner, margin: ranking[0].score - ranking[1].score, leaderWeek6, finalOrder, finalStandings, news };

@@ -3,7 +3,8 @@ import type { ComponentType, KeyboardEvent } from "react";
 import { describeEvent } from "../viewkit/describe";
 import type { LabelResolver } from "../viewkit/describe";
 import { hoursPreview } from "../viewkit/hours";
-import { footShortfall } from "../viewkit/travel";
+import { SEMANA_CHEIA } from "../viewkit/time";
+import { WeekClock } from "../views/town/WeekClock";
 import type { FlowProps, StageProps } from "../viewkit";
 import type { Outfit } from "../viewkit/scene";
 import { destinationSummary } from "../viewkit/venues";
@@ -99,12 +100,14 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
   // A mensagem é do que este jogador fez ou do que vale para todos (a semana que abriu): com a ordem girando, os bots
   // podem jogar depois da abertura da semana, e o que eles fazem não é dito como se fosse deste jogador.
   const lastEvent = events.filter((event) => event.type !== "TurnStarted" && (!("player" in event) || event.player === state.viewer)).at(-1);
-  const message = notice || describeEvent(lastEvent, state, labelOf);
+  // A semana encerrou sozinha (semana cheia): o aviso fica por cima do que veio depois (bots, virada).
+  const autoEnd = events.find((event) => event.type === "TurnEnded" && event.auto === true && event.player === state.viewer);
+  const message = notice || describeEvent(autoEnd ?? lastEvent, state, labelOf);
   const hasList = viewName === "cidade";
   // Depois de uma caminhada o custo aparece no painel; o texto completo fica só para leitores de tela.
   const quiet = !notice && lastEvent?.type === "Walked";
-  // Subir ou descer no mesmo prédio não custa horas: sem selo de custo.
-  const cost = !walking && lastEvent?.type === "Walked" && lastEvent.hours > 0 ? lastEvent.hours : null;
+  // O tempo fica escondido: a caminhada não ganha selo de custo.
+  const cost = null;
   // Altura real do HUD da cidade (muda com efeitos, emprego e largura): a faixa do destino e o aviso ficam logo abaixo.
   const townRoot = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -234,8 +237,6 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
           </header>
           <ul>
             {destinations.map((destination) => {
-              // Sem horas para ir (e sem outra forma que sirva): o botão fica inativo e a própria linha diz quantas faltam.
-              const short = destination.isCurrent ? 0 : footShortfall(destination.trip, state.hours);
               const summary = destinationSummary(state, destination.place.id);
               return (
                 <li key={destination.place.id}>
@@ -245,7 +246,6 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
                     data-empty={summary.empty ? "true" : undefined}
                     data-armed={listArm.armed === destination.place.id ? "true" : undefined}
                     disabled={walking}
-                    aria-disabled={short > 0 ? "true" : undefined}
                     aria-current={destination.isCurrent ? "location" : undefined}
                     onPointerDown={listArm.onPointerDown}
                     onKeyDown={listArm.onKeyDown}
@@ -259,7 +259,6 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
                         setListActive(destination.place.id);
                         return;
                       }
-                      if (short > 0) return;
                       // Há outra forma de ir que cabe e ajuda: o destino fica selecionado no mapa e a escolha de viagem
                       // (modo, tempo e tarifa) aparece lá; nada é cobrado até a confirmação explícita.
                       if (destination.trip?.alternatives && stage.onSelect) {
@@ -277,7 +276,7 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
                       <span>{nameOf(destination.place.id, destination.place.label)}</span>
                       <em>{summary.text}</em>
                     </span>
-                    <small>{destination.isCurrent ? "aqui" : short > 0 ? `faltam ${short} h` : `${destination.hours} h`}</small>
+                    {destination.isCurrent && <small>aqui</small>}
                   </button>
                 </li>
               );
@@ -294,12 +293,12 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
       <div ref={townRoot} className="proto" data-view="cidade" onKeyDown={onKeyDown}>
         <section className="proto-stage" aria-label="Mapa">
           <Suspense fallback={<p className="proto-loading" role="status">Carregando vista…</p>}>
-            <Stage {...stage} />
+            <Stage {...stage} presence={flow.presence} />
           </Suspense>
         </section>
 
         <HudSprite />
-        <TownHud state={state} outfit={outfit} cost={cost} playerName={flow.playerLabel} preview={preview} score={flow.score} trailing={wide ? undefined : (
+        <TownHud state={state} outfit={outfit} cost={cost} playerName={flow.playerLabel} ownTurn={flow.ownTurn} preview={preview} score={flow.score} trailing={wide ? undefined : (
           <div className="hud-menu" data-open={hudMenuOpen ? "true" : undefined}>
             <button ref={hudMenuButton} type="button" className="town-icon-button hud-menu-button" aria-label="Menu" title="Menu" aria-expanded={hudMenuOpen} aria-controls="hud-menu-panel" onClick={() => setHudMenuOpen((open) => !open)}>
               <HudIcon name="menu" size={22} />
@@ -323,7 +322,7 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
         {/* Jogada sem aviso na tela (a caminhada aparece no relógio): o texto continua para leitores de tela. */}
         {quiet && !placeMenuOpen && <p className="sr-only" role="status">{message}</p>}
         {sheet}
-        {placeMenuOpen && state.canAct && <PlaceMenu state={state} events={events} dispatch={dispatch} onClose={closePlaceMenu} destinations={destinations} onTravel={travelTo} preview={preview} endWeek={<EndWeekButton view={state} className="pm-end-week" icon={calendar} onClick={endWeek} />} />}
+        {placeMenuOpen && state.canAct && <PlaceMenu state={state} events={events} notice={notice} dispatch={dispatch} onClose={closePlaceMenu} destinations={destinations} onTravel={travelTo} preview={preview} endWeek={<EndWeekButton view={state} className="pm-end-week" icon={calendar} onClick={endWeek} />} />}
         <FlowDialogs
           view={state}
           dispatch={dispatch}
@@ -335,10 +334,12 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
           endWeek={flow.endWeek}
           lastChanceDue={flow.lastChanceDue}
           onAckLastChance={flow.onAckLastChance}
+          weekFull={notice === SEMANA_CHEIA || autoEnd !== undefined}
           turns={flow.turns}
           onWatch={flow.onWatch}
           catchUp={flow.catchUp}
           labelOf={labelOf}
+          presence={flow.presence}
         />
       </div>
       </PreviewContext.Provider>
@@ -349,10 +350,10 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
     <div className="proto" data-view={viewName} onKeyDown={onKeyDown}>
       <header className="proto-hud">
         <h1>Life Rush</h1>
-        {flow.playerLabel && <p className="ts-turn">Vez de <strong>{flow.playerLabel}</strong></p>}
+        {flow.ownTurn ? <p className="ts-turn"><strong>Sua vez</strong></p> : flow.playerLabel && <p className="ts-turn">Vez de <strong>{flow.playerLabel}</strong></p>}
         <dl className="proto-stats">
           <div><dt>Semana</dt><dd>{state.week}</dd></div>
-          <div className="proto-hours"><dt className="sr-only">Horas</dt><dd aria-label="Horas restantes">{state.hours} h</dd></div>
+          <div className="proto-hours"><dt className="sr-only">Tempo</dt><dd aria-label="Tempo da semana"><WeekClock left={state.hours} player={state.player} /></dd></div>
         </dl>
         <SoundToggle className="proto-sound-hud" />
         {flow.onOpenSaves && <button type="button" className="proto-saves-button" onClick={flow.onOpenSaves}>Jogos salvos</button>}
@@ -402,7 +403,7 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
 
       <section className="proto-stage" aria-label="Mapa">
         <Suspense fallback={<p className="proto-loading" role="status">Carregando vista…</p>}>
-          <Stage {...stage} />
+          <Stage {...stage} presence={flow.presence} />
         </Suspense>
       </section>
 
@@ -410,9 +411,6 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
         <div className="proto-where">
           <span className="proto-kicker">{walking ? "Caminhando para" : "Você está em"}</span>
           <h2>{walking ? (walkTarget ?? "…") : place ? nameOf(place.id, place.label) : "—"}</h2>
-          {cost !== null && (
-            <span className="proto-cost" aria-label={`Custo da caminhada: ${cost} horas`}>−{cost} h</span>
-          )}
         </div>
         <p className={quiet ? "sr-only" : "proto-feedback"} role="status">{message}</p>
         <div className="proto-actions">
@@ -445,10 +443,12 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
         endWeek={flow.endWeek}
         lastChanceDue={flow.lastChanceDue}
         onAckLastChance={flow.onAckLastChance}
+        weekFull={notice === SEMANA_CHEIA || autoEnd !== undefined}
         turns={flow.turns}
         onWatch={flow.onWatch}
         catchUp={flow.catchUp}
         labelOf={labelOf}
+        presence={flow.presence}
       />
     </div>
   );

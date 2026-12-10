@@ -31,7 +31,9 @@ export type ClientMessage =
   /** Anfitrião, no saguão: começa a partida. */
   | { readonly v: number; readonly type: "start" }
   /** Sair: no saguão libera a vaga; na partida o lugar fica no automático de vez. */
-  | { readonly v: number; readonly type: "leave" };
+  | { readonly v: number; readonly type: "leave" }
+  /** Anfitrião, depois do fim da partida: volta ao saguão com quem continua conectado (partida nova, semente nova). */
+  | { readonly v: number; readonly type: "again" };
 
 /** Corpo de `POST /api/rooms` e `POST /api/rooms/:code/join`. */
 export interface NameRequest {
@@ -71,6 +73,12 @@ export interface SeatView {
   readonly left: boolean;
 }
 
+/** Uma vez (de um humano) em que o `autoProfile` jogou pelo lugar, no todo ou em parte. Público: aparece marcada. */
+export interface AutoTurn {
+  readonly player: number;
+  readonly week: number;
+}
+
 /** Relógio da vez em andamento. O tempo vai em ms restantes, nunca como horário (os relógios dos aparelhos diferem). */
 export interface ClockView {
   readonly player: number;
@@ -86,7 +94,8 @@ export type GameReason = "welcome" | "start" | "update";
 
 export type CloseReason = "expired" | "lifetime" | "abandoned" | "empty" | "content";
 
-export type ErrorCode = "bad_message" | "wrong_phase" | "not_host" | "not_in_room" | "bad_target" | "not_enough_humans";
+/** `rate_limited` vem do transporte (mensagens demais por segundo na conexão), não da sala. */
+export type ErrorCode = "bad_message" | "wrong_phase" | "not_host" | "not_in_room" | "bad_target" | "not_enough_humans" | "rate_limited";
 
 export type ServerMessage =
   | { readonly v: number; readonly type: "lobby"; readonly lobby: LobbyView }
@@ -100,14 +109,21 @@ export type ServerMessage =
       readonly reason: GameReason;
       readonly seq: number;
       readonly you: number;
+      /** Lugar do anfitrião na partida (quem pode pedir "Jogar de novo" no fim); `null` se ele não está mais na sala. */
+      readonly host: number | null;
       readonly view: GameView;
       readonly seats: readonly SeatView[];
       readonly clock: ClockView | null;
       readonly live: TurnRecord | null;
       readonly catchUp: CatchUp | null;
+      /** Vezes de humanos jogadas pelo automático nesta partida (para marcá-las no replay e nas últimas jogadas). */
+      readonly autoTurns: readonly AutoTurn[];
     }
-  /** Passos novos da vez de um humano (mascarados por `publicStep` para os outros; completos para o dono). */
-  | { readonly v: number; readonly type: "steps"; readonly seq: number; readonly player: number; readonly week: number; readonly steps: readonly TurnStep[]; readonly done: boolean }
+  /**
+   * Passos novos da vez de um humano (mascarados por `publicStep` para os outros; completos para o dono). `auto`: estes
+   * passos foram jogados pelo automático (quem caiu ou saiu).
+   */
+  | { readonly v: number; readonly type: "steps"; readonly seq: number; readonly player: number; readonly week: number; readonly steps: readonly TurnStep[]; readonly done: boolean; readonly auto: boolean }
   /** A vez inteira de um bot (nada de bot é segredo). */
   | { readonly v: number; readonly type: "turn"; readonly seq: number; readonly turn: TurnRecord }
   | { readonly v: number; readonly type: "accepted"; readonly id: string; readonly seq: number }
@@ -117,6 +133,8 @@ export type ServerMessage =
   | { readonly v: number; readonly type: "outdated" }
   /** O anfitrião tirou quem recebe do saguão. */
   | { readonly v: number; readonly type: "kicked" }
+  /** Do transporte: o mesmo lugar abriu outra conexão (outra aba); esta fecha. */
+  | { readonly v: number; readonly type: "replaced" }
   | { readonly v: number; readonly type: "closed"; readonly reason: CloseReason };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -227,6 +245,7 @@ export function parseClientMessage(raw: unknown): ParseResult {
     case "ready":
     case "start":
     case "leave":
+    case "again":
       return hasKeys(raw, ["v", "type"]) ? ok({ v, type: raw.type }) : bad;
     default:
       return bad;

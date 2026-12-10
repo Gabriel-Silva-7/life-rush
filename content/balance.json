@@ -1,9 +1,11 @@
 {
-  "version": 14,
+  "version": 18,
   "note": "Fonte: spec de design (`source: spec`) ou valor PROVISÓRIO inventado só para fechar o loop do MVP solo (`source: provisional`), editável aqui sem tocar no código.",
-  "hoursPerWeek": 60,
+  "hoursPerWeek": 30,
   "weeks": 12,
   "startPlaceId": "home",
+  "leftoverHourStressNote": "Hora que sobra vira descanso: na virada, cada hora não usada da semana soma `leftoverHourStress` ao Estresse (com o limite de 0 a 100). Vale quando o jogador encerra e quando a semana encerra sozinha (0 h, ou nenhuma ação cabe nas horas que restam, contando a ida a pé).",
+  "leftoverHourStress": -1,
   "limits": {
     "cash": { "min": 0, "max": 9999 },
     "bank": { "min": 0, "max": 9999 },
@@ -13,15 +15,20 @@
     "clothes": { "min": 0, "max": 100 }
   },
   "transport": {
-    "note": "Transporte (PROVISÓRIO, sem simulação de balanceamento; tudo editável aqui). Base de toda viagem: 1 h + |diferença de zonas|, a pé e grátis; na chuva a pé soma `weather.options[].walkExtra` (o clima NUNCA mexe no ônibus nem no carro). `savingHours` = horas que o modo poupa (o custo nunca cai abaixo de 1 h). Ônibus: uma única tarifa `fare` por viagem, paga ao confirmar ou antecipada com UM bilhete pendente (comprado no Terminal pelo mesmo valor: não há segunda tabela de tarifa); só serve trechos longos (`minBaseHours` = custo-base mínimo a pé, hoje 3 h) e embarca direto pela escolha do trajeto, sem ir antes ao Terminal. Passe de ônibus (oferta buy_pass no Terminal, preço em content/catalog.json): dura `passWeeks` semanas contadas nas viradas de TODOS os jogadores (humanos e bots), tarifa $0 no ônibus (mesmo tempo, só trechos longos, não vale para o carro), um por vez (renova só na última semana, reiniciando sem somar). Carro: compra única na Revenda (preço em content/catalog.json), uso grátis, sem combustível nem manutenção. O bônus de sono entra por cima, no máximo uma vez, sobre o tempo já encurtado pelo modo, e só gasta carga se ainda reduzir o tempo. `animation` = fator da duração da animação do boneco (só visual).",
+    "note": "Transporte (PROVISÓRIO, sem simulação de balanceamento; tudo editável aqui). Base de toda viagem: `walk` (1 h + floor(|diferença de zonas| ÷ 2)), a pé e grátis; na chuva a pé soma `weather.options[].walkExtra` (até `weather.walkExtraWeekCap` h na semana) (o clima NUNCA mexe no ônibus nem no carro). `savingHours` = horas que o modo poupa (o custo nunca cai abaixo de 1 h). Ônibus: uma única tarifa `fare` por viagem, paga ao confirmar ou antecipada com UM bilhete pendente (comprado no Terminal pelo mesmo valor: não há segunda tabela de tarifa); só serve trechos longos (`minBaseHours` = custo-base mínimo a pé, hoje 3 h) e embarca direto pela escolha do trajeto, sem ir antes ao Terminal. Passe de ônibus (oferta buy_pass no Terminal, preço em content/catalog.json): dura `passWeeks` semanas contadas nas viradas de TODOS os jogadores (humanos e bots), tarifa $0 no ônibus (mesmo tempo, só trechos longos, não vale para o carro), um por vez (renova só na última semana, reiniciando sem somar). Carro: compra única na Revenda (preço em content/catalog.json), uso grátis, sem combustível nem manutenção. O bônus de sono entra por cima, no máximo uma vez, sobre o tempo já encurtado pelo modo, e só gasta carga se ainda reduzir o tempo. `animation` = fator da duração da animação do boneco (só visual).",
+    "walk": {
+      "note": "Custo-base a pé entre prédios diferentes: `base` + floor(|diferença de zonas| ÷ `zoneDivisor`). Reescala de 30 h (08/12): 1 + floor(|zonas| ÷ 2), de 1 a 2 h; antes 1 + |zonas| (`zoneDivisor` 1).",
+      "base": 1,
+      "zoneDivisor": 2
+    },
     "bus": {
       "fare": 8,
       "savingHours": 1,
-      "minBaseHours": 3
+      "minBaseHours": 2
     },
     "passWeeks": 3,
     "car": {
-      "savingHours": 2
+      "savingHours": 1
     },
     "animation": {
       "bus": 0.7,
@@ -45,8 +52,8 @@
   },
   "hours": {
     "source": "spec",
-    "burnoutNext": 48,
-    "hospitalNext": 30
+    "burnoutNext": 24,
+    "hospitalNext": 15
   },
   "rent": {
     "source": "spec",
@@ -78,16 +85,28 @@
   },
   "weather": {
     "source": "provisional",
-    "note": "Pesos em bps (somam 10000). Efeito da chuva: +1 h por caminhada (GDD). A probabilidade é provisória.",
+    "note": "Pesos em bps (somam 10000). Efeito da chuva: +1 h por caminhada a pé (GDD), até `walkExtraWeekCap` h por jogador na semana (reescala de 30 h, 08/12; `null` = sem teto). A probabilidade é provisória.",
+    "walkExtraWeekCap": 2,
     "options": [
       { "id": "normal", "label": "Dia normal", "weight": 7500, "walkExtra": 0 },
       { "id": "rain", "label": "Chuva", "weight": 2500, "walkExtra": 1 }
     ]
   },
-  "gains": { "source": "provisional", "highThreshold": 70, "highDivisor": 2, "leisureLimit": 4 },
+  "gains": { "source": "provisional", "note": "`leisureLimit`: depois de tantas ações de lazer na semana, o lazer não dá mais Felicidade. `null` = sem limite (reescala de 30 h, 08/12: o lazer decrescente o substitui).", "highThreshold": 70, "highDivisor": 2, "leisureLimit": null },
+  "eventHours": {
+    "source": "provisional",
+    "note": "Escala das horas que as opções de evento (content/events.json) custam: ceil(horas × `scaleBps` ÷ 10000). Reescala de 30 h (08/12): 5000 (1→1, 2→1, 3→2, 4→2, 6→3). Fica aqui para não editar evento por evento.",
+    "scaleBps": 5000
+  },
+  "leisureRepeat": {
+    "source": "provisional",
+    "note": "Lazer decrescente (pacote do playtest de 08/12). Nas ações de `actions`, a N-ésima vez da MESMA ação na semana aplica `bps[N - 1]` (centésimos de %) de cada efeito de atributo, inclusive o alívio de Estresse, arredondado em direção a zero; da última posição de `bps` em diante vale a última. A contagem é por ação (`actionId`), zera na abertura da semana, e o preço, as horas e a marca de lazer não mudam.",
+    "actions": ["walk_park", "culture", "train", "rest_park"],
+    "bps": [10000, 5000, 0]
+  },
   "weekEnd": {
     "source": "provisional",
-    "note": "Ordem (contrato): fome, lazer, estresse, desgaste, aluguel, hospital. Todos os números abaixo são provisórios; só a ordem, 48 h de burnout e 30 h de hospital vêm da spec.",
+    "note": "Ordem (contrato): fome, lazer, estresse, desgaste, aluguel, hospital. Todos os números abaixo são provisórios; só a ordem vem da spec (as horas da semana depois do esgotamento e do hospital ficam em `hours`; a spec dizia 48 h e 30 h para a semana de 60 h, e a reescala de 30 h usa 24 h e 15 h).",
     "mealsRequired": 3,
     "hungerHealthPerMissingMeal": 6,
     "hungerStressPerMissingMeal": 5,
@@ -96,7 +115,7 @@
     "stressHighHealth": 4,
     "stressHighHappiness": 3,
     "burnoutAtStress": 100,
-    "stressAfterBurnout": 60,
+    "stressAfterBurnout": 90,
     "clothesWear": 4,
     "healthWear": { "base": 2, "divisor": 20 },
     "happinessWear": { "base": 2, "divisor": 10 },
@@ -136,13 +155,13 @@
     "investment": {
       "source": "provisional",
       "note": "PROVISÓRIO, só dos bots (heurística de compra de longo prazo; as regras não leem). Valor em $: `hourWorth` = quanto vale 1 h poupada (≈ uma hora de turno), `fridgeWeekly` e `bedWeekly` = ganho semanal estimado (comida mais barata, sono melhor). O passe e o carro usam o histórico de viagens do próprio bot (tripLog).",
-      "hourWorth": 5,
+      "hourWorth": 10,
       "fridgeWeekly": 12,
       "bedWeekly": 6
     },
-    "mealReserve": { "source": "provisional", "hoursBase": 6, "hoursPerMissingMeal": 3, "moneyPerMissingMeal": 15 },
+    "mealReserve": { "source": "provisional", "hoursBase": 3, "hoursPerMissingMeal": 1, "moneyPerMissingMeal": 15 },
     "endgameStress": { "source": "provisional", "weeks": 2, "multiplier": 2 },
-    "debt": { "source": "provisional", "note": "Só dos bots. Enquanto o bot tem dívida, o peso do dinheiro (×10) fica no mínimo `moneyWeight`, até quitar. Com os juros congelados pela renegociação, leva ao banco a sobra da mão (além da comida que falta) em parcelas de ao menos `recoveryChunk` (a dívida menor vai inteira).", "moneyWeight": 12, "recoveryChunk": 20 },
+    "debt": { "source": "provisional", "note": "Só dos bots. Enquanto o bot tem dívida, o peso do dinheiro (×10) fica no mínimo `moneyWeight`, até quitar. Com os juros congelados pela renegociação, leva ao banco a sobra da mão (além da comida que falta) em parcelas de ao menos `recoveryChunk` (a dívida menor vai inteira).", "moneyWeight": 20, "recoveryChunk": 20 },
     "profiles": {
       "note": "Pesos ×10 (money / health / education / happiness / stress), da spec de design, com peso de dinheiro do Zen e pesos de estresse provisórios (provisional). Estresse pesa sobre sua redução.",
       "bot_grana": { "money": 10, "health": 5, "education": 4, "happiness": 4, "stress": 6 },

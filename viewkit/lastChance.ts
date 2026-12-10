@@ -81,14 +81,14 @@ export function chanceLines(room: readonly ScoreRoom[], objective: ObjectiveProg
   });
 }
 
-/** Uma ação sugerida: “Estudar (Universidade): +8 pontos, 6 h”. */
+/** Uma ação sugerida: “Estudar (Universidade): +8 pontos” (sem horas: o tempo fica escondido). */
 export function moveText(move: ChanceMove, labelOf?: LabelResolver): string {
   const offer = findOffer(move.placeId, move.actionId, move.jobId);
   const name = offer?.label ?? move.actionId;
-  return `${name} (${placeLabel(move.placeId, labelOf)}): +${points(move.points)}, ${move.hours} h`;
+  return `${name} (${placeLabel(move.placeId, labelOf)}): +${points(move.points)}`;
 }
 
-export const movesNote = "Pela prévia de cada ação agora (viagem a pé, horas, dinheiro e efeitos), no pior caso quando o resultado é sorteado.";
+export const movesNote = "Pela prévia de cada ação agora (viagem a pé, dinheiro e efeitos), no pior caso quando o resultado é sorteado.";
 
 /** Quem joga em que posição na semana: "1º Ana, 2º Bot Zen…". */
 export function orderText(order: readonly number[], nameOf: (player: number) => string): string {

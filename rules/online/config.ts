@@ -28,6 +28,17 @@ export const onlineConfig = {
   hostHandoffMs: online.hostHandoffSeconds * SECOND,
   /** O relógio da vez começa no `ready` do jogador ou depois disto, o que vier primeiro. */
   readyGraceMs: online.readyGraceSeconds * SECOND,
+  /** Intervalo do ping do servidor (a rede fecha conexões ociosas por volta de 100 s). */
+  pingMs: online.pingSeconds * SECOND,
+  /** Pings seguidos sem pong até a conexão ser dada como caída. */
+  missedPongs: online.missedPongs,
+  /** Reconexão do cliente: uma espera por tentativa, depois `everyMs`; cada espera varia `jitter` para mais ou menos. */
+  reconnect: {
+    delaysMs: online.reconnect.delaysSeconds.map((seconds) => seconds * SECOND) as readonly number[],
+    everyMs: online.reconnect.everySeconds * SECOND,
+    jitter: online.reconnect.jitter,
+    giveUpMs: online.reconnect.giveUpMinutes * MINUTE,
+  },
   defaultClock: online.clock.default as ClockOption,
   roomLifetimeMs: online.roomLifetimeHours * 60 * MINUTE,
   noHumanCloseMs: online.noHumanCloseMinutes * MINUTE,
@@ -46,6 +57,17 @@ export const onlineConfig = {
 export function clockLimitMs(option: ClockOption): number | null {
   const seconds = clockSeconds[option];
   return seconds === null ? null : seconds * SECOND;
+}
+
+/**
+ * Espera antes da tentativa de reconexão número `attempt` (0 = a primeira): crescente pela lista e depois fixa, variando
+ * `jitter` para mais ou para menos com `random` (de 0 a 1) para que os aparelhos de uma sala não voltem todos juntos.
+ */
+export function reconnectDelayMs(attempt: number, random: number): number {
+  const { delaysMs, everyMs, jitter } = onlineConfig.reconnect;
+  const base = delaysMs[Math.max(0, Math.trunc(attempt))] ?? everyMs;
+  const spread = Math.min(1, Math.max(0, random)) * 2 - 1;
+  return Math.max(0, Math.round(base * (1 + jitter * spread)));
 }
 
 /** O servidor pode abrir mais uma sala com `open` salas abertas? */

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { autoSeats, roomReduce, snapshotFor } from "../rules/online";
+import { autoSeats, onlineConfig, PROTOCOL_VERSION, roomReduce, snapshotFor } from "../rules/online";
 import type { Outgoing, Room, RoomInput } from "../rules/online";
+import { legalActions } from "../rules";
 import type { ObjectiveId, PlayerState, RoleId } from "../rules";
-import { simulate } from "./online-harness";
+import { bigSeed, lobbyWith, memberId, send, simulate } from "./online-harness";
 
 // Varredura de segredos: ao longo de partidas inteiras, a sala recebe valores
 // únicos (sentinelas) na mão, no banco, na dívida, no objetivo, no evento pendente, na oferta de papéis e no rngState de
@@ -115,4 +116,43 @@ describe("varredura de segredos com sentinelas", () => {
       expect(text).toContain(`"${OWN_OBJECTIVE}"`);
     }
   }, 180_000);
+
+  it("queda, volta (`welcome` com a vez até ali e o “desde a sua última vez”) e o bot assumindo: nada secreto de outro humano", () => {
+    const SEC = 1000;
+    let { room } = lobbyWith(3, bigSeed(77));
+    room = roomReduce(room, { type: "message", member: memberId(0), text: send({ v: PROTOCOL_VERSION, type: "start" }) }, 0).room!;
+    let scanned = 0;
+    const kinds = new Set<string>();
+    /** Aplica a entrada à sala real e, para cada humano, à sala com os sentinelas dele, varrendo tudo o que sai. */
+    const step = (input: RoomInput, now: number) => {
+      for (const viewer of room.members) {
+        const planted = plant(room, viewer.seat!, now);
+        const result = roomReduce(planted, input, now);
+        const after = result.room!;
+        for (const { to, message } of result.outbox) if (to === viewer.id) kinds.add(message.type === "game" ? `game:${message.reason}` : message.type);
+        scanned += scan(after, viewer.seat!, result.outbox);
+      }
+      room = roomReduce(room, input, now).room!;
+    };
+    const active = room.members.find((member) => member.seat === room.game!.turn)!;
+    const others = room.members.filter((member) => member.id !== active.id);
+    // Uma jogada no meio da vez, a queda na vez, 90 s e o automático; depois a volta.
+    const move = legalActions(room.game!).find((action) => action.type === "Walk");
+    if (move) step({ type: "message", member: active.id, text: send({ v: PROTOCOL_VERSION, type: "act", id: "meio", action: move }) }, SEC);
+    step({ type: "disconnect", member: active.id }, 2 * SEC);
+    step({ type: "tick" }, 2 * SEC + onlineConfig.autoAfterMs);
+    expect(room.autoTurns.some((turn) => turn.player === active.seat)).toBe(true);
+    // Outro humano cai fora da vez e volta no meio da vez de alguém.
+    step({ type: "disconnect", member: others[1].id }, 100 * SEC);
+    const current = room.members.find((member) => member.seat === room.game!.turn)!;
+    const walk = legalActions(room.game!).find((action) => action.type === "Walk");
+    if (walk && current.connected) step({ type: "message", member: current.id, text: send({ v: PROTOCOL_VERSION, type: "act", id: "meio-2", action: walk }) }, 101 * SEC);
+    step({ type: "connect", member: others[1].id }, 102 * SEC);
+    step({ type: "connect", member: active.id }, 103 * SEC);
+    // Outra aba da mesma pessoa: outra tela inteira.
+    step({ type: "connect", member: others[0].id }, 104 * SEC);
+    expect(kinds).toContain("steps");
+    expect(kinds).toContain("game:welcome");
+    expect(scanned).toBeGreaterThanOrEqual(12);
+  });
 });

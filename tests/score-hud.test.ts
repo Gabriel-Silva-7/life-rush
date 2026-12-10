@@ -56,7 +56,7 @@ describe("hudScoreOf: pontos vêm de scoreOf", () => {
   });
 
   it("um ponto só: “1 pt”", () => {
-    const state = patch(spread(), { cash: 20, bank: 0, debt: 0 }, 0);
+    const state = patch(spread(), { cash: 12, bank: 0, debt: 0 }, 0);
     expect(scoreOf(state.players[0]).breakdown.money).toBe(1);
     expect(hudScoreOf(state, 0).money.text).toBe("= 1 pt");
   });

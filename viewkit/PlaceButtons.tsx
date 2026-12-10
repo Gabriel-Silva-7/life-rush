@@ -24,7 +24,7 @@ export function PlaceButtons({
         if (!destination) return null;
         const topLeft = frame.toPx({ x: building.extent.u0, y: building.extent.v0 });
         const bottomRight = frame.toPx({ x: building.extent.u1, y: building.extent.v1 });
-        const status = destination.isCurrent ? "aqui" : `${destination.hours} h`;
+        const status = destination.isCurrent ? "aqui" : "";
         // Rótulo fora das portas e sem cobrir prédio vizinho: sobre o telhado, ou abaixo da entrada.
         const doorPx = frame.toPx(project(building.door.x, building.door.y + 0.9));
         const chipStyle =
@@ -38,7 +38,7 @@ export function PlaceButtons({
             type="button"
             className={`place-hit${destination.isCurrent ? " is-current" : ""}${shake ? " is-rejected" : ""}`}
             data-place={building.placeId}
-            aria-label={`${building.label}, ${destination.isCurrent ? "local atual" : `caminhar, ${destination.hours} h`}`}
+            aria-label={`${building.label}, ${destination.isCurrent ? "local atual" : "caminhar"}`}
             style={{
               left: topLeft.x,
               top: topLeft.y,

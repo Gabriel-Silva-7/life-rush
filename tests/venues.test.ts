@@ -101,7 +101,7 @@ describe("o que o menu lista e avisa", () => {
   });
 
   it("avisos indicam onde conseguir o que falta", () => {
-    expect(placeNotice(viewFor(game(), 0), "home")).toMatch(/Loja de móveis.*\$90 e 1 h.*Mercado/);
+    expect(placeNotice(viewFor(game(), 0), "home")).toMatch(/Loja de móveis.*\$90.*Mercado/);
     expect(placeNotice(viewFor(game({ fridge: true }), 0), "home")).toBeNull();
     expect(placeNotice(viewFor(game(), 0), "cobertura")).toMatch(/só visita.*Compre a cama luxuosa na Loja de móveis/);
     expect(placeNotice(viewFor(game({ luxuryBed: true }), 0), "cobertura")).toMatch(/Você já tem a cama luxuosa/);
@@ -114,17 +114,17 @@ describe("texto dos eventos de ação", () => {
   it("descreve compra e recusa com os valores reais", () => {
     const start = patch(at(fresh(1), "mercado"), { equipment: { fridge: true, bed: false, luxuryBed: false } });
     const done = step(start, { type: "DoAction", placeId: "mercado", actionId: "buy_food" });
-    expect(describeEvent(done.events[0], viewFor(done.state, 0))).toBe("Cesta da semana: −1 h, −$30, geladeira +4 (agora 4/14).");
+    expect(describeEvent(done.events[0], viewFor(done.state, 0))).toBe("Cesta da semana: −$24, geladeira +4 (agora 4/14).");
     const poor = patch(start, { cash: 10 });
     const refused = step(poor, { type: "DoAction", placeId: "mercado", actionId: "buy_food" });
-    expect(describeEvent(refused.events[0], viewFor(refused.state, 0))).toBe("Nada mudou. Falta dinheiro em mão: faltam $20.");
+    expect(describeEvent(refused.events[0], viewFor(refused.state, 0))).toBe("Nada mudou. Falta dinheiro em mão: faltam $14.");
     expect(effectLabels(findOffer("home", "rest")!)).toEqual([]); // o descanso mostra os efeitos do nível do sono
     // sem geladeira: a cesta é recusada com explicação e indicação de como comprar
     const noFridge = step(at(fresh(1), "mercado"), { type: "DoAction", placeId: "mercado", actionId: "buy_food" });
-    expect(describeEvent(noFridge.events[0], viewFor(noFridge.state, 0))).toMatch(/Nada mudou\. Você ainda não tem onde guardar comida.*geladeira usada na Loja de móveis \(\$90 e 1 h\)/);
+    expect(describeEvent(noFridge.events[0], viewFor(noFridge.state, 0))).toMatch(/Nada mudou\. Você ainda não tem onde guardar comida.*geladeira usada na Loja de móveis \(\$90\)/);
     // compra de bem diz o que foi comprado, e repetir é recusado
     const bought = step(at(fresh(1), "shopping"), { type: "DoAction", placeId: "shopping", actionId: "buy_fridge" });
-    expect(describeEvent(bought.events[0], viewFor(bought.state, 0))).toBe("Geladeira usada: −1 h, −$90. Comprado: geladeira usada.");
+    expect(describeEvent(bought.events[0], viewFor(bought.state, 0))).toBe("Geladeira usada: −$90. Comprado: geladeira usada.");
     const again = step(bought.state, { type: "DoAction", placeId: "shopping", actionId: "buy_fridge" });
     expect(describeEvent(again.events[0], viewFor(again.state, 0))).toMatch(/Nada mudou\. Você já comprou/);
   });
@@ -132,10 +132,10 @@ describe("texto dos eventos de ação", () => {
   it("descanso e caminhada explicam o bônus de tempo e o custo realmente cobrado", () => {
     const slept = step(game({ bed: true }), { type: "DoAction", placeId: "home", actionId: "rest" });
     expect(describeEvent(slept.events[0], viewFor(slept.state, 0))).toBe(
-      "Descansar: −4 h, Saúde +2, Estresse −9. Sono: cama simples, −1 h nas próximas 2 ações ou caminhadas de mais de 1 h (2 cargas).",
+      "Descansar: Saúde +2, Estresse −12. Sono: cama simples, o sono encurta as próximas 2 ações ou caminhadas (2 cargas).",
     );
-    const walked = step(slept.state, { type: "Walk", to: "mercado" });
-    expect(describeEvent(walked.events[0], viewFor(walked.state, 0))).toBe("Você foi de Casa para Mercado. Custo: 1 h (−1 h pelo sono).");
+    const walked = step(slept.state, { type: "Walk", to: "terminal" });
+    expect(describeEvent(walked.events[0], viewFor(walked.state, 0))).toBe("Você foi de Casa para Terminal (o sono encurtou).");
     const mattress = step(game(), { type: "DoAction", placeId: "home", actionId: "rest" });
     expect(describeEvent(mattress.events[0], viewFor(mattress.state, 0))).toMatch(/colchão no chão, sem bônus de tempo/);
   });

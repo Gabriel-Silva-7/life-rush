@@ -8,7 +8,7 @@ import { createSoundEngine, recipes, SOUND_STORAGE_KEY, SoundProvider } from "..
 import { makeEnv } from "./audio-doubles";
 import type { Env } from "./audio-doubles";
 import { fresh, patch } from "./helpers";
-import { endWeek } from "./ui";
+import { endWeek, weekLeft } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -70,8 +70,8 @@ describe("botão Som", () => {
     await user.click(toggle());
     expect(toggle().getAttribute("aria-pressed")).toBe("true");
     expect(env.storage.getItem(SOUND_STORAGE_KEY)).toBe("on");
-    await user.click(screen.getByRole("button", { name: /Universidade.*3 h/ }));
-    expect(screen.getByText("57 h")).toBeTruthy(); // o jogo segue
+    await user.click(screen.getByRole("button", { name: /^Universidade.*aminhar/ }));
+    expect(weekLeft()).toBe("28 h"); // o jogo segue
     expect(env.created()).toBe(0);
     expect(oscillators()).toBe(0);
   });
@@ -83,7 +83,7 @@ describe("botão Som", () => {
     expect(env.created()).toBe(1); // criado ao ligar, depois da ação explícita
     expect(oscillators()).toBe(0);
 
-    await user.click(screen.getByRole("button", { name: /Universidade.*3 h/ }));
+    await user.click(screen.getByRole("button", { name: /^Universidade.*aminhar/ }));
     expect(oscillators()).toBe(recipes.move.length);
 
     await endWeek(user);
@@ -97,7 +97,7 @@ describe("botão Som", () => {
     engine.noteGesture();
     await user.click(toggle());
     await user.click(screen.getByRole("button", { name: /^Universidade/ }));
-    expect(screen.getByRole("status").textContent).toContain("Horas insuficientes");
+    expect(screen.getByRole("status").textContent).toContain("Não dá mais tempo esta semana.");
     expect(oscillators()).toBe(0);
     expect(env.created()).toBe(1);
   });
@@ -106,7 +106,7 @@ describe("botão Som", () => {
     const { engine, user, toggle, oscillators, rerender, view } = setup();
     engine.noteGesture();
     await user.click(toggle());
-    await user.click(screen.getByRole("button", { name: /Universidade.*3 h/ }));
+    await user.click(screen.getByRole("button", { name: /^Universidade.*aminhar/ }));
     const once = oscillators();
     expect(once).toBe(recipes.move.length);
     rerender(view);
@@ -147,7 +147,7 @@ describe("botão Som", () => {
     const { env, engine, user, toggle, oscillators } = setup({ env: makeEnv({ storage: first.storage }) });
     expect(toggle().getAttribute("aria-pressed")).toBe("true");
     expect(env.created()).toBe(0);
-    await user.click(screen.getByRole("button", { name: /Universidade.*3 h/ })); // eventos sintéticos: não liberam
+    await user.click(screen.getByRole("button", { name: /^Universidade.*aminhar/ })); // eventos sintéticos: não liberam
     expect(oscillators()).toBe(0);
     expect(env.created()).toBe(0);
     engine.noteGesture();
@@ -161,8 +161,8 @@ describe("botão Som", () => {
     const { env, user, toggle } = setup({ env: makeEnv({ supported: false }) });
     expect(toggle().getAttribute("aria-label")).toBe("Som indisponível");
     expect((toggle() as HTMLButtonElement).disabled).toBe(true);
-    await user.click(screen.getByRole("button", { name: /Universidade.*3 h/ }));
-    expect(screen.getByText("57 h")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Universidade.*aminhar/ }));
+    expect(weekLeft()).toBe("28 h");
     expect(env.created()).toBe(0);
   });
 
@@ -172,8 +172,8 @@ describe("botão Som", () => {
     await user.click(toggle());
     expect((toggle() as HTMLButtonElement).disabled).toBe(true);
     await act(async () => {});
-    await user.click(screen.getByRole("button", { name: /Universidade.*3 h/ }));
-    expect(screen.getByText("57 h")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Universidade.*aminhar/ }));
+    expect(weekLeft()).toBe("28 h");
     expect(env.created()).toBe(1);
   });
 });

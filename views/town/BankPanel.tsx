@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { bankBlocker, bankHours, bankMax, bankOps, bankVisitHours, debtCap, weeklyInterestBps } from "../../rules";
+import { bankBlocker, bankHours, bankMax, bankOps, debtCap, weeklyInterestBps } from "../../rules";
 import type { Action, BankOp, GameView } from "../../rules";
 import { bankBlockerText } from "../../viewkit/describe";
 import { bankOpText } from "../../viewkit/venues";
@@ -14,15 +14,17 @@ function BankRow({ op, state, dispatch }: { op: BankOp; state: GameView; dispatc
   const { player } = state;
   const copy = bankOpText(op);
   const amount = parseAmount(text);
-  // A primeira operação da visita paga as horas; as seguintes, enquanto o jogador continua no banco, são grátis.
+  // A primeira operação da visita leva um tempo; as seguintes, enquanto o jogador continua no banco, são grátis.
   const hours = bankHours(player);
-  const cost = hours > 0 ? `${hours} h` : "grátis nesta visita";
+  const cost = hours > 0 ? "leva um tempo" : "grátis nesta visita";
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   useHoursTarget(`bank:${op}`, hovered || focused ? { kind: "bank", op } : null);
   const max = bankMax(player, op);
   const empty = text.trim() === "";
-  const reason = empty ? null : bankBlocker(player, op, amount);
+  // Faltar tempo não bloqueia antes do toque: as regras recusam sem gastar nada ("Não dá mais tempo esta semana").
+  const blocked = empty ? null : bankBlocker(player, op, amount);
+  const reason = blocked === "insufficient_hours" ? null : blocked;
   const inputId = `pm-bank-${op}`;
   return (
     <li
@@ -85,7 +87,7 @@ export function BankPanel({ state, dispatch }: { state: GameView; dispatch: (act
   return (
     <>
       <p className="pm-gate" role="note" data-tone="info">
-        A primeira operação de cada visita custa {bankVisitHours} h; as seguintes, sem sair do banco, são grátis. Quanto mais dinheiro na mão, maior a chance de assalto; o que está no banco fica a salvo. Dívida: limite de ${debtCap} no total e juros de {rate}% por semana, cobrados na virada. Com a dívida no limite, só dá para comprar comida e pagar a dívida.
+        A primeira operação de cada visita leva um tempo; as seguintes, sem sair do banco, são grátis. Quanto mais dinheiro na mão, maior a chance de assalto; o que está no banco fica a salvo. Dívida: limite de ${debtCap} no total e juros de {rate}% por semana, cobrados na virada. Com a dívida no limite, só dá para comprar comida e pagar a dívida.
       </p>
       <ul className="pm-offers pm-bank-list" aria-label="Operações do banco">
         {bankOps.map((op) => (

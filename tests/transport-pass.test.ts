@@ -145,19 +145,19 @@ describe("passe de ônibus: validade nas viradas de semana", () => {
 });
 
 describe("passe de ônibus: viagem", () => {
-  it("a tarifa é $0 com passe ativo; o tempo é o mesmo do ônibus (−1 h, só 3 h ou mais)", () => {
+  it("a tarifa é $0 com passe ativo; o tempo é o mesmo do ônibus (−1 h, só 2 h ou mais)", () => {
     const state = withTransport(fresh(1), { pass: 3 });
     const ride = walk(state, "terminal", "bus");
-    expect(ride.events).toEqual([{ type: "Walked", player: 0, from: "home", to: "terminal", hours: 2, mode: "bus", modeSaved: 1, pass: true }]);
+    expect(ride.events).toEqual([{ type: "Walked", player: 0, from: "home", to: "terminal", hours: 1, mode: "bus", modeSaved: 1, pass: true }]);
     expect(me(ride.state).cash).toBe(me(state).cash);
-    expect(me(ride.state).hours).toBe(me(state).hours - 2);
+    expect(me(ride.state).hours).toBe(me(state).hours - 1);
     expect(me(ride.state).transport.pass).toBe(3); // usar não gasta semana
-    // sem passe o mesmo trecho custa 2 h e $8: o passe não dá desconto de tempo extra
+    // sem passe o mesmo trecho custa 1 h e $8: o passe não dá desconto de tempo extra
     const plain = walk(fresh(1), "terminal", "bus");
-    expect(plain.events[0]).toMatchObject({ hours: 2, fare: busFare });
+    expect(plain.events[0]).toMatchObject({ hours: 1, fare: busFare });
   });
 
-  it("o passe não amplia o serviço: trechos de 1 h e 2 h seguem sem ônibus (no_service), sem mutação", () => {
+  it("o passe não amplia o serviço: trechos de 1 h seguem sem ônibus (no_service), sem mutação", () => {
     const state = withTransport(fresh(1), { pass: 3 });
     for (const to of ["padaria", "mercado"]) {
       const result = walk(state, to, "bus");
@@ -218,13 +218,11 @@ describe("passe de ônibus: viagem", () => {
       expect(b.payment).toBeNull();
       expect(b.passUsed).toBe(false);
     }
-    // ônibus com passe e sono numa rota de 3 h: 3 → 2 (ônibus) → 1 (sono), uma carga, tarifa $0
+    // ônibus com passe e sono numa rota de 2 h: 2 → 1 (ônibus); já em 1 h, o sono não desconta nem gasta carga
     const ride = walk(withPass, "terminal", "bus");
-    expect(ride.events[0]).toMatchObject({ hours: 1, modeSaved: 1, saved: 1, pass: true });
-    expect(me(ride.state).restBonus?.charges).toBe(1);
-    // numa rota já em 1 h a carga não é gasta (o passe não muda isso)
-    const one = withTransport(base, { pass: 3 }, { restBonus: simple(1) });
-    expect(me(walk(one, "terminal", "bus").state).restBonus).toBeNull(); // 3 → 1 usa a última carga
+    expect(ride.events[0]).toMatchObject({ hours: 1, modeSaved: 1, pass: true });
+    expect(ride.events[0]).not.toHaveProperty("saved");
+    expect(me(ride.state).restBonus).toBe(me(withPass).restBonus);
     const car = walk(withPass, "terminal", "car");
     expect(me(car.state).restBonus).toBe(me(withPass).restBonus);
   });
@@ -233,7 +231,7 @@ describe("passe de ônibus: viagem", () => {
     const state = withTransport(fresh(1), { pass: 3 });
     const frozen = JSON.stringify(state);
     const quote = tq(state, place("home"), place("terminal"), "bus");
-    expect(quote).toMatchObject({ payment: "pass", passUsed: true, fare: 0, ticketUsed: false, hours: 2, blocker: null });
+    expect(quote).toMatchObject({ payment: "pass", passUsed: true, fare: 0, ticketUsed: false, hours: 1, blocker: null });
     const bus = legalWalks(state).filter((a) => a.type === "Walk" && a.mode === "bus");
     expect(bus.length).toBeGreaterThan(0);
     for (const a of bus) expect(a).toMatchObject({ pay: "pass" });

@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 
 // Os números de XP e a lista de conquistas vivem em content/xp.json, na raiz do repositório (PROVISÓRIOS), junto do
 // resto do conteúdo do jogo: o jogo lê os critérios das conquistas, o servidor lê o XP. Este módulo só os lê e tipa.
-// O caminho relativo é o mesmo em src/xp/ (dev e testes: server/src/xp → raiz) e em dist/src/xp/ (imagem: /app).
+// Em dev e nos testes este módulo está em server/src/xp/ (três níveis até a raiz do repositório); no build ele vai
+// dentro do pacote do esbuild, em dist/src/ (dois níveis até /app, onde a imagem põe content/xp.json).
 
 export interface AchievementDef {
   readonly id: string;
@@ -35,7 +36,9 @@ export interface XpConfig {
 
 /** `XP_CONFIG` troca o arquivo (testes, ajuste local); o padrão é content/xp.json. */
 export function xpConfigPath(): string {
-  return process.env.XP_CONFIG || join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "content", "xp.json");
+  const here = dirname(fileURLToPath(import.meta.url));
+  const root = here.endsWith(join("dist", "src")) ? join(here, "..", "..") : join(here, "..", "..", "..");
+  return process.env.XP_CONFIG || join(root, "content", "xp.json");
 }
 
 export const xpConfig = JSON.parse(readFileSync(xpConfigPath(), "utf8")) as XpConfig;

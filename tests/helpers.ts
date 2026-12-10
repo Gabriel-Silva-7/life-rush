@@ -1,3 +1,4 @@
+import balance from "../content/balance.json";
 import { newGame, newHousing, step } from "../rules";
 import type { GameState, Housing, HousingTier, PlayerState, Session } from "../rules";
 
@@ -14,7 +15,7 @@ export function fresh(seed = 1): GameState {
     ...state,
     weather: "normal",
     news: null,
-    players: state.players.map((player) => ({ ...player, pendingEvent: null, hours: 60, role: { ...player.role, id: player.role.id ?? player.role.offer[0] } })),
+    players: state.players.map((player) => ({ ...player, pendingEvent: null, hours: balance.hoursPerWeek, role: { ...player.role, id: player.role.id ?? player.role.offer[0] } })),
   };
 }
 

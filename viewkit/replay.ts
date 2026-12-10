@@ -76,14 +76,13 @@ export function resultParts(step: Extract<TurnStep, { kind: "result" | "bank" }>
   return feedbackForEvent(step.event, player)?.deltas.map((delta) => delta.text) ?? [];
 }
 
-const hoursText = (hours: number) => (hours > 0 ? `${hours} h` : "");
-
 /** Texto de um passo para a faixa do replay e para a lista. */
 export function stepText(step: TurnStep, turn: Pick<TurnRecord, "player" | "masked">, custom?: LabelResolver): string {
   const label = (id: string) => placeLabel(id, custom);
   switch (step.kind) {
     case "travel": {
-      const cost = [hoursText(step.hours), step.fare ? `$${step.fare}` : ""].filter(Boolean).join(", ");
+      // O tempo fica escondido: o replay diz só a tarifa.
+      const cost = step.fare ? `$${step.fare}` : "";
       return `Foi ${modeText[travelKind(step)]} de ${label(step.from)} para ${label(step.to)}${cost ? ` (${cost})` : ""}.`;
     }
     case "open":
@@ -92,7 +91,7 @@ export function stepText(step: TurnStep, turn: Pick<TurnRecord, "player" | "mask
       return `Escolheu: ${actionName(step.placeId, step.actionId, step.jobId)}.`;
     case "result": {
       const name = actionName(step.event.placeId, step.event.actionId, step.event.jobId ?? null);
-      const parts = [hoursText(step.event.hours), ...resultParts(step, turn.player)].filter(Boolean);
+      const parts = resultParts(step, turn.player).filter(Boolean);
       return `${name}${parts.length ? `: ${parts.join(", ")}` : ""}.`;
     }
     case "bank": {

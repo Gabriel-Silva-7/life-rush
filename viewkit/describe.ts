@@ -1,6 +1,7 @@
-import { bankHours, prankCounter, busFare, debtCap, eventById, findOffer, headlineById, jobById, newsClosed, newsGains, offerCost, offerHours, offerPrice, petBuy, petById, passWeeks, places, rentEveryWeeks, roleById, sameBuilding, shiftPay, sleepLevels, travelQuote } from "../rules";
+import { prankCounter, busFare, debtCap, eventById, findOffer, headlineById, jobById, newsClosed, newsGains, offerCost, offerPrice, optionHours, optionPreview, previewOption, petBuy, petById, passWeeks, places, rentEveryWeeks, roleById, sameBuilding, shiftPay, shiftsToPromotion, sleepLevels, travelQuote } from "../rules";
 import { blockedForAttacker, prankBlockerText, prankName } from "./sabotage";
-import type { ActionRejection, BankOp, BankRejection, Deltas, EquipmentId, EventOption, GameEvent, GameView, Offer, PlayerView, SleepLevel, TravelMode, TravelPayment, WalkRejection } from "../rules";
+import { SEMANA_CHEIA, TIME_UP, timeUpText } from "./time";
+import type { ActionRejection, BankOp, BankRejection, CashLoss, Deltas, EquipmentId, EventOption, EventOutcome, GameEvent, GameView, JobState, Offer, PlayerView, PreviewActor, SleepLevel, WalkRejection } from "../rules";
 
 /** Resolve o nome mostrado na cena (a vista pode renomear lugares, ex.: “Apartamento”). */
 export type LabelResolver = (placeId: string) => string | undefined;
@@ -34,13 +35,13 @@ export const equipmentNames: Readonly<Record<EquipmentId, string>> = {
   luxuryBed: "cama luxuosa",
 };
 
-const nextActions = (n: number) => (n === 1 ? "na próxima ação" : `nas próximas ${n} ações`);
+const nextActions = (n: number) => (n === 1 ? "a próxima ação" : `as próximas ${n} ações`);
 
-/** Texto curto do bônus de tempo de um nível do sono (“−1 h nas próximas 2 ações”). */
+/** Texto curto do bônus de tempo de um nível do sono, sem número nem duração (“o sono encurta as próximas 2 ações”). */
 export function savingText(level: SleepLevel): string {
   const saving = sleepLevels[level].saving;
   if (!saving) return "sem bônus de tempo";
-  return `−${saving.hours} h ${nextActions(saving.charges)} ou caminhadas de mais de 1 h`;
+  return `o sono encurta ${nextActions(saving.charges)} ou caminhadas`;
 }
 
 /**
@@ -81,9 +82,29 @@ export function jobLabels(offer: Offer, player: Pick<PlayerView, "job">): string
   if (!job) return [];
   if (offer.kind === "apply") return [];
   if (offer.kind === "work") {
-    return player.job?.jobId === job.id ? [`+$${shiftPay(player.job, offer.hours)} no turno`] : [`$${job.wage}/h`];
+    return player.job?.jobId === job.id ? [`+$${shiftPay(player.job, offer.hours)} no turno`] : [`$${job.wage * offer.hours} por turno`];
   }
   return [];
+}
+
+/**
+ * Texto da linha do turno para quem tem o emprego: quanto o turno paga agora (já promovido, quando é o caso) e depois da
+ * promoção, pela mesma `shiftPay` que paga o turno (sem horas: o tempo fica escondido). Outras ofertas ficam com o texto
+ * do catálogo.
+ */
+export function offerBlurb(offer: Offer, player: Pick<PlayerView, "job">): string {
+  const job = player.job;
+  const def = offer.job ? jobById(offer.job) : undefined;
+  if (offer.kind !== "work" || !def || !job || job.jobId !== def.id) return offer.blurb;
+  // O tempo fica escondido: o turno diz quanto paga, sem horas nem salário por hora.
+  const head = `Um turno como ${def.label} paga $${shiftPay(job, offer.hours)}`;
+  if (job.promoted) return `${head} (já promovido).`;
+  return `${head}. Promoção depois de ${shiftsToPromotion} turnos: $${shiftPay({ ...job, promoted: true }, offer.hours)} por turno.`;
+}
+
+/** Pagamento de um turno antes → depois da promoção (“$42 → $48 por turno”), pela mesma `shiftPay` da regra. */
+export function promotionPayText(job: JobState, hours: number): string {
+  return `$${shiftPay({ ...job, promoted: false }, hours)} → $${shiftPay({ ...job, promoted: true }, hours)} por turno`;
 }
 
 /** Variações de um conjunto de números como texto curto (“Saúde −4, Estresse +3”). */
@@ -97,19 +118,76 @@ function deltaParts(deltas: Pick<Deltas, AttributeKey | "money">, skipMoney = fa
   return parts;
 }
 
-/** Rótulos de uma opção de evento (“−2 h”, “−$10”, “+3 Estresse”). */
-export function optionLabels(option: EventOption): string[] {
+/** Perda da mão como texto fixo: “−40% da mão (até $200)”; com 100%, só o teto (“até −$45”). */
+function cashLossLabel(loss: CashLoss): string {
+  return loss.percent >= 100 ? `até −$${loss.max}` : `−${loss.percent}% da mão (até $${loss.max})`;
+}
+
+/** Dinheiro e atributos fixos de uma opção ou de um desfecho (“−$10”, “+3 Felicidade”), sem saber quem escolhe. */
+function staticParts(outcome: EventOutcome): string[] {
   const labels: string[] = [];
-  if (option.hours) labels.push(`${signed(option.hours)} h`);
-  if (option.money) labels.push(`${option.money > 0 ? "+" : "−"}$${Math.abs(option.money)}`);
-  if (option.cashLoss) labels.push(`−${option.cashLoss.percent}% da mão (até $${option.cashLoss.max})`);
+  if (outcome.money) labels.push(`${outcome.money > 0 ? "+" : "−"}$${Math.abs(outcome.money)}`);
+  if (outcome.cashLoss) labels.push(cashLossLabel(outcome.cashLoss));
   for (const [key, name] of Object.entries(attributeNames)) {
-    const value = option.effects?.[key as AttributeKey];
+    const value = outcome.effects?.[key as AttributeKey];
     if (value) labels.push(`${signed(value)} ${name}`);
+  }
+  return labels;
+}
+
+/** Dinheiro e atributos que mudam de verdade (“−$48”, “+6 Estresse”). */
+function realParts(deltas: Deltas): string[] {
+  const labels: string[] = [];
+  if (deltas.money) labels.push(`${deltas.money > 0 ? "+" : "−"}$${Math.abs(deltas.money)}`);
+  for (const [key, name] of Object.entries(attributeNames)) {
+    const value = deltas[key as AttributeKey];
+    if (value) labels.push(`${signed(value)} ${name}`);
+  }
+  return labels;
+}
+
+/**
+ * Rótulos de uma opção de evento (“perde parte da semana”, “−$10”, “+3 Estresse”). O tempo vai sem número. Com o
+ * jogador, os números são os que a regra aplica a ele (`optionPreview`: perda da mão já calculada, ganhos reduzidos na
+ * faixa alta, limites); sem ele, os do catálogo. Numa opção com sorteio, dinheiro e atributos ficam nas faixas de
+ * `optionOdds`.
+ */
+export function optionLabels(option: EventOption, player?: PreviewActor): string[] {
+  const labels: string[] = [];
+  const hours = optionHours(option);
+  if (hours < 0) labels.push("perde parte da semana");
+  else if (hours > 0) labels.push("ganha um tempinho na semana");
+  if (!option.risk && player) {
+    const { deltas } = optionPreview(player, option);
+    const loss = option.cashLoss;
+    const lossNote = loss ? (loss.percent >= 100 ? ` (até $${loss.max})` : ` (${loss.percent}% da mão, até $${loss.max})`) : "";
+    if (deltas.money) labels.push(`${deltas.money > 0 ? "+" : "−"}$${Math.abs(deltas.money)}${lossNote}`);
+    for (const [key, name] of Object.entries(attributeNames)) {
+      const nominal = option.effects?.[key as AttributeKey] ?? 0;
+      const value = deltas[key as AttributeKey];
+      if (value) labels.push(`${signed(value)} ${name}${value !== nominal ? " (reduzido)" : ""}`);
+      else if (nominal) labels.push(`${name} já no limite`);
+    }
+  } else if (!option.risk) {
+    labels.push(...staticParts(option));
   }
   if (option.meals) labels.push(`+${option.meals} ${option.meals === 1 ? "refeição" : "refeições"}`);
   if (option.leisure) labels.push("conta como lazer");
   return labels;
+}
+
+/**
+ * Faixas de uma opção com sorteio, com a chance de cada uma (“50%: −$18”, “50%: −$72”). Com `player`, os valores que a
+ * escolha aplicaria agora. Vazio numa opção sem sorteio.
+ */
+export function optionOdds(option: EventOption, player?: PreviewActor): string[] {
+  const risk = option.risk;
+  if (!risk) return [];
+  const text = (parts: string[]) => (parts.length ? parts.join(", ") : "nada muda");
+  if (player) return previewOption(player, option).outcomes.map((outcome) => `${outcome.chance}%: ${text(realParts(outcome.deltas))}`);
+  const base: EventOutcome = { money: option.money, cashLoss: option.cashLoss, effects: option.effects };
+  const merge = (outcome: EventOutcome) => [...staticParts(base), ...staticParts(outcome)];
+  return [`${risk.chance}%: ${text(merge(risk.success))}`, `${100 - risk.chance}%: ${text(merge(risk.failure))}`];
 }
 
 const turnTexts = {
@@ -127,14 +205,14 @@ export function restStatus(player: Pick<PlayerView, "restBonus">): string | null
   if (!bonus) return null;
   const saving = sleepLevels[bonus.level].saving;
   if (!saving) return null;
-  const faster = saving.fastWalk ? ", caminhada mais rápida" : "";
-  return `Sono (${sleepLevels[bonus.level].label.toLowerCase()}): −${saving.hours} h ${nextActions(bonus.charges)} ou caminhadas de mais de 1 h${faster}, até o fim da semana.`;
+  const faster = "";
+  return `Sono (${sleepLevels[bonus.level].label.toLowerCase()}): o sono encurta ${nextActions(bonus.charges)} ou caminhadas${faster}, até o fim da semana.`;
 }
 
 /** “$90 e 1 h”: custo da geladeira usada, lido do catálogo para o texto nunca divergir. */
 function fridgeCostText(): string {
   const offer = findOffer("shopping", "buy_fridge");
-  return offer ? `$${offerPrice(offer)} e ${offer.hours} h` : "na Loja de móveis";
+  return offer ? `$${offerPrice(offer)}` : "na Loja de móveis";
 }
 
 /** Texto de “como conseguir a geladeira” (apartamento, mercado, cobertura). */
@@ -174,7 +252,7 @@ export function bankBlockerText(reason: BankRejection, op: BankOp, state: GameVi
     case "exceeds_debt":
       return player.debt === 0 ? "Você não tem dívida." : `Você deve $${player.debt}: não dá para pagar mais que isso.`;
     case "insufficient_hours":
-      return `Falta tempo: a operação custa ${bankHours(player)} h e restam ${state.hours} h.`;
+      return timeUpText(state);
   }
 }
 
@@ -215,10 +293,8 @@ export function blockerText(reason: ActionRejection, offer: Offer, state: GameVi
         : `Falta dinheiro em mão: faltam $${offerCost(state.player, offer, state.news) - state.player.cash}.${bankHint(state.player)}`;
     case "debt_limit":
       return debtLimitText;
-    case "insufficient_hours": {
-      const cost = offerHours(state.player, offer);
-      return `Faltam ${cost - state.hours} h: custa ${cost} h e restam ${state.hours} h.`;
-    }
+    case "insufficient_hours":
+      return timeUpText(state);
     case "no_job":
       return `Você precisa do emprego de ${jobById(offer.job ?? "")?.label ?? "…"} para trabalhar aqui. Candidate-se na Agência.`;
     case "already_employed":
@@ -253,8 +329,6 @@ function walkRejectionText(
   to: string,
   state: GameView,
   labelOf: LabelResolver | ((id: string) => string),
-  mode: TravelMode = "foot",
-  pay?: TravelPayment,
 ): string {
   const from = places.find((place) => place.id === state.placeId);
   const target = places.find((place) => place.id === to);
@@ -265,10 +339,8 @@ function walkRejectionText(
       return `Você já está em ${labelOf(to)}.`;
     case "place_closed":
       return `Nada mudou. ${closedText(state, to, (id) => labelOf(id) ?? labelFor(id))}`;
-    case "insufficient_hours": {
-      const cost = from && target ? travelQuote(state.player, state.weather, from, target, mode, pay, state.news).hours : 0;
-      return `Horas insuficientes para ir até ${labelOf(to)}: custa ${cost} h e restam ${state.hours} h.`;
-    }
+    case "insufficient_hours":
+      return timeUpText(state);
     case "unknown_mode":
     case "unknown_payment":
       return "Nada mudou. Modo de viagem ou forma de pagamento desconhecidos.";
@@ -276,7 +348,7 @@ function walkRejectionText(
       return "Nada mudou. Você ainda não tem carro: compre um na Revenda de carros.";
     case "no_service":
       if (from && target && sameBuilding(from, target)) return "Nada mudou. No mesmo prédio não há ônibus nem carro: use o elevador.";
-      return "Nada mudou. O ônibus só serve trechos longos (3 h ou mais a pé). Vá a pé ou de carro.";
+      return "Nada mudou. O ônibus não serve este trecho. Vá a pé ou de carro.";
     case "no_pass":
       return "Nada mudou. Você não tem passe ativo: compre no Terminal ou pague a tarifa.";
     case "no_ticket":
@@ -300,29 +372,35 @@ export function describeEvent(event: GameEvent | undefined, state: GameView, cus
     case "Walked": {
       if (event.sameBuilding) return `Você foi de ${labelOf(event.from)} para ${labelOf(event.to)}, no mesmo prédio. Sem custo de deslocamento.`;
       const parts: string[] = [];
-      if (event.modeSaved) parts.push(`−${event.modeSaved} h ${event.mode === "bus" ? "pelo ônibus" : "pelo carro"}`);
-      if (event.saved) parts.push(`−${event.saved} h pelo sono${event.fast ? ", caminhada mais rápida" : ""}`);
-      if (event.petSaved) parts.push(`−${event.petSaved} h pelo passeio com o cachorro`);
-      if (event.prankHours) parts.push(`+${event.prankHours} h pela pegadinha${state.player.prank.active ? ` de ${playerName(state, state.player.prank.active.from)}` : ""}`);
+      if (event.modeSaved) parts.push(`${event.mode === "bus" ? "o ônibus" : "o carro"} encurtou o caminho`);
+      if (event.saved) parts.push("o sono encurtou");
+      if (event.petSaved) parts.push("o passeio com o cachorro encurtou");
+      if (event.prankHours) parts.push(`atrasado pela pegadinha${state.player.prank.active ? ` de ${playerName(state, state.player.prank.active.from)}` : ""}`);
       const how = event.mode === "bus" ? " de ônibus" : event.mode === "car" ? " de carro" : "";
       const paid = event.fare ? ` e $${event.fare}` : event.pass ? " (passe ativo, tarifa $0)" : event.ticket ? " (bilhete usado)" : "";
-      return `Você foi de ${labelOf(event.from)} para ${labelOf(event.to)}${how}. Custo: ${event.hours} h${paid}${parts.length ? ` (${parts.join(", ")})` : ""}.`;
+      const cost = event.fare ? ` Custo: $${event.fare}.` : "";
+      const note = paid && !event.fare ? paid : "";
+      return `Você foi de ${labelOf(event.from)} para ${labelOf(event.to)}${how}${note}${parts.length ? ` (${parts.join(", ")})` : ""}.${cost}`;
     }
     case "WalkRejected":
-      return walkRejectionText(event.reason, event.to, state, labelOf, event.mode, event.pay);
+      return walkRejectionText(event.reason, event.to, state, labelOf);
     case "ActionDone": {
       const offer = findOffer(event.placeId, event.actionId, event.jobId);
       const { deltas } = event;
-      // Compras sem tempo (bilhete e passe do Terminal) não mostram "−0 h".
-      const parts = event.hours > 0 ? [`−${event.hours} h${event.saved ? ` (−${event.saved} h pelo sono)` : ""}`] : [];
+      // O tempo fica escondido: só se diz quando o sono deixou a ação mais rápida.
+      const parts = event.saved ? ["o sono encurtou"] : [];
       if (deltas.money !== 0) parts.push(`${deltas.money > 0 ? "+" : "−"}$${Math.abs(deltas.money)}`);
       if (deltas.fridge !== 0) parts.push(`geladeira ${signed(deltas.fridge)} (agora ${state.player.fridge}/14)`);
       parts.push(...deltaParts(deltas, true));
-      const promoted = event.promoted ? " Promoção: o salário subiu 25%!" : "";
+      const promoted = event.promoted
+        ? state.player.job && offer
+          ? ` Promoção! Pagamento do turno: ${promotionPayText(state.player.job, offer.hours)}.`
+          : " Promoção!"
+        : "";
       const bought = event.unlocked
         ? ` Comprado: ${equipmentNames[event.unlocked]}.`
         : event.vehicle
-          ? " Você comprou o carro simples: viagens mais curtas e de graça."
+          ? " Você comprou o carro simples: ele encurta os caminhos, de graça."
           : event.ticket
             ? " Bilhete guardado para a sua próxima viagem de ônibus."
             : event.pass
@@ -338,18 +416,21 @@ export function describeEvent(event: GameEvent | undefined, state: GameView, cus
             event.sleep.charges > 0 ? `${savingText(event.sleep.level)} (${event.sleep.charges} cargas)` : "sem bônus de tempo"
           }.`
         : "";
-      return `${offer?.label ?? event.actionId}: ${parts.join(", ")}.${promoted}${bought}${moved}${slept}`;
+      return `${offer?.label ?? event.actionId}${parts.length ? `: ${parts.join(", ")}` : ""}.${promoted}${bought}${moved}${slept}`;
     }
     case "ActionRejected": {
       const offer = findOffer(event.placeId, event.actionId, event.jobId);
       if (event.reason === "event_pending" || event.reason === "not_your_turn" || event.reason === "game_over") return `Nada mudou. ${turnTexts[event.reason]}`;
+      if (event.reason === "insufficient_hours") return timeUpText(state);
       return offer ? `Nada mudou. ${blockerText(event.reason, offer, state, custom)}` : "Ação desconhecida.";
     }
     case "EventChosen": {
       const def = eventById(event.eventId);
       const option = def?.options[event.optionIndex];
-      const parts = [...(event.hours ? [`−${event.hours} h`] : []), ...deltaParts(event.deltas)];
-      return `${def?.label ?? "Evento"}: ${option?.label ?? ""}${parts.length ? ` (${parts.join(", ")})` : ""}.`;
+      const time = event.hours > 0 ? ["perde parte da semana"] : event.hours < 0 ? ["ganha um tempinho na semana"] : [];
+      const parts = [...time, ...deltaParts(event.deltas)];
+      const luck = event.lucky === undefined ? "" : event.lucky ? " Deu certo." : " Não deu certo.";
+      return `${def?.label ?? "Evento"}: ${option?.label ?? ""}${parts.length ? ` (${parts.join(", ")})` : ""}.${luck}`;
     }
     case "BankDone": {
       const where = labelOf("banco");
@@ -361,13 +442,13 @@ export function describeEvent(event: GameEvent | undefined, state: GameView, cus
         borrow: `Você pegou ${amount} de empréstimo em ${where}.`,
         repay: `Você pagou ${amount} da dívida em ${where}.`,
       };
-      const time = event.hours > 0 ? `−${event.hours} h` : "Grátis nesta visita";
-      return `${said[event.op]} ${time}. ${after}`;
+      const time = event.hours > 0 ? "" : " Grátis nesta visita.";
+      return `${said[event.op]}${time} ${after}`;
     }
     case "BankRejected":
-      return `Nada mudou. ${bankBlockerText(event.reason, event.op, state, custom)}`;
+      return event.reason === "insufficient_hours" ? timeUpText(state) : `Nada mudou. ${bankBlockerText(event.reason, event.op, state, custom)}`;
     case "EventRejected":
-      return event.reason === "insufficient_money" ? "Nada mudou. Falta dinheiro em mão para essa opção." : event.reason === "insufficient_hours" ? "Nada mudou. Horas insuficientes para essa opção." : "Nada mudou. Essa resposta não vale agora.";
+      return event.reason === "insufficient_money" ? "Nada mudou. Falta dinheiro em mão para essa opção." : event.reason === "insufficient_hours" ? `Nada mudou. ${TIME_UP}` : "Nada mudou. Essa resposta não vale agora.";
     case "EndWeekRejected":
       return `Nada mudou. ${turnTexts[event.reason]}`;
     case "RoleChosen":
@@ -377,24 +458,26 @@ export function describeEvent(event: GameEvent | undefined, state: GameView, cus
     case "PrankSent": {
       const target = playerName(state, event.target);
       const where = event.placeId ? ` (${labelOf(event.placeId)})` : "";
-      const cost = `−${event.hours} h, −$${event.price}, Estresse +${prankCounter.buyerStress}`;
+      const cost = `−$${event.price}, Estresse +${prankCounter.buyerStress}`;
       if (event.blocked) return `${prankName(event.effect)}${where} para ${target}: ${cost}. ${blockedForAttacker(target)}`;
       return `${prankName(event.effect)}${where} encomendado para ${target}: ${cost}. Vale na próxima semana de ${target}.`;
     }
     case "PrankRejected":
+      if (event.reason === "insufficient_hours") return timeUpText(state);
       return `Nada mudou. ${prankBlockerText(event.reason, { target: playerName(state, event.target), weeks: state.weeks, cash: state.player.cash, hours: state.hours })}`;
     case "InsuranceBought":
-      return `Seguro de pegadinha ativo: −${event.hours} h, −$${event.price}. A próxima pegadinha que chegar para você é barrada.`;
+      return `Seguro de pegadinha ativo: −$${event.price}. A próxima pegadinha que chegar para você é barrada.`;
     case "InsuranceRejected":
+      if (event.reason === "insufficient_hours") return timeUpText(state);
       return `Nada mudou. ${prankBlockerText(event.reason, { weeks: state.weeks, cash: state.player.cash, hours: state.hours })}`;
     case "FineResolved":
-      return event.paid > 0 ? `Multa paga: −$${event.paid}. Pelo menos o assobio está quitado.` : `Multa contestada: −${event.hours} h na fila do guichê. Valeu a pena (talvez).`;
+      return event.paid > 0 ? `Multa paga: −$${event.paid}. Pelo menos o assobio está quitado.` : "Multa contestada: você perdeu parte da semana na fila do guichê. Valeu a pena (talvez).";
     case "FineRejected":
       return event.reason === "no_fine" ? "Nada mudou. Não há multa para decidir." : `Nada mudou. ${turnTexts[event.reason]}`;
     case "RentNoticeRejected":
       return event.reason === "no_notice" ? "" : `Nada mudou. ${turnTexts[event.reason]}`;
     case "TurnEnded":
-      return "Você encerrou a sua semana.";
+      return event.auto ? SEMANA_CHEIA : "Você encerrou a sua semana.";
     case "WeekStarted":
       return `Semana ${event.week} iniciada.`;
     case "GameEnded":

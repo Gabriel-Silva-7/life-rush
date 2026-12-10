@@ -5,7 +5,6 @@ import type { TravelMode } from "../../rules";
 import type { StageProps } from "../../viewkit";
 import {
   IMAGE,
-  PAWN_HEIGHT,
   destinations as sceneDestinations,
   LIFT,
   CATEGORY_LABEL,
@@ -14,23 +13,22 @@ import {
   pinTip,
   townLiftPath,
   townPath,
-  townPathLength,
-  townPositionOnPath,
 } from "../../viewkit/town";
 import type { TownDestination } from "../../viewkit/town";
-import { alternativesHint, chosenOption, footShortfall, quoteSavings } from "../../viewkit/travel";
+import { alternativesHint, chosenOption, quoteSavings } from "../../viewkit/travel";
 import type { TripOption } from "../../viewkit/travel";
 import { walkProgress } from "../../viewkit/walk";
-import { Character2D } from "../a/Character2D";
-import type { Character2DHandle } from "../a/Character2D";
+import { footZ, headingAt, leaderOf, makeRoute, orderBadges, pawnColorOf, pawnState, pointAt, spreadPawns } from "../../viewkit/actors";
+import { AmbientActors, Pawn, VehicleActor } from "./Actors";
+import type { PawnHandle, VehicleHandle } from "./Actors";
 import { useHoursTarget } from "./preview";
 import { TripChooser } from "./TripChooser";
-import { LiftCabin, Vehicle } from "./Vehicle";
-import type { VehicleHandle } from "./Vehicle";
+import { LiftCabin } from "./Vehicle";
 import { ArtPicture, townArt, useArtLevel } from "./ArtPicture";
-import { artSources } from "../../viewkit/art";
+import { artFallback, artSources } from "../../viewkit/art";
+import { visibleSprites } from "../../viewkit/mapStage";
 import { MapStage, useMapRuntime } from "./MapStage";
-import type { MapStageHandle } from "./MapStage";
+import type { MapStageHandle, SpriteLevel } from "./MapStage";
 import { PinChips, pinUrl, ringUrl } from "./MapPins";
 import type { ChipItem } from "./MapPins";
 import { MiniMap } from "./MiniMap";
@@ -43,8 +41,6 @@ import "./town.css";
 
 const pctX = (x: number) => `${((x / IMAGE.width) * 100).toFixed(3)}%`;
 const pctY = (y: number) => `${((y / IMAGE.height) * 100).toFixed(3)}%`;
-const identity = (x: number, y: number) => ({ x, y });
-const PAWN_SIZE = PAWN_HEIGHT / 2.1;
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 /** Texto da faixa durante o deslocamento, conforme o meio. */
 const MOVING_KICKER = { foot: "Caminhando para", bus: "De ônibus para", car: "De carro para", lift: "No elevador para" } as const;
@@ -56,12 +52,22 @@ const CHOOSER_HEIGHT = 300;
 const PHONE_BAND_TOP = 300;
 const PHONE_SHEET_HEIGHT = 410;
 const ART = townArt.get("litoral")!;
+/**
+ * Desenhos do palco (lotes). Nenhuma situação da cidade está ligada: as regras ainda não têm uma semana de festa (rifa
+ * e quermesse são cartas de cada jogador), então a barraquinha fica guardada até existir esse estado.
+ */
+const CITY_SPRITES = visibleSprites(new Set());
+/** O nome do desenho em content/town.json é o nome da arte em src/assets/town/. */
+const spriteUrl = (file: string, level: SpriteLevel) => {
+  const set = townArt.get(file);
+  return set ? artFallback(set, level) : undefined;
+};
 
-export default function TownView({ state, events, destinations: places, dispatch, walk, outfit, selectedId, onSelect }: StageProps) {
+export default function TownView({ state, events, destinations: places, dispatch, walk, selectedId, onSelect, presence }: StageProps) {
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<MapStageHandle>(null);
   const runtime = useMapRuntime();
-  const pawn = useRef<Character2DHandle>(null);
+  const pawn = useRef<PawnHandle>(null);
   const vehicleRef = useRef<VehicleHandle>(null);
   const liftRef = useRef<SVGGElement>(null);
   const artRef = useRef<HTMLImageElement>(null);
@@ -103,33 +109,44 @@ export default function TownView({ state, events, destinations: places, dispatch
     return () => observer.disconnect();
   }, []);
 
-  useLayoutEffect(() => {
-    pawn.current?.setOutfit(outfit);
-  }, [outfit]);
-
   // Meio de deslocamento da viagem em curso: a pé (o boneco anda), de ônibus ou de carro (o veículo anda pela rua e o
   // boneco some até chegar) ou pelo elevador da torre (mesmo prédio: a cabine sobe ou desce pela fachada).
   const kind = walk?.kind ?? "foot";
   const vehicle = walk && (kind === "bus" || kind === "car") ? kind : null;
   const lifting = walk !== null && kind === "lift";
 
-  // Boneco: na porta quando parado; pelas ruas enquanto anda. A rolagem o acompanha (sempre mostra o local atual).
-  useEffect(() => {
+  // Peões de todos os jogadores, na porta do lugar de cada um (em fila quando dividem a porta, para o lado sem lote). O de quem joga
+  // neste aparelho é o que anda; os outros só aparecem onde estão.
+  const leader = leaderOf(state.players);
+  const orders = orderBadges(state);
+  const pawns = spreadPawns(
+    state.players.map((p) => {
+      const self = p.index === state.viewer;
+      const door = doorPoint(self ? state.placeId : p.placeId);
+      return { index: p.index, name: p.name, kind: p.kind, self, x: door.x, y: door.y };
+    }),
+  );
+  const selfSpot = pawns.find((p) => p.self) ?? { ...doorPoint(state.placeId), index: state.viewer };
+
+  // Peão: na porta quando parado; pelas ruas enquanto anda. A rolagem o acompanha (sempre mostra o local atual). Com
+  // movimento reduzido nada desliza: o peão salta para o destino e o veículo aparece parado na chegada. Antes da
+  // pintura: o peão nunca aparece um quadro na porta do destino antes de sair.
+  useLayoutEffect(() => {
     const handle = pawn.current;
     if (!handle) return;
     const follow = (x: number, y: number) => stage.current?.focus(x, y);
     const { loop } = runtime;
+    const still = walk?.reduced === true || runtime.reducedMotion;
     if (!walk) {
-      const door = doorPoint(state.placeId);
-      handle.setPose(door.x, door.y, 0, 0, 0);
-      follow(door.x, door.y);
+      handle.setPose(selfSpot.x, selfSpot.y);
+      follow(selfSpot.x, selfSpot.y);
       return;
     }
     if (lifting) {
       // Sobe ou desce pela torre: a cabine vai do andar de um lugar ao do outro; o boneco reaparece na porta do destino.
       const [a, b] = townLiftPath(walk.from, walk.to);
       const door = doorPoint(walk.to);
-      handle.setPose(door.x, door.y, 0, 0, 0);
+      handle.setPose(door.x, door.y);
       const place = (t: number) => {
         const y = a.y + (b.y - a.y) * easeInOut(t);
         liftRef.current?.setAttribute("transform", `translate(${a.x} ${y.toFixed(2)})`);
@@ -140,43 +157,48 @@ export default function TownView({ state, events, destinations: places, dispatch
         place(t);
         return t < 1;
       };
-      if (walk.reduced) place(1);
+      if (still) place(1);
       else if (frame()) return loop.add(frame);
       return;
     }
-    const path = townPath(walk.from, walk.to);
-    const total = townPathLength(path);
+    const route = makeRoute(townPath(walk.from, walk.to));
+    const end = pointAt(route, route.length);
     if (vehicle) {
-      // O boneco está dentro do veículo: já fica na porta do destino e só reaparece quando a viagem acaba.
-      const end = path[path.length - 1];
-      handle.setPose(end.x, end.y, 0, 0, 0);
+      // O peão vira o veículo: já fica na porta do destino (escondido) e só reaparece quando a viagem acaba. A vista do
+      // veículo segue a direção da rua (velocidade constante pelo traçado).
+      handle.setPose(end.x, end.y);
       const drive = (t: number) => {
-        const s = townPositionOnPath(path, t);
-        const tilt = Math.max(-14, Math.min(14, Math.atan2(s.dy, Math.abs(s.dx) < 0.05 ? 1 : Math.abs(s.dx)) * 18));
-        vehicleRef.current?.setPose(s.x, s.y, s.dx, walk.reduced ? 0 : tilt, walk.reduced ? 0 : Math.abs(Math.sin(((t * total) / 30) * Math.PI)) * 1.6);
-        follow(s.x, s.y);
+        const d = t * route.length;
+        const p = pointAt(route, d);
+        const h = headingAt(route, d);
+        vehicleRef.current?.setPose(p.x, p.y, h.x, h.y);
+        follow(p.x, p.y);
       };
       const frame = () => {
         const t = walkProgress(walk, performance.now());
         drive(t);
         return t < 1;
       };
-      if (walk.reduced) drive(1);
+      if (still) drive(1);
       else if (frame()) return loop.add(frame);
+      return;
+    }
+    if (still) {
+      handle.setPose(end.x, end.y);
+      follow(end.x, end.y);
       return;
     }
     const frame = () => {
       const t = walkProgress(walk, performance.now());
-      const s = townPositionOnPath(path, t);
-      const phase = ((t * total) / 24) * Math.PI;
-      handle.setPose(s.x, s.y, s.dx, Math.sin(phase), Math.abs(Math.sin(phase)) * 4);
-      follow(s.x, s.y);
-      if (t < 1) return true;
-      handle.setPose(s.x, s.y, 0, 0, 0);
-      return false;
+      const d = t * route.length;
+      const p = pointAt(route, d);
+      // Passo: o peão sobe um pouco a cada passada (só translate).
+      handle.setPose(p.x, p.y, t < 1 ? Math.abs(Math.sin((d / 24) * Math.PI)) * 2.5 : 0);
+      follow(p.x, p.y);
+      return t < 1;
     };
     if (frame()) return loop.add(frame);
-  }, [walk, state.placeId, size.w, size.h, runtime]);
+  }, [walk, state.placeId, selfSpot.x, selfSpot.y, size.w, size.h, runtime]);
 
   useEffect(() => {
     const cam = stage.current;
@@ -201,8 +223,6 @@ export default function TownView({ state, events, destinations: places, dispatch
   // cabe e ajuda, selecionar abre a escolha de viagem e nada é cobrado até a confirmação explícita.
   const choosing = selected !== null && !walk && info(selected)?.trip?.alternatives === true;
   const touchSelected = shown !== undefined && selected === shown.id && !shownInfo?.isCurrent && !choosing;
-  // Sem horas para ir (e sem outra forma que sirva): o destino continua à vista, mas não anda; o motivo fica escrito.
-  const shownShort = shown && !shownInfo?.isCurrent ? footShortfall(shownTrip, state.hours) : 0;
   // O relógio mostra a fatia do destino visto (mouse, foco ou toque); com a escolha de viagem aberta, a do modo marcado.
   const seenMode = choosing && shownTrip ? (chosenOption(shownTrip, pick)?.mode ?? "foot") : "foot";
   useHoursTarget("map", shown && !shownInfo?.isCurrent ? { kind: "trip", to: shown.id, mode: seenMode } : null);
@@ -217,7 +237,8 @@ export default function TownView({ state, events, destinations: places, dispatch
     const touch = pointerType.current === "touch" || pointerType.current === "pen";
     const trip = info(d.id)?.trip;
     // O lugar onde já se está só abre o menu dele (nada de andar nem de custo); outro destino segue o atalho de sempre.
-    if (d.id !== state.placeId && (touch || trip?.alternatives || footShortfall(trip, state.hours) > 0)) setSelected(d.id);
+    // Faltar tempo não muda nada aqui: o clique tenta andar e as regras recusam sem gastar ("Não dá mais tempo esta semana").
+    if (d.id !== state.placeId && (touch || trip?.alternatives)) setSelected(d.id);
     else go(d.id);
   }
 
@@ -311,6 +332,8 @@ export default function TownView({ state, events, destinations: places, dispatch
         width={size.w}
         height={size.h}
         runtime={runtime}
+        sprites={CITY_SPRITES}
+        spriteUrl={spriteUrl}
         extraBottom={choosing && sheet ? PHONE_SHEET_HEIGHT : 0}
         onPointerDown={(e: ReactPointerEvent) => {
           pointerType.current = e.pointerType || "mouse";
@@ -322,25 +345,55 @@ export default function TownView({ state, events, destinations: places, dispatch
             <ArtPicture art={ART} level={artLevel} imgRef={artRef} className="town-art" fetchPriority="high" alt="Cidade litorânea de Life Rush vista de cima: ruas em diagonal, praça com fonte, torre residencial, mercado, cinema, terminal, clínica, academia, lojas, praia à esquerda." draggable={false} />
           ),
           atores: (
-            <>
-              <svg className="town-pawn" viewBox={`0 0 ${IMAGE.width} ${IMAGE.height}`} aria-hidden="true" focusable="false" data-moving={walk ? kind : undefined}>
-                <g style={vehicle || lifting ? { display: "none" } : undefined} data-hidden={vehicle || lifting ? "true" : undefined}>
-                  <Character2D ref={pawn} project={identity} size={PAWN_SIZE} />
-                </g>
-                {vehicle && <Vehicle ref={vehicleRef} kind={vehicle} />}
-              </svg>
-              {/* Recortes da arte sobre o boneco: postes e árvores na frente dele. */}
-              {occluders.map((o) => (
-                <div
-                  key={o.id}
-                  className="town-occ"
-                  data-occluder={o.id}
-                  style={{ clipPath: `polygon(${o.points.map(([x, y]) => `${pctX(x)} ${pctY(y)}`).join(", ")})` }}
-                >
-                  <ArtPicture art={ART} level={artLevel} alt="" draggable={false} />
-                </div>
-              ))}
-            </>
+            <div className="town-actors" data-moving={walk ? kind : undefined}>
+              <AmbientActors runtime={runtime} reserved={walk && !lifting ? 1 : 0} />
+              {pawns.map((p) => {
+                const seat = presence?.(p.index) ?? null;
+                return (
+                  <Pawn
+                    key={p.index}
+                    ref={p.self ? pawn : undefined}
+                    index={p.index}
+                    color={pawnColorOf(p.index)}
+                    x={p.x}
+                    y={p.y}
+                    self={p.self}
+                    name={p.name}
+                    showName={presence !== undefined}
+                    state={pawnState(p.kind, seat)}
+                    crown={leader === p.index}
+                    order={orders.get(p.index)}
+                    hidden={p.self && (vehicle !== null || lifting)}
+                    moving={p.self && walk !== null && kind === "foot"}
+                  />
+                );
+              })}
+              {vehicle && <VehicleActor ref={vehicleRef} kind={vehicle} className="town-vehicle" />}
+              {/* Recortes da arte sobre os atores: postes e árvores na frente de quem passa atrás deles (ordem pelo pé). */}
+              {occluders.map((o) => {
+                // Cada recorte é uma camada só do tamanho dele (a arte inteira deslocada por dentro), não do mapa todo.
+                const xs = o.points.map(([x]) => x);
+                const ys = o.points.map(([, y]) => y);
+                const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+                return (
+                  <div
+                    key={o.id}
+                    className="town-occ"
+                    data-occluder={o.id}
+                    style={{
+                      left: x0,
+                      top: y0,
+                      width: Math.max(...xs) - x0,
+                      height: Math.max(...ys) - y0,
+                      clipPath: `polygon(${o.points.map(([x, y]) => `${x - x0}px ${y - y0}px`).join(", ")})`,
+                      zIndex: footZ(Math.max(...ys)),
+                    }}
+                  >
+                    <ArtPicture art={ART} level={artLevel} alt="" draggable={false} style={{ left: -x0, top: -y0, width: IMAGE.width, height: IMAGE.height }} />
+                  </div>
+                );
+              })}
+            </div>
           ),
           estados: (
             <svg className="town-hi" viewBox={`0 0 ${IMAGE.width} ${IMAGE.height}`} aria-hidden="true" focusable="false">
@@ -410,7 +463,6 @@ export default function TownView({ state, events, destinations: places, dispatch
               {pinOrder.map((d) => {
                 const place = info(d.id);
                 if (!place) return null;
-                const short = place.isCurrent ? 0 : footShortfall(place.trip, state.hours);
                 const shake = rejected?.type === "WalkRejected" && rejected.to === d.id;
                 const tip = pinTip(d);
                 const active = d.id === selected || (d.id === shownId && !place.isCurrent);
@@ -430,8 +482,7 @@ export default function TownView({ state, events, destinations: places, dispatch
                       className={`town-hit${place.isCurrent ? " is-current" : ""}${shake ? " is-rejected" : ""}`}
                       data-place={d.id}
                       title={d.note}
-                      aria-disabled={short > 0 ? "true" : undefined}
-                      aria-label={`${d.label}, ${CATEGORY_LABEL[d.category]}, ${place.isCurrent ? "local atual" : `caminhar, ${place.hours} h${place.trip?.options[0].quote.sameBuilding ? ", mesmo prédio, pelo elevador" : ""}${place.trip?.alternatives ? ", com outras formas de ir" : ""}${short > 0 ? `, faltam ${short} h` : ""}`}`}
+                      aria-label={`${d.label}, ${CATEGORY_LABEL[d.category]}, ${place.isCurrent ? "local atual" : `caminhar${place.trip?.options[0].quote.sameBuilding ? ", mesmo prédio, pelo elevador" : ""}${place.trip?.alternatives ? ", com outras formas de ir" : ""}`}`}
                       onClick={() => onHitClick(d)}
                       onPointerEnter={(e) => e.pointerType === "mouse" && setHover(d.id)}
                       onPointerLeave={() => setHover((h) => (h === d.id ? null : h))}
@@ -451,19 +502,8 @@ export default function TownView({ state, events, destinations: places, dispatch
         {!walk && !shown && <HudIcon name="destinos" size={18} className="town-banner-pin" />}
         <span className="town-banner-kicker">{walk ? MOVING_KICKER[kind] : shown ? (shownInfo?.isCurrent ? "Você está aqui" : "Destino") : "Você está em"}</span>
         <h2>{bannerName}</h2>
-        {!walk && shown && !shownInfo?.isCurrent && (
-          <span className="town-banner-cost" aria-label={`Custo: ${shownInfo?.hours} horas`}>{shownInfo?.hours} h</span>
-        )}
-        {shownShort > 0 && <span className="town-banner-short" id="town-short">faltam {shownShort} h</span>}
         {touchSelected && shown && (
-          <button
-            type="button"
-            className="town-banner-go"
-            aria-disabled={shownShort > 0 ? "true" : undefined}
-            aria-describedby={shownShort > 0 ? "town-short" : undefined}
-            aria-label={`Ir para ${shown.label}, ${shownInfo?.hours} h`}
-            onClick={() => shownShort === 0 && go(shown.id)}
-          >
+          <button type="button" className="town-banner-go" aria-label={`Ir para ${shown.label}`} onClick={() => go(shown.id)}>
             Ir
           </button>
         )}

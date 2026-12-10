@@ -76,7 +76,7 @@ describe("índice da arte 1×/2×", () => {
 
   it("a arte real tem a cidade e os interiores, e todo nome liberado no manifesto tem o arquivo 2×", () => {
     expect(townArt.get("litoral")?.x1.webp).toBeTruthy();
-    for (const key of ["home", "home--geladeira", "home--cama", "home--geladeira-cama", "cobertura", "cobertura--cama-luxuosa"]) {
+    for (const key of ["home", "home--geladeira", "home--cama", "home--geladeira-cama", "cobertura", "cobertura--cama-luxuosa", "parque", "universidade", "agencia"]) {
       expect(townArt.get(`interior/${key}`)?.x1.webp, key).toBeTruthy();
     }
     expect(missingDense(townArt, manifest.dense)).toEqual([]);

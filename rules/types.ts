@@ -231,6 +231,8 @@ export interface TripLog {
   readonly bus: number;
   /** Horas cobradas nas viagens que não foram de carro. */
   readonly hours: number;
+  /** Horas de chuva pagas nas viagens a pé da semana (teto `balance.weather.walkExtraWeekCap`). Ausente = 0. */
+  readonly rain?: number;
 }
 
 /**
@@ -239,6 +241,8 @@ export interface TripLog {
  */
 export interface PlayerState extends Omit<Stats, "money"> {
   readonly name: string;
+  /** Retrato do jogador (`content/portraits.json`), sorteado pela semente; só apresentação, não muda regra. */
+  readonly portraitId: string;
   readonly kind: PlayerKind;
   /** Dinheiro em mão: salário, bicos e prêmios entram aqui; compras e eventos saem daqui (não há cartão). */
   readonly cash: number;
@@ -261,6 +265,11 @@ export interface PlayerState extends Omit<Stats, "money"> {
   readonly fridge: number;
   readonly mealsThisWeek: number;
   readonly leisureThisWeek: number;
+  /**
+   * Vezes que cada ação de lazer decrescente (`balance.leisureRepeat.actions`) já foi feita nesta semana, por `actionId`.
+   * Zera na abertura da semana.
+   */
+  readonly leisureUses: Readonly<Record<string, number>>;
   readonly job: JobState | null;
   readonly housing: Housing;
   /** Aluguéis pagos em dia na partida (pagos em casa ou cobrados na virada sem multa). */
@@ -280,9 +289,9 @@ export interface PlayerState extends Omit<Stats, "money"> {
   readonly interestFreeWeeks: number;
   /** Bicos feitos nesta semana (zera na abertura da semana). */
   readonly gigsThisWeek: number;
-  /** Esgotamento: esta semana tem 48 h. Fica verdadeiro durante a semana afetada. */
+  /** Esgotamento: esta semana tem `balance.hours.burnoutNext` h. Fica verdadeiro durante a semana afetada. */
   readonly burnoutNext: boolean;
-  /** Internação: esta semana tem 30 h. Extensão: o contrato só lista `hospitalCount`. */
+  /** Internação: esta semana tem `balance.hours.hospitalNext` h. Extensão: o contrato só lista `hospitalCount`. */
   readonly hospitalNext: boolean;
   /** Reservado: o MVP não elimina ninguém (a regra não está fechada). */
   readonly eliminated: boolean;
@@ -315,6 +324,8 @@ export interface Deltas {
 }
 
 export interface MaintenanceReport {
+  /** Estresse aliviado pelas horas que sobraram (`balance.leftoverHourStress` por hora; 0 ou negativo). */
+  readonly restStress: number;
   /** Refeições que faltaram para o mínimo da semana. */
   readonly mealsMissing: number;
   readonly hungerHealth: number;
@@ -647,7 +658,16 @@ export type GameEvent =
       readonly debt: number;
     }
   | { readonly type: "BankRejected"; readonly player: number; readonly op: BankOp; readonly amount: number; readonly reason: BankRejection }
-  | { readonly type: "EventChosen"; readonly player: number; readonly eventId: string; readonly optionIndex: number; readonly hours: number; readonly deltas: Deltas }
+  | {
+      readonly type: "EventChosen";
+      readonly player: number;
+      readonly eventId: string;
+      readonly optionIndex: number;
+      readonly hours: number;
+      readonly deltas: Deltas;
+      /** Opção com sorteio: `true` se deu certo. Ausente nas opções sem sorteio. */
+      readonly lucky?: boolean;
+    }
   | { readonly type: "EventRejected"; readonly player: number; readonly eventId: string; readonly optionIndex: number; readonly reason: EventRejection }
   | { readonly type: "EndWeekRejected"; readonly player: number; readonly reason: TurnRejection }
   | { readonly type: "RoleChosen"; readonly player: number; readonly roleId: RoleId }
@@ -672,7 +692,8 @@ export type GameEvent =
   | { readonly type: "PranksDismissed"; readonly player: number }
   | { readonly type: "RentNoticeClosed"; readonly player: number }
   | { readonly type: "RentNoticeRejected"; readonly player: number; readonly reason: TurnRejection | "no_notice" }
-  | { readonly type: "TurnEnded"; readonly player: number }
+  /** `auto`: a semana encerrou sozinha (0 h, ou nenhuma ação cabe nas horas que restam). */
+  | { readonly type: "TurnEnded"; readonly player: number; readonly auto?: true }
   | { readonly type: "TurnStarted"; readonly player: number }
   | { readonly type: "WeekEnded"; readonly summary: WeekSummary }
   | { readonly type: "WeekStarted"; readonly week: number; readonly weather: WeatherId; readonly news: string | null }

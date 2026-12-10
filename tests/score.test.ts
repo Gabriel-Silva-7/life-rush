@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import roles from "../content/roles.json";
 import scoring from "../content/scoring.json";
-import { jobs, possibleScore, rankPlayers, rentOnTimeCount, scoreCategories, scoreCategoryIds, scoreOf } from "../rules";
+import { equipmentIds, jobs, possibleScore, rankPlayers, rentOnTimeCount, scoreCategories, scoreCategoryIds, scoreOf } from "../rules";
 import type { PlayerState, RoleId, ScoreCategoryId } from "../rules";
 import { categoryOf, possibleScoreOf } from "../rules/score";
 import { fresh, housing, me } from "./helpers";
@@ -30,13 +30,15 @@ describe("pontuação por categoria", () => {
     for (const id of scoreCategoryIds) expect(breakdown[id]).toBe(0);
   });
 
-  it("Dinheiro: 1 ponto a cada $20 (mão + banco − dívida), com floor e teto de 90", () => {
+  it("Dinheiro: 1 ponto a cada $12 (mão + banco − dívida), com floor e teto de 90", () => {
     expect(points("money", { cash: 0 })).toBe(0);
-    expect(points("money", { cash: 19 })).toBe(0);
-    expect(points("money", { cash: 20 })).toBe(1);
-    expect(points("money", { cash: 39 })).toBe(1);
-    expect(points("money", { cash: 900 })).toBe(45);
-    expect(points("money", { cash: 300, bank: 700, debt: 100 })).toBe(45);
+    expect(points("money", { cash: 11 })).toBe(0);
+    expect(points("money", { cash: 12 })).toBe(1);
+    expect(points("money", { cash: 23 })).toBe(1);
+    expect(points("money", { cash: 540 })).toBe(45);
+    expect(points("money", { cash: 150, bank: 440, debt: 50 })).toBe(45);
+    expect(points("money", { cash: 1080 })).toBe(90);
+    expect(points("money", { cash: 1079 })).toBe(89);
     expect(points("money", { cash: 1800 })).toBe(90);
     expect(points("money", { cash: 5000, bank: 5000 })).toBe(90);
   });
@@ -72,30 +74,32 @@ describe("pontuação por categoria", () => {
     expect(Object.fromEntries(jobs.map((job) => [job.id, job.level]))).toEqual({ atendente: 1, repositor: 1, instrutor: 2, monitor: 2, produtor: 3 });
   });
 
-  it("Casa: Quarto 0, Kitnet 10, Cobertura 20, mais 4 por item até 20", () => {
+  it("Casa: Quarto 0, Kitnet 16, Cobertura 20, mais 8 por item até 24, e a categoria até 40", () => {
     const home = (tier: PlayerState["housing"]["tier"], fridge = false, bed = false, luxuryBed = false) =>
       points("home", { housing: housing(tier), equipment: { fridge, bed, luxuryBed } });
     expect(home("couch")).toBe(0);
-    expect(home("cheap")).toBe(10);
+    expect(home("cheap")).toBe(16);
     expect(home("nice")).toBe(20);
-    expect(home("couch", true)).toBe(4);
-    expect(home("cheap", true, true)).toBe(18);
-    expect(home("nice", true, true, true)).toBe(32);
+    expect(home("couch", true)).toBe(8);
+    expect(home("cheap", true, true)).toBe(32);
+    expect(home("couch", true, true, true)).toBe(24);
+    expect(home("cheap", true, true, true)).toBe(40);
+    expect(home("nice", true, true, true)).toBe(40);
   });
 
-  it("Casa: os itens param em 20 pontos e a categoria em 40", () => {
+  it("Casa: os itens param em 24 pontos e a categoria em 40", () => {
     const many = { ...zero.equipment, a: true, b: true, c: true, d: true, e: true, fridge: true } as PlayerState["equipment"];
-    expect(points("home", { housing: housing("couch", 4), equipment: many })).toBe(20);
+    expect(points("home", { housing: housing("couch", 4), equipment: many })).toBe(24);
     expect(points("home", { housing: housing("nice", 4), equipment: many })).toBe(40);
   });
 
   it("Casa: sem-teto conta 0 e itens bloqueados pelo despejo não pontuam enquanto bloqueados", () => {
     const items = { fridge: true, bed: true, luxuryBed: false };
-    expect(points("home", { housing: housing("cheap"), equipment: items })).toBe(18);
-    expect(points("home", { housing: housing("cheap", 4, { evicted: true, rentArrears: 50 }), equipment: items })).toBe(10);
+    expect(points("home", { housing: housing("cheap"), equipment: items })).toBe(32);
+    expect(points("home", { housing: housing("cheap", 4, { evicted: true, rentArrears: 50 }), equipment: items })).toBe(16);
     expect(points("home", { housing: housing("couch", 4, { evicted: true, homeless: true, rentArrears: 50 }), equipment: items })).toBe(0);
     // Quitado o aluguel em aberto, os itens voltam a valer.
-    expect(points("home", { housing: housing("couch"), equipment: items })).toBe(8);
+    expect(points("home", { housing: housing("couch"), equipment: items })).toBe(16);
   });
 
   it("Pontualidade está ativa: 10 por aluguel pago em dia, até 30", () => {
@@ -143,16 +147,16 @@ describe("pontuação por categoria", () => {
     expect(points("pet", pet(45))).toBe(30);
   });
 
-  it.each([[0, 0], [10, 0], [11, 0], [12, -1], [13, -1], [30, -10], [31, -10], [60, -25], [100, -45]])(
-    "Estresse %i desconta %i (1 a cada 2 acima de 10)",
+  it.each([[0, 0], [20, 0], [22, 0], [23, -1], [25, -1], [26, -2], [50, -10], [60, -13], [100, -26], [110, -30]])(
+    "Estresse %i desconta %i (1 a cada 3 acima de 20)",
     (stress, penalty) => {
       expect(points("stress", { stress })).toBe(penalty);
-      expect(scoreOf({ ...zero, health: 100, stress }).score).toBe(80 + penalty);
+      expect(scoreOf({ ...zero, health: 100, stress: Math.min(stress, 100) }).score).toBe(80 + points("stress", { stress: Math.min(stress, 100) }));
     },
   );
 
-  it("a penalidade de Estresse não passa de −45", () => {
-    expect(points("stress", { stress: 200 })).toBe(-45);
+  it("a penalidade de Estresse não passa de −30", () => {
+    expect(points("stress", { stress: 200 })).toBe(-30);
   });
 
   it("o total é a soma das categorias", () => {
@@ -169,14 +173,16 @@ describe("pontuação por categoria", () => {
       objective: { ...zero.objective, done: true },
     };
     const { score, breakdown } = scoreOf(player);
-    expect(breakdown).toEqual({ money: 30, health: 56, education: 24, happiness: 44, career: 45, home: 18, punctuality: 0, missions: 20, role: 0, pet: 0, stress: -8 });
-    expect(score).toBe(30 + 56 + 24 + 44 + 45 + 18 + 20 - 8);
+    expect(breakdown).toEqual({ money: 51, health: 56, education: 24, happiness: 44, career: 45, home: 32, punctuality: 0, missions: 20, role: 0, pet: 0, stress: -2 });
+    expect(score).toBe(51 + 56 + 24 + 44 + 45 + 32 + 20 - 2);
   });
 
   it("o máximo de cada categoria fecha com a fórmula", () => {
     const { career, home, missions, punctuality } = scoring.categories;
     expect(career.perLevel * career.maxLevel + career.promotion).toBe(career.max);
-    expect(Object.values(home.housing).reduce((a, b) => Math.max(a, b), 0) + home.itemsMax).toBe(home.max);
+    // A Casa cheia passa do teto (Cobertura 20 + itens 24 = 44): a categoria para em 40.
+    expect(Object.values(home.housing).reduce((a, b) => Math.max(a, b), 0) + home.itemsMax).toBeGreaterThanOrEqual(home.max);
+    expect(home.perItem * equipmentIds.length).toBe(home.itemsMax);
     expect(missions.objective + missions.perGlobal * missions.globals).toBe(missions.max);
     expect(punctuality.perRent * punctuality.rents).toBe(punctuality.max);
     expect(Math.max(...jobs.map((job) => job.level))).toBe(career.maxLevel);
@@ -204,6 +210,6 @@ describe("pontuação por categoria", () => {
   it("o ranking usa a pontuação nova e o desempate de sempre", () => {
     const result = rankPlayers([{ ...zero, stress: 60, health: 50 }, { ...zero, stress: 10, health: 50 }]);
     expect(result.winner).toBe(1);
-    expect(result.ranking.map(({ score, breakdown }) => [score, breakdown.stress])).toEqual([[40, 0], [15, -25]]);
+    expect(result.ranking.map(({ score, breakdown }) => [score, breakdown.stress])).toEqual([[40, 0], [27, -13]]);
   });
 });

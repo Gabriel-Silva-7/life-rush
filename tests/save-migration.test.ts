@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import balance from "../content/balance.json";
 import { currentContentVersion, decodeSave, encodeSave, migrateSave, SAVE_VERSION, scoreOf, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11 } from "../rules";
 import type { RawSave } from "../rules";
 import current from "./fixtures/saves/v1-meio-da-semana.json";
@@ -36,7 +37,8 @@ describe("migração de partidas salvas", () => {
     const session = (migrated.raw as Rec).session;
     expect(result).toMatchObject({
       ok: true, contentChanged: true, seenWeek: older.seenWeek,
-      session: { ...session, game: { ...session.game, contentVersion: currentContentVersion() } },
+      // A semana encurtou desde a gravação: as horas da semana em andamento ficam no máximo na semana de hoje.
+      session: { ...session, game: { ...session.game, contentVersion: currentContentVersion(), players: (session.game as Rec & { players: Rec[] }).players.map((p) => ({ ...p, hours: Math.min(p.hours as number, balance.hoursPerWeek) })) } },
     });
   });
 
@@ -83,8 +85,9 @@ describe("migração v2 → v3: dinheiro em mão, banco e dívida", () => {
       expect(player).not.toHaveProperty("money");
       expect(typeof player.debt).toBe("number");
     }
-    // o que o save já tinha continua igual: placar do começo da semana, lugar, horas, objetivo e semente
-    expect(players[0]).toMatchObject({ placeId: v2.session.game.players[0].placeId, hours: v2.session.game.players[0].hours, weekStart: v2.session.game.players[0].weekStart });
+    // o que o save já tinha continua igual: placar do começo da semana, lugar, objetivo e semente; as horas ficam no
+    // máximo na semana de hoje
+    expect(players[0]).toMatchObject({ placeId: v2.session.game.players[0].placeId, hours: Math.min(v2.session.game.players[0].hours, balance.hoursPerWeek), weekStart: v2.session.game.players[0].weekStart });
     expect(result.session.game).toMatchObject({ rngState: v2.session.game.rngState, week: v2.session.game.week, turn: v2.session.game.turn });
   });
 
@@ -525,7 +528,7 @@ describe("saves da main (v4, v5 e v6) abrem na versão atual", () => {
       expect(Number.isInteger(player.rentOnTime)).toBe(true);
       expect(player.housing).toHaveProperty("homeless", false);
     }
-    expect(SAVE_VERSION).toBe(11);
+    expect(SAVE_VERSION).toBe(14);
     const again = decodeSave(encodeSave(opened.session, opened.seenWeek, opened.name)!);
     expect(again).toMatchObject({ ok: true, from: SAVE_VERSION, session: opened.session });
   });
@@ -539,8 +542,8 @@ describe("migração v9 → v10 (jornal) e v10 → v11 (ordem do turno)", () => 
     return migrated.raw;
   };
 
-  it("a versão gravada é a 11", () => {
-    expect(SAVE_VERSION).toBe(11);
+  it("a versão gravada é a 13 (a v11 → v12 dá o retrato; a v12 → v13, a contagem do lazer decrescente)", () => {
+    expect(SAVE_VERSION).toBe(14);
   });
 
   it("v9 → v10: o jogo e o resumo ganham a manchete vazia; v10 → v11: a semana segue a ordem dos lugares; nada mais muda", () => {

@@ -21,17 +21,17 @@ export interface TripChooserProps {
   readonly style?: CSSProperties;
 }
 
-/** Custo do modo para este destino, em texto curto (“2 h · $8”, “1 h · grátis”, “indisponível”). */
+/** Custo do modo para este destino, em texto curto e sem horas (“encurta o caminho · $8”, “grátis”, “indisponível”). */
 function costText(option: TripOption): string {
   const { quote } = option;
   if (quote.blocker === "no_service" || quote.blocker === "no_car") return "indisponível";
   const pay = quote.passUsed ? "Passe ativo, $0" : quote.ticketUsed ? "bilhete pré-pago" : quote.fare > 0 ? `$${quote.fare}` : "grátis";
-  return `${quote.hours} h · ${pay}`;
+  return quote.modeSaved > 0 ? `encurta o caminho · ${pay}` : pay;
 }
 
 /**
- * Escolha do modo para o destino selecionado: a pé, ônibus e carro com tempo total e tarifa (ou bilhete) à vista.
- * Só os modos que cabem e ajudam são acionáveis; os outros ficam inativos com o motivo em texto. Marcar um modo e
+ * Escolha do modo para o destino selecionado: a pé, ônibus e carro com a tarifa (ou bilhete) à vista e, sem número,
+ * quais encurtam o caminho. Só os modos que servem e ajudam são acionáveis; os outros ficam inativos com o motivo em texto. Marcar um modo e
  * cancelar nunca cobram: só o botão de confirmação despacha o `Walk`.
  */
 export function TripChooser({ placeName, trip, mode, onMode, onConfirm, onCancel, sleepActive, sheet, style }: TripChooserProps) {

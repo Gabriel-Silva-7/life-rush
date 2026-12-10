@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { weekLeft } from "./ui";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,8 +8,7 @@ import { App } from "../src/App";
 import { bankPlaceId, eventById, step, viewFor } from "../rules";
 import type { Action, GameEvent, GameView, PlayerState } from "../rules";
 import { describeEvent, optionLabels } from "../viewkit/describe";
-import { clockSpoken, hoursPreview } from "../viewkit/hours";
-import { previewNote } from "../views/town/WeekClock";
+import { hoursPreview, previewNoteText, weekSpoken } from "../viewkit/hours";
 import { walletItems } from "../viewkit/hud";
 import { PlaceMenu } from "../views/town/PlaceMenu";
 import { TownHud } from "../views/town/TownHud";
@@ -69,7 +69,7 @@ describe("ficha do banco", () => {
     for (const op of ["deposit", "withdraw", "borrow", "repay"]) {
       const card = row(dialog, op);
       expect(card, op).toBeTruthy();
-      expect(card.textContent).toContain("1 h");
+      expect(card.textContent).toContain("leva um tempo");
       expect(card.textContent).toContain("sem taxa");
       expect(card.textContent).toContain("qualquer valor");
     }
@@ -88,7 +88,7 @@ describe("ficha do banco", () => {
     const dialog = menu(view(bankPlaceId, { cash: 120 }), dispatch);
     const card = row(dialog, "deposit");
     await user.type(within(card).getByLabelText("Valor ($)"), "45");
-    await user.click(within(card).getByRole("button", { name: /^Depositar \$45, 1 h$/ }));
+    await user.click(within(card).getByRole("button", { name: /^Depositar \$45, leva um tempo$/ }));
     expect(dispatch).toHaveBeenCalledWith({ type: "Bank", op: "deposit", amount: 45 });
     expect((within(card).getByLabelText("Valor ($)") as HTMLInputElement).value).toBe("");
   });
@@ -140,7 +140,7 @@ describe("ficha do banco", () => {
   it("depois de uma operação, o menu descreve o que mudou com mão, banco e dívida", () => {
     const state = step(at(fresh(1), bankPlaceId, { cash: 120 }), { type: "Bank", op: "deposit", amount: 70 });
     const dialog = menu(viewFor(state.state, 0), vi.fn(), state.events);
-    expect(within(dialog).getByRole("status").textContent).toBe("Você depositou $70 em Banco. −1 h. Mão $50, banco $70, dívida $0.");
+    expect(within(dialog).getByRole("status").textContent).toBe("Você depositou $70 em Banco. Mão $50, banco $70, dívida $0.");
   });
 });
 
@@ -158,7 +158,7 @@ describe("o banco no mapa (partida completa)", () => {
     });
     expect(screen.getByLabelText("Mão: 20 moedas").textContent).toBe("20");
     expect(screen.getByLabelText("Banco: 100 moedas").textContent).toBe("100");
-    expect(screen.getByLabelText("Horas restantes").textContent).toBe("59 h");
+    expect(weekLeft()).toBe("29 h");
     await user.type(within(row(screen.getByRole("dialog"), "withdraw")).getByLabelText("Valor ($)"), "30");
     await act(async () => {
       await user.click(within(row(screen.getByRole("dialog"), "withdraw")).getByRole("button", { name: /^Sacar \$30/ }));
@@ -171,10 +171,10 @@ describe("o banco no mapa (partida completa)", () => {
 describe("custo por visita na interface", () => {
   const chip = (dialog: HTMLElement, op: string) => row(dialog, op).querySelector(".pm-chip.is-time")!.textContent;
 
-  it("antes da 1ª operação toda linha mostra 1 h; depois, grátis nesta visita", () => {
+  it("antes da 1ª operação toda linha diz que leva um tempo; depois, grátis nesta visita", () => {
     const first = menu(view(bankPlaceId, { cash: 200, bank: 50, debt: 20 }));
-    for (const op of ["deposit", "withdraw", "borrow", "repay"]) expect(chip(first, op)).toBe("1 h");
-    expect(first.textContent).toContain("A primeira operação de cada visita custa 1 h");
+    for (const op of ["deposit", "withdraw", "borrow", "repay"]) expect(chip(first, op)).toBe("leva um tempo");
+    expect(first.textContent).toContain("A primeira operação de cada visita leva um tempo");
     expect(first.textContent).toContain("Quanto mais dinheiro na mão, maior a chance de assalto");
     cleanup();
     const paid = menu(view(bankPlaceId, { cash: 200, bank: 50, debt: 20, bankVisitPaid: true }));
@@ -187,8 +187,8 @@ describe("custo por visita na interface", () => {
     expect(first).toMatchObject({ walk: 0, action: 1, total: 1, label: "Depositar" });
     const paid = hoursPreview(view(bankPlaceId, { bankVisitPaid: true }), { kind: "bank", op: "deposit" })!;
     expect(paid).toMatchObject({ walk: 0, action: 0, total: 0, fits: true });
-    expect(previewNote(paid)).toBe("grátis nesta visita");
-    expect(clockSpoken(60, paid)).toContain("grátis nesta visita");
+    expect(previewNoteText(paid)).toBe("grátis nesta visita");
+    expect(weekSpoken(30, paid)).toContain("grátis nesta visita");
     // de fora do banco a visita é nova, mesmo com a marca (que a caminhada zera)
     const away = hoursPreview(view("home", { bankVisitPaid: true }), { kind: "bank", op: "deposit" })!;
     expect(away.walk).toBeGreaterThan(0);
@@ -199,7 +199,7 @@ describe("custo por visita na interface", () => {
     const state = at(fresh(1), bankPlaceId, { cash: 200 });
     const once = step(state, { type: "Bank", op: "deposit", amount: 50 });
     const twice = step(once.state, { type: "Bank", op: "deposit", amount: 50 });
-    expect(describeEvent(once.events[0], viewFor(once.state, 0))).toContain("−1 h");
+    expect(describeEvent(once.events[0], viewFor(once.state, 0))).not.toMatch(/\d h\b/);
     expect(describeEvent(twice.events[0], viewFor(twice.state, 0))).toContain("Grátis nesta visita");
   });
 });

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "note": "Pets. Todos os números são provisórios e são conferidos no harness. Compra: no balcão Only Patinhas do Shopping (`buy.placeId`), `buy.hours` h e o `price` do pet, no máximo 1 pet por vez, só até a semana `buy.lastWeek`. Cuidado: ação em casa (`care.hours` h mais a `food` do pet, da mão), uma vez por semana. Humor de 0 a `mood.max`: começa no máximo; no fim da semana, com cuidado volta ao máximo e sem cuidado cai `mood.dropPerWeek`. A semana da compra conta como cuidada. Humor 0: o pet vai morar com a vizinha (`leave.stress` de Estresse) e para de pontuar; dá para comprar outro. Pontos por semana pelo humor do fim da semana (`points.byMood`, índice = humor), acumulados até o teto da categoria Pet em content/scoring.json. Perk (um por pet) só com humor `perk.minMood` ou mais: `endWeek` soma o atributo no fim da semana (os ganhos seguem a faixa alta de balance.json › gains); `firstFootTrip` tira horas da 1ª viagem a pé da semana (mínimo 1 h). `passiveHappinessCap`: teto da Felicidade passiva somada na virada (todas as fontes passivas juntas). `bots`: compram entre `buyFromWeek` e `buyToWeek` com pelo menos `minCash` e sem dívida (`minCashCountsBank`: o mínimo conta mão + banco e, se a mão não cobre o preço, o bot saca no banco antes; falso = só a mão); o pet vem de `preference` (chave = perfil de bot do conteúdo ou estratégia do harness; fora da tabela não compra); cuidam toda semana com pelo menos `careMinCash` em mão.",
   "buy": { "placeId": "shopping", "hours": 1, "lastWeek": 10, "counter": "Only Patinhas" },
   "care": { "hours": 1, "places": ["home", "cobertura"], "homelessPlaces": ["parque"], "label": "Cuidar do pet" },
@@ -13,8 +13,8 @@
       "id": "gato",
       "label": "Gato",
       "emoji": "🐱",
-      "price": 180,
-      "food": 12,
+      "price": 90,
+      "food": 6,
       "perk": { "kind": "endWeek", "attribute": "happiness", "amount": 2 },
       "perkText": "Felicidade +2 no fim da semana.",
       "blurb": "Independente, mas aparece na hora do café."
@@ -23,18 +23,18 @@
       "id": "cachorro",
       "label": "Cachorro",
       "emoji": "🐶",
-      "price": 240,
-      "food": 12,
+      "price": 120,
+      "food": 6,
       "perk": { "kind": "firstFootTrip", "hours": 1 },
-      "perkText": "A 1ª viagem a pé da semana custa −1 h (mínimo 1 h).",
+      "perkText": "Encurta a 1ª viagem a pé da semana.",
       "blurb": "Puxa a coleira e conhece todos os atalhos do bairro."
     },
     {
       "id": "calopsita",
       "label": "Calopsita",
       "emoji": "🐦",
-      "price": 160,
-      "food": 10,
+      "price": 80,
+      "food": 5,
       "perk": { "kind": "endWeek", "attribute": "stress", "amount": -2 },
       "perkText": "Estresse −2 no fim da semana.",
       "blurb": "Assobia o tema da novela e acalma qualquer um."
@@ -43,8 +43,8 @@
       "id": "tartaruga",
       "label": "Tartaruga",
       "emoji": "🐢",
-      "price": 90,
-      "food": 5,
+      "price": 60,
+      "food": 4,
       "perk": { "kind": "endWeek", "attribute": "health", "amount": 1 },
       "perkText": "Saúde +1 no fim da semana.",
       "blurb": "Sem pressa nenhuma. Ensina a respirar fundo."
@@ -52,8 +52,8 @@
   ],
   "bots": {
     "buyFromWeek": 2,
-    "buyToWeek": 7,
-    "minCash": 200,
+    "buyToWeek": 8,
+    "minCash": 110,
     "minCashCountsBank": true,
     "careMinCash": 20,
     "preference": {

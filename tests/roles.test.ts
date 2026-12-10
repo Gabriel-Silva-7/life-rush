@@ -222,7 +222,7 @@ describe("papéis: progresso pelas regras", () => {
   it("semana tranquila conta na virada (Estresse até 20 e Felicidade 60+ depois da virada)", () => {
     const calm = endWeek(patch(withRole(fresh(1), "sossegado"), { stress: 0, happiness: 90, mealsThisWeek: 3, leisureThisWeek: 1 }, 0));
     expect(me(calm, 0).role.progress.calmWeeks).toBe(1);
-    const tense = endWeek(patch(withRole(fresh(1), "sossegado"), { stress: 40, happiness: 90, mealsThisWeek: 3, leisureThisWeek: 1 }, 0));
+    const tense = endWeek(patch(withRole(fresh(1), "sossegado"), { stress: 40, happiness: 90, mealsThisWeek: 3, leisureThisWeek: 1, hours: 0 }, 0));
     expect(me(tense, 0).role.progress.calmWeeks).toBe(0);
   });
 });

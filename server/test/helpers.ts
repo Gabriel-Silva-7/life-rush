@@ -9,6 +9,7 @@ import type { GoogleClaims, GoogleClient } from "../src/google.js";
 import type { Mailer, MailMessage } from "../src/mailer.js";
 import { RateLimiter } from "../src/ratelimit.js";
 import type { Ctx } from "../src/context.js";
+import type { HubHooks, LiveHub } from "../src/live/hub.js";
 
 /** Origem do front (o jogo): a única, além das configuradas, aceita nas rotas que mudam estado. */
 export const ORIGIN = "https://playliferush.com";
@@ -59,6 +60,8 @@ export interface Harness {
   mailer: MemoryMailer;
   google: FakeGoogle;
   logs: string[];
+  /** O hub do online (só com LIVE_ENABLED). */
+  hub: LiveHub | null;
   close(): Promise<void>;
 }
 
@@ -67,7 +70,7 @@ export interface Harness {
  * `google`: `true` (padrão) injeta o Google falso; `false`, nenhum; `"config"` deixa o app decidir pelo ambiente, como
  * em produção (sem GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET, sem Google).
  */
-export async function startHarness(env: Record<string, string> = {}, options: { google?: boolean | "config" } = {}): Promise<Harness> {
+export async function startHarness(env: Record<string, string> = {}, options: { google?: boolean | "config"; live?: HubHooks } = {}): Promise<Harness> {
   const db = createDb(testDatabaseUrl);
   await db.query("drop schema public cascade; create schema public;");
   await migrate(db);
@@ -76,10 +79,10 @@ export async function startHarness(env: Record<string, string> = {}, options: { 
   const stream = new Writable({ write(chunk, _encoding, done) { logs.push(String(chunk)); done(); } });
   const mailer = new MemoryMailer();
   const google = new FakeGoogle();
-  const { app, ctx } = await buildApp({ config, db, logStream: stream, mailer, google: options.google === "config" ? undefined : options.google === false ? null : google, limiter: new RateLimiter() });
+  const { app, ctx, hub } = await buildApp({ config, db, logStream: stream, mailer, google: options.google === "config" ? undefined : options.google === false ? null : google, limiter: new RateLimiter(), live: options.live });
   await app.ready();
   return {
-    app, ctx, db, config, mailer, google, logs,
+    app, ctx, db, config, mailer, google, logs, hub,
     async close() {
       await app.close();
       await db.end();

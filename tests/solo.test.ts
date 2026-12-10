@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import balance from "../content/balance.json";
 import eventsData from "../content/events.json";
 import jobsData from "../content/jobs.json";
-import { applyChange, eventDefs, isOncePerGame, jobs, nextEventHistory, legalActions, objectiveDefs, rankPlayers, shiftPay, step, viewFor, wageOf } from "../rules";
+import { applyChange, eventDefs, isOncePerGame, jobs, nextEventHistory, legalActions, objectiveDefs, rankPlayers, shiftHours, shiftPay, step, viewFor, wageOf } from "../rules";
 import type { GameState, PlayerState } from "../rules";
 import { at, fresh, me, patch } from "./helpers";
 import { drawEvent, recentEventLimit } from "../rules/events";
@@ -41,12 +41,13 @@ describe("eventos pessoais (content/events.json, provisórios)", () => {
   it("aplica cada opção com clamp e horas/dinheiro/lazer", () => {
     const base = patch(fresh(1), { pendingEvent: "vizinho_barulhento" });
     const choose = (state: GameState, eventId: string, optionIndex: number) => step(state, { type: "ChooseEvent", eventId, optionIndex });
-    expect(me(choose(base, "vizinho_barulhento", 0).state)).toMatchObject({ hours: 58, stress: 23, pendingEvent: null });
-    expect(me(choose(base, "vizinho_barulhento", 1).state)).toMatchObject({ health: 66, hours: 60, stress: 24 });
+    // −2 h no conteúdo, −1 h com a escala das horas de evento (balance.eventHours)
+    expect(me(choose(base, "vizinho_barulhento", 0).state)).toMatchObject({ hours: balance.hoursPerWeek - 1, stress: 23, pendingEvent: null });
+    expect(me(choose(base, "vizinho_barulhento", 1).state)).toMatchObject({ health: 66, hours: balance.hoursPerWeek, stress: 24 });
     expect(me(choose(base, "vizinho_barulhento", 2).state)).toMatchObject({ cash: 110, health: 70 });
     const party = patch(fresh(1), { pendingEvent: "convite_festa" });
-    expect(me(choose(party, "convite_festa", 0).state)).toMatchObject({ hours: 56, cash: 105, happiness: 66, stress: 16, leisureThisWeek: 1 });
-    expect(me(choose(party, "convite_festa", 1).state)).toMatchObject({ stress: 22, hours: 60 });
+    expect(me(choose(party, "convite_festa", 0).state)).toMatchObject({ hours: balance.hoursPerWeek - 2, cash: 105, happiness: 66, stress: 16, leisureThisWeek: 1 });
+    expect(me(choose(party, "convite_festa", 1).state)).toMatchObject({ stress: 22, hours: balance.hoursPerWeek });
     const bonus = patch(fresh(1), { pendingEvent: "bonus_surpresa" });
     expect(me(choose(bonus, "bonus_surpresa", 0).state)).toMatchObject({ cash: 160 });
     expect(me(choose(bonus, "bonus_surpresa", 1).state)).toMatchObject({ happiness: 64, leisureThisWeek: 1, cash: 140 });
@@ -82,21 +83,18 @@ describe("faixa alta e limite de lazer", () => {
       .toMatchObject({ health: 1, education: -5 });
   });
 
-  it("a quinta ação de lazer afeta saúde e estresse e preserva a felicidade", () => {
-    const base = patch(fresh(1), { leisureThisWeek: balance.gains.leisureLimit - 1, happiness: 60, stress: 20 });
-    const park = at(base, "parque");
-    const fourth = doIt(park, "parque", "walk_park").state;
-    expect(me(fourth)).toMatchObject({ happiness: 62, stress: 15, health: 71 });
-    const fifth = doIt(fourth, "parque", "walk_park").state;
-    expect(me(fifth)).toMatchObject({ happiness: 62, stress: 10, health: 72 });
+  it("sem limite de lazer (o decrescente o substitui): a quinta ação de lazer da semana ainda dá Felicidade", () => {
+    expect(balance.gains.leisureLimit).toBeNull();
+    const base = patch(fresh(1), { leisureThisWeek: 4, happiness: 60, stress: 20 });
+    const fifth = doIt(at(base, "parque"), "parque", "walk_park").state;
+    expect(me(fifth)).toMatchObject({ happiness: 62, stress: 16, health: 71 });
   });
 
-  it("eventos também passam pela faixa alta e pelo limite de lazer", () => {
+  it("eventos também passam pela faixa alta", () => {
     const base = patch(fresh(1), { pendingEvent: "bonus_surpresa", happiness: 70 });
     const action = { type: "ChooseEvent", eventId: "bonus_surpresa", optionIndex: 1 } as const;
     expect(me(step(base, action).state)).toMatchObject({ happiness: 72, cash: 140 });
-    const atLimit = patch(base, { leisureThisWeek: balance.gains.leisureLimit });
-    expect(me(step(atLimit, action).state)).toMatchObject({ happiness: 70, cash: 140 });
+    expect(me(step(patch(base, { leisureThisWeek: 9 }), action).state)).toMatchObject({ happiness: 72, cash: 140 });
   });
 });
 
@@ -114,27 +112,27 @@ describe("renda mínima: apply_job e work_shift (provisória; ids e promoção d
     expect(rejected.state).toBe(agency);
     expect(rejected.events[0]).toMatchObject({ type: "ActionRejected", reason: "education_required" });
     const hired = doIt(agency, "agencia", "apply_job", "atendente");
-    expect(me(hired.state)).toMatchObject({ job: { jobId: "atendente", xp: 0, promoted: false }, hours: 59 });
+    expect(me(hired.state)).toMatchObject({ job: { jobId: "atendente", xp: 0, promoted: false }, hours: balance.hoursPerWeek - 1 });
     expect(doIt(hired.state, "agencia", "apply_job", "atendente").events[0]).toMatchObject({ reason: "already_employed" });
     expect(me(doIt(patch(hired.state, { education: 20 }), "agencia", "apply_job", "instrutor").state).job?.jobId).toBe("instrutor");
   });
 
   it("turno só no emprego certo: paga wage × horas, dá XP e promove uma vez em 6 turnos (×125/100, divisão inteira)", () => {
-    const worker = at(patch(fresh(1), { job: { jobId: "atendente", xp: 0, promoted: false } }), "fastfood", {}, 60);
+    const worker = at(patch(fresh(1), { job: { jobId: "atendente", xp: 0, promoted: false } }), "fastfood");
     expect(doIt(at(fresh(1), "fastfood"), "fastfood", "work_shift").events[0]).toMatchObject({ reason: "no_job" });
     expect(doIt(at(patch(fresh(1), { job: { jobId: "repositor", xp: 0, promoted: false } }), "fastfood"), "fastfood", "work_shift").events[0]).toMatchObject({ reason: "no_job" });
     let state = worker;
     const pays: number[] = [];
     for (let i = 0; i < 8; i++) {
       const before = me(state).cash;
-      state = patch(state, { hours: 60, repeat: null });
+      state = patch(state, { hours: balance.hoursPerWeek, repeat: null });
       state = doIt(state, "fastfood", "work_shift").state;
       pays.push(me(state).cash - before);
     }
     const base = jobs.find((j) => j.id === "atendente")!.wage;
     const raised = Math.floor((base * 125) / 100);
     // A promoção chega com o 6º turno (xp ≥ 6) e vale a partir do 7º.
-    expect(pays).toEqual([base, base, base, base, base, base, raised, raised].map((wage) => wage * 6));
+    expect(pays).toEqual([base, base, base, base, base, base, raised, raised].map((wage) => wage * shiftHours));
     expect(me(state).job).toEqual({ jobId: "atendente", xp: 8, promoted: true });
     expect(wageOf({ jobId: "atendente", xp: 6, promoted: true })).toBe(raised);
     expect(shiftPay({ jobId: "atendente", xp: 0, promoted: false }, 6)).toBe(base * 6);

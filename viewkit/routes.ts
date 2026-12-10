@@ -3,7 +3,7 @@ import { LIFT, townWalkDurationMs } from "./town";
 import { walkDurationMs, walkPath } from "./scene";
 import type { WalkKind } from "./walk";
 
-/** Duração (ms) da animação com movimento reduzido: o veículo e o elevador só aparecem, sem deslizar. */
+/** Duração (ms) da animação com movimento reduzido: nada desliza (na cidade o peão salta; o veículo e o elevador só aparecem). */
 export const REDUCED_MOTION_MS = 450;
 
 /**

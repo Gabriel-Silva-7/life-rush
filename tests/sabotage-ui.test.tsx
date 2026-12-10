@@ -42,7 +42,7 @@ describe("Banca do Zoeiro na interface", () => {
     for (const def of prankDefs) {
       const row = counter.querySelector<HTMLElement>(`[data-prank="${def.id}"]`)!;
       expect(row.textContent).toContain(def.label);
-      expect(row.textContent).toContain("1 h");
+      expect(row.textContent).not.toMatch(/\d h\b/);
       expect(row.textContent).toContain(`$${def.price}`);
     }
     expect(counter.querySelector('[data-prank="insurance"]')?.textContent).toContain("$40");
@@ -98,7 +98,7 @@ describe("Banca do Zoeiro na interface", () => {
     const state = patch(game("home", {}, 5), { prank: prank({ fineDue: true, notices: [{ hit: hit({ effect: "multa" }), lost: { money: 0, hours: 0, stress: 0 } }] }) });
     dialogs(state, { dispatch });
     const dialog = screen.getByRole("dialog", { name: "Multa-surpresa!" });
-    await user.click(within(dialog).getByRole("button", { name: "Contestar (−2 h)" }));
+    await user.click(within(dialog).getByRole("button", { name: "Contestar (perde parte da semana)" }));
     expect(dispatch).toHaveBeenCalledWith({ type: "ResolveFine", pay: false, by: 0 });
     await user.click(within(dialog).getByRole("button", { name: "Pagar $25" }));
     expect(dispatch).toHaveBeenCalledWith({ type: "ResolveFine", pay: true, by: 0 });

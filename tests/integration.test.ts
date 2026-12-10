@@ -73,10 +73,13 @@ describe("4 jogadores com passe, carro e equipamento independentes", () => {
     const ride = walk(state, "terminal", "bus");
     expect(ride.events[0]).toMatchObject({ type: "Walked", player: 0, mode: "bus", ticket: true });
     expect(me(ride.state, 0).transport.ticket).toBe(false);
-    expect(me(ride.state, 0).restBonus?.charges).toBe(1);
+    // o ônibus já leva 1 h: o sono não desconta e a carga fica
+    expect(me(ride.state, 0).restBonus?.charges).toBe(2);
+    const walked = walk(state, "terminal");
+    expect(me(walked.state, 0).restBonus?.charges).toBe(1);
     expect(me(ride.state, 1).transport.ticket).toBe(true);
-    expect(me(ride.state, 1).restBonus?.charges).toBe(2);
-    expect(me(ride.state, 1).hours).toBe(60);
+    expect(me(walked.state, 1).restBonus?.charges).toBe(2);
+    expect(me(ride.state, 1).hours).toBe(balance.hoursPerWeek);
   });
 });
 
@@ -133,17 +136,17 @@ describe("clima: só a pé", () => {
     const base = patch(fresh(1), { transport: { car: true, ticket: false, pass: 0 }, cash: 100 });
     const rain = rainy(base);
     const q = (s: GameState, mode: "foot" | "bus" | "car", pay?: "cash" | "pass") => travelQuote(me(s), s.weather, place("home"), place("terminal"), mode, pay);
-    expect(q(base, "foot").hours).toBe(3);
-    expect(q(rain, "foot").hours).toBe(4);
+    expect(q(base, "foot").hours).toBe(2);
+    expect(q(rain, "foot").hours).toBe(3);
     expect(q(rain, "foot").weatherHours).toBe(1);
-    expect(q(rain, "bus", "cash")).toMatchObject({ hours: 2, fare: 8, weatherHours: 0 });
-    expect(q(base, "bus", "cash").hours).toBe(2);
+    expect(q(rain, "bus", "cash")).toMatchObject({ hours: 1, fare: 8, weatherHours: 0 });
+    expect(q(base, "bus", "cash").hours).toBe(1);
     expect(q(rain, "car").hours).toBe(q(base, "car").hours);
     const withPass = patch(rain, { transport: { car: true, ticket: false, pass: 2 } });
-    expect(q(withPass, "bus")).toMatchObject({ hours: 2, fare: 0, passUsed: true });
+    expect(q(withPass, "bus")).toMatchObject({ hours: 1, fare: 0, passUsed: true });
     // a viagem efetiva cobra exatamente a cotação
-    expect(me(walk(rain, "terminal").state).hours).toBe(60 - 4);
-    expect(me(walk(rain, "terminal", "bus", "cash").state).hours).toBe(60 - 2);
+    expect(me(walk(rain, "terminal").state).hours).toBe(balance.hoursPerWeek - 3);
+    expect(me(walk(rain, "terminal", "bus", "cash").state).hours).toBe(balance.hoursPerWeek - 1);
   });
 
   it("ordem do tempo: base → modo → chuva (a pé) → sono → piso de 1 h; a carga só gasta se encurta", () => {
@@ -158,10 +161,12 @@ describe("clima: só a pé", () => {
     const byCar = walk(car, "padaria", "car");
     expect(byCar.events[0]).toMatchObject({ type: "Walked", hours: 1, mode: "car" });
     expect(me(byCar.state).restBonus?.charges).toBe(2);
-    // rota longa a pé na chuva com sono: 3 + 1 − 1 = 3 h (nunca abaixo de 1 h)
-    expect(walk(rain, "terminal").events[0]).toMatchObject({ hours: 3, saved: 1 });
-    // ônibus na chuva com sono: 2 − 1 = 1 h
-    expect(walk(patch(rain, { cash: 50 }), "terminal", "bus", "cash").events[0]).toMatchObject({ hours: 1, saved: 1, fare: 8 });
+    // rota longa a pé na chuva com sono: 2 + 1 − 1 = 2 h (nunca abaixo de 1 h)
+    expect(walk(rain, "terminal").events[0]).toMatchObject({ hours: 2, saved: 1 });
+    // ônibus na chuva: 2 − 1 = 1 h, e o sono não desconta abaixo de 1 h
+    const bus = walk(patch(rain, { cash: 50 }), "terminal", "bus", "cash").events[0];
+    expect(bus).toMatchObject({ hours: 1, fare: 8 });
+    expect(bus).not.toHaveProperty("saved");
   });
 
   function rainyBase(): GameState {
@@ -251,11 +256,11 @@ describe("EndWeek: passe, sono, aluguel e hospital na manutenção de todos", ()
     expect(couch.report.rentPaid).toBe(80);
   });
 
-  it("mudar-se para a cobertura (move_nice $360 e 3 h) respeita housing {tier, rentDueIn}: o relógio do aluguel não reinicia", () => {
+  it("mudar-se para a cobertura (move_nice $360 e 2 h) respeita housing {tier, rentDueIn}: o relógio do aluguel não reinicia", () => {
     let state = at(fresh(1), "cobertura", { cash: 1000, housing: housing("couch", 2) });
     state = doIt(state, "cobertura", "move_nice").state;
     expect(me(state)).toMatchObject({ cash: 640, housing: { tier: "nice", rentDueIn: 2 } });
-    expect(me(state).hours).toBe(57);
+    expect(me(state).hours).toBe(balance.hoursPerWeek - 2);
     // duas viradas: o aluguel nice ($400) cai no fim da 2ª, não 4 semanas depois da mudança
     const first = endWeek(state);
     expect(me(first).housing.rentDueIn).toBe(1);
@@ -264,11 +269,11 @@ describe("EndWeek: passe, sono, aluguel e hospital na manutenção de todos", ()
     expect(report.player.cash).toBe(me(first).cash - 400 - (report.report.hospital ? 60 : 0));
   });
 
-  it("hospital: saúde zerada interna (−$60, 30 h na semana seguinte) mesmo com passe e carro; o passe também envelhece", () => {
+  it("hospital: saúde zerada interna (−$60, semana seguinte curta) mesmo com passe e carro; o passe também envelhece", () => {
     let state = fresh(1);
     state = patch(state, { health: 1, mealsThisWeek: 0, transport: { car: true, ticket: false, pass: 3 }, cash: 200 }, 0);
     const next = endWeek(state);
-    expect(me(next)).toMatchObject({ hospitalCount: 1, hospitalNext: true, hours: 30, health: 40 });
+    expect(me(next)).toMatchObject({ hospitalCount: 1, hospitalNext: true, hours: balance.hours.hospitalNext, health: 40 });
     expect(me(next).cash).toBe(140);
     expect(me(next).transport).toEqual({ car: true, ticket: false, pass: 2 });
   });

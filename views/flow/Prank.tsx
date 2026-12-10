@@ -49,7 +49,7 @@ export function PrankNoticeActions({ view, dispatch }: { view: GameView; dispatc
     return (
       <>
         <button type="button" className="pm-back" data-fine="pay" onClick={() => dispatch({ type: "ResolveFine", pay: true, by: view.viewer })}>Pagar ${fine.amount}{payParts(view)}</button>
-        <button type="button" className="fl-leave" data-fine="contest" onClick={() => dispatch({ type: "ResolveFine", pay: false, by: view.viewer })}>Contestar (−{finePreview(view.player, false).hours} h)</button>
+        <button type="button" className="fl-leave" data-fine="contest" onClick={() => dispatch({ type: "ResolveFine", pay: false, by: view.viewer })}>Contestar (perde parte da semana)</button>
       </>
     );
   }

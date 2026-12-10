@@ -215,14 +215,14 @@ describe("“Última chance”: dados da tela", () => {
     const chance = lastChanceOf(state, 0, true)!;
     const room = Object.fromEntries(chance.room.map((row) => [row.id, row]));
     const { breakdown } = scoreOf(state.players[0]);
-    // dinheiro: $360 → 18 pontos ($20 por ponto); teto 90; +$100 → +5
-    expect(room.money).toMatchObject({ points: breakdown.money, ceiling: 90, room: 90 - breakdown.money, step: { amount: 100, points: 5 } });
+    // dinheiro: $360 → 30 pontos ($12 por ponto); teto 90; +$100 → +8
+    expect(room.money).toMatchObject({ points: breakdown.money, ceiling: 90, room: 90 - breakdown.money, step: { amount: 100, points: 8 } });
     // Saúde 50 → 40 (4 pontos a cada 5); teto 80; +10 → +8
     expect(room.health).toMatchObject({ points: 40, ceiling: 80, room: 40, step: { amount: 10, points: 8 } });
     // Felicidade perto do teto: o passo para no máximo
     expect(room.happiness).toMatchObject({ points: 76, ceiling: 80, room: 4, step: { amount: 10, points: 4 } });
-    // Estresse 30 → −10; zerar devolve 10
-    expect(room.stress).toMatchObject({ points: -10, ceiling: 0, room: 10, step: { amount: 10, points: 5 } });
+    // Estresse 30 → −3 (1 a cada 3 acima de 20); zerar devolve 3
+    expect(room.stress).toMatchObject({ points: -3, ceiling: 0, room: 3, step: { amount: 10, points: 3 } });
     // Missões: o objetivo ainda não conta (só na checagem); o teto é o do objetivo (as missões globais não existem)
     expect(room.missions).toMatchObject({ points: 0, ceiling: scoring.categories.missions.objective, room: scoring.categories.missions.objective });
     // categorias sem passo típico: pontos de hoje e o teto da categoria

@@ -85,7 +85,8 @@ describe("camadas do mapa", () => {
   });
 
   it("vêm do content (nenhuma posição fixa no componente)", () => {
-    expect(town.stage.sprites).toEqual([]);
+    // Só lotes por enquanto (cada um com âncora, tamanho e arquivo no content).
+    for (const s of town.stage.sprites) expect(s.layer).toBe("lotes");
     expect(town.stage.cutouts.enabled).toBe(false);
   });
 });

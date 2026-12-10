@@ -75,6 +75,23 @@
   height: 88px;
 }
 
+/* Online: "Sua vez" pendurado embaixo do cartão do HUD. */
+.hud-turn-chip {
+  position: absolute;
+  z-index: 2;
+  left: 18px;
+  bottom: -12px;
+  margin: 0;
+  padding: 2px 10px;
+  border: 2px solid #3b2a20;
+  border-radius: 999px;
+  background: #ffd25a;
+  color: #3b2a20;
+  font: 700 13px/1.2 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .proto .hud-who,
 .proto .hud-money,
 .proto .hud-bar,
@@ -1351,4 +1368,33 @@
 
 .proto[data-view="cidade"] .hud-ficha .ts-score[data-stat="career"] {
   background: none;
+}
+
+/* Retratos redondos (content/portraits.json): o anel da cor do jogador fica em volta do círculo, por cima do retrato. */
+.portrait {
+  display: block;
+}
+
+.portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.hud-portrait {
+  border-radius: 50%;
+  background: none;
+}
+
+.hud-portrait > .portrait {
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 640px) {
+  .hud-portrait,
+  .hud-portrait-small {
+    border-radius: 50%;
+  }
 }

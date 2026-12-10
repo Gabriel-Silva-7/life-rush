@@ -8,7 +8,6 @@ import { App } from "../src/App";
 import { defaultSeats, setupSession, soloSeats, startSession } from "../rules";
 import { accountsFromEnv, createAccountController } from "../viewkit/account";
 import { seatsForMode } from "../viewkit/menu";
-import { onlineAvailable } from "../viewkit/online";
 import { createSaveStore } from "../viewkit/save";
 import type { SaveStore } from "../viewkit/save";
 import { createSoundEngine, SoundProvider } from "../viewkit/sound";
@@ -59,7 +58,6 @@ describe("menu inicial", () => {
     expect(within(nav).getAllByRole("button").map((button) => button.textContent)).toEqual([
       "Jogar sozinho",
       "Jogar com amigos neste aparelho",
-      "Convidar amigos (online)em breve",
     ]);
     // Teclado: o foco abre na ação principal.
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Jogar sozinho" }));
@@ -90,12 +88,9 @@ describe("menu inicial", () => {
     expect((screen.getByLabelText("Nome do lugar 1") as HTMLInputElement).value).toBe("Bia");
   });
 
-  it("“Convidar amigos (online)” fica desabilitado com “em breve” (ponto único: onlineAvailable)", () => {
-    expect(onlineAvailable()).toBe(false);
+  it("sem o online na build, “Convidar amigos” nem aparece (ver tests/online-lobby-ui.test.tsx)", () => {
     openMenu();
-    const online = screen.getByRole("button", { name: /Convidar amigos \(online\)/ }) as HTMLButtonElement;
-    expect(online.disabled).toBe(true);
-    expect(online.textContent).toContain("em breve");
+    expect(screen.queryByRole("button", { name: /Convidar amigos/ })).toBeNull();
   });
 
   it("“Continuar partida” só aparece com save solo, vem primeiro e abre a partida salva", async () => {

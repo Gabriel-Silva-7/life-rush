@@ -53,6 +53,8 @@ export interface FlowProps {
   readonly endWeek?: EndWeekPrompt;
   /** Hot-seat com 2+ humanos: nome de quem está jogando (só do próprio jogador). Ausente na partida solo. */
   readonly playerLabel?: string;
+  /** Online (cada um no seu aparelho): o HUD diz "Sua vez" no lugar de "Vez de <nome>". */
+  readonly ownTurn?: boolean;
   /** Abre o menu de jogos salvos (só a partida solo com salvamento); ausente = sem o botão. */
   readonly onOpenSaves?: () => void;
   /** Aviso da última semana e tela "Última chance" ainda não vistos por quem está com o aparelho. */
@@ -66,7 +68,13 @@ export interface FlowProps {
   readonly catchUp?: { readonly data: CatchUp; readonly onClose: () => void };
   /** Pontos, posição e efeitos de quem está jogando (`hudScoreFromView`), para o HUD. */
   readonly score?: HudScore;
+  /** Online: quem caiu ou está no automático, para o selo no placar. */
+  readonly presence?: PresenceOf;
 }
+
+/** Presença de um lugar no online: "caiu" (fora há pouco), "auto" (o bot joga por ele) ou "left" (saiu). */
+export type Presence = "away" | "auto" | "left";
+export type PresenceOf = (player: number) => Presence | null;
 
 /** Props das vistas A e C: leem o mesmo estado; só o HUD e o App mudam o jogo. */
 export interface StageProps extends ViewProps {
@@ -75,6 +83,8 @@ export interface StageProps extends ViewProps {
   /** Cidade: destino selecionado (aguardando confirmação) e a troca dele. Selecionar nunca cobra nada. */
   readonly selectedId?: string | null;
   readonly onSelect?: (placeId: string | null) => void;
+  /** Online: quem caiu ou está no automático (o estado do peão no mapa). Ausente fora do online. */
+  readonly presence?: PresenceOf;
 }
 
 export function destinationsFor(state: GameView): readonly Destination[] {

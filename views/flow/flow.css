@@ -157,6 +157,12 @@
   font: 700 12px/1.35 var(--font-body, system-ui);
 }
 
+/* Faixa de um sorteio: borda tracejada para separar do efeito certo. */
+.fl-chip--odds {
+  border-style: dashed;
+  background: #fbe8c2;
+}
+
 .fl-reason {
   color: #a8341f;
   font: 700 12px/1.3 var(--font-body, system-ui);

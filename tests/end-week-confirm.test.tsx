@@ -10,7 +10,7 @@ import type { GameState } from "../rules";
 import { SummaryPanel } from "../views/flow/Flow";
 import { App } from "../src/App";
 import { endWeek as closeWeek, fresh, patch, withChosenRoles } from "./helpers";
-import { acceptPass as acceptPassUi } from "./ui";
+import { acceptPass as acceptPassUi, weekLeft } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -41,7 +41,7 @@ describe("aviso antes de encerrar a semana (cidade, solo)", () => {
     const stay = within(dialog).getByRole("button", { name: "Voltar e planejar" });
     expect(document.activeElement).toBe(stay);
     expect(screen.queryByRole("dialog", { name: /Resumo da semana/ })).toBeNull();
-    expect(screen.getByLabelText("Horas restantes").textContent).toBe("60 h");
+    expect(weekLeft()).toBe("30 h");
   });
 
   it("“Voltar e planejar” fecha o aviso, devolve o foco ao botão da semana e a semana segue a mesma", async () => {
@@ -51,7 +51,7 @@ describe("aviso antes de encerrar a semana (cidade, solo)", () => {
     await user.click(screen.getByRole("button", { name: "Voltar e planejar" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(weekButton());
-    expect(screen.getByLabelText("Horas restantes").textContent).toBe("60 h");
+    expect(weekLeft()).toBe("30 h");
     expect(screen.queryByRole("dialog", { name: /Resumo da semana/ })).toBeNull();
   });
 

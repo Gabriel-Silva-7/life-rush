@@ -73,10 +73,10 @@ describe("cidade aprovada (vista padrão)", () => {
     const route = townPath("home", "shopping");
     expect(route.at(-1)).toEqual(door);
     expect(townPath("shopping", "mercado")[0]).toEqual(door);
-    // 1 h da torre (mesma zona), 2 h do Mercado
+    // 1 h da torre (mesma zona), 1 h do Mercado (zona vizinha)
     const cost = (a: string, b: string) => walkCost(places.find((p) => p.id === a)!, places.find((p) => p.id === b)!);
     expect(cost("home", "shopping")).toBe(1);
-    expect(cost("shopping", "mercado")).toBe(2);
+    expect(cost("shopping", "mercado")).toBe(1);
   });
 
   it("apartamento e cobertura: mesma torre, mesma zona, nomes próprios e mesmo prédio, sem custo de horas entre si", () => {
@@ -144,9 +144,9 @@ describe("cidade aprovada (vista padrão)", () => {
 
   it("a cobrança por caminhada é a das regras; a duração da animação usa o comprimento da rota", () => {
     const cost = (a: string, b: string) => walkCost(places.find((p) => p.id === a)!, places.find((p) => p.id === b)!);
-    expect(cost("home", "mercado")).toBe(2); // zona 0 → 1
-    expect(cost("mercado", "fastfood")).toBe(2); // zona 1 → 2
-    expect(cost("home", "universidade")).toBe(3); // zona 0 → 2
+    expect(cost("home", "mercado")).toBe(1); // zona 0 → 1: 1 + floor(1 ÷ 2)
+    expect(cost("mercado", "fastfood")).toBe(1); // zona 1 → 2
+    expect(cost("home", "universidade")).toBe(2); // zona 0 → 2: 1 + floor(2 ÷ 2)
     expect(cost("home", "cobertura")).toBe(0); // mesmo prédio
     expect(townWalkDurationMs("home", "cobertura")).toBeGreaterThanOrEqual(400);
     expect(townWalkDurationMs("cafe", "terminal")).toBeGreaterThan(townWalkDurationMs("home", "mercado"));

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import balance from "../content/balance.json";
 import newspaper from "../content/newspaper.json";
 import {
   autoplay, decodeSave, drawNews, effectTextOf, encodeSave, findOffer, headlineById, headlines, hitsTarget, legalActions, newGame, newsMoneyCap, noNewsWeight,
@@ -12,13 +13,13 @@ type Rec = Record<string, any>; // eslint-disable-line @typescript-eslint/no-exp
 
 const table = [
   ["Greve no Centro", "O movimento parou e alguns serviços vão abrir mais tarde.", "Agência fechada nesta semana."],
-  ["Maré de vento", "O vento espalhou areia e folhas por várias ruas da orla.", "Caminhadas custam +{valor} horas nesta semana."],
+  ["Maré de vento", "O vento espalhou areia e folhas por várias ruas da orla.", "Caminhar a pé demora mais nesta semana."],
   ["Calor de rachar", "A cidade acordou quente e o sol promete acompanhar o dia todo.", "Ações ao ar livre dão −{valor} Saúde nesta semana."],
   ["Semana da leitura", "Bibliotecas e espaços de estudo estão com programação aberta.", "Estudar rende +{valor} Educação nesta semana."],
   ["Pane no pagamento", "O sistema de pagamentos está instável em vários comércios.", "Compras custam +{valor} Dinheiro nesta semana."],
   ["Mutirão de saúde", "A cidade organizou atividades gratuitas de cuidado e movimento.", "Treinar custa −{valor} Dinheiro nesta semana."],
   ["Festival de bairro", "Tem música e apresentações espalhadas pela cidade.", "Atividades de lazer dão +{valor} Felicidade nesta semana."],
-  ["Chuva na orla", "Uma chuva persistente deixou as calçadas escorregadias.", "Caminhadas custam +{valor} horas nesta semana."],
+  ["Chuva na orla", "Uma chuva persistente deixou as calçadas escorregadias.", "Caminhar a pé demora mais nesta semana."],
   ["Dia de portas abertas", "Espaços culturais recebem visitantes e curiosos.", "Ações culturais custam −{valor} Dinheiro nesta semana."],
 ] as const;
 
@@ -108,7 +109,7 @@ describe("A Gazeta do Corre: sorteio", () => {
     const views = state.players.map((_, index) => viewFor(state, index));
     for (const view of views) expect(view.news).toBe(state.news);
     // nada foi jogado ainda: todos têm as horas cheias e o evento pessoal pendente
-    for (const player of state.players) expect(player.hours).toBe(60);
+    for (const player of state.players) expect(player.hours).toBe(balance.hoursPerWeek);
   });
 });
 
@@ -143,7 +144,7 @@ describe("A Gazeta do Corre: efeitos", () => {
     // nenhuma manchete muda o preço do passeio no parque, que é grátis
     for (const headline of headlines) expect(offerPrice(findOffer("parque", "walk_park")!, undefined, headline.id)).toBe(0);
     expect(offerPrice(findOffer("centro_cultural", "culture")!, undefined, "portas_abertas")).toBe(5);
-    expect(offerPrice(findOffer("mercado", "buy_food")!, undefined, "pane_pagamento")).toBe(33);
+    expect(offerPrice(findOffer("mercado", "buy_food")!, undefined, "pane_pagamento")).toBe(27);
     // o bilhete de ônibus não é compra no comércio
     expect(offerPrice(findOffer("terminal", "buy_ticket")!, undefined, "pane_pagamento")).toBe(offerPrice(findOffer("terminal", "buy_ticket")!));
     // nada de aluguel: o preço do aluguel é o do patamar, com ou sem manchete
@@ -238,7 +239,7 @@ describe("A Gazeta do Corre: save", () => {
   });
 
   it("migra v9 → v10: sem manchete na semana em andamento nem no resumo; o original não muda", () => {
-    expect(SAVE_VERSION).toBe(11);
+    expect(SAVE_VERSION).toBe(14);
     const s = session();
     const game = { ...(s.game as unknown as Rec) };
     delete game.news;

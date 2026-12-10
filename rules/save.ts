@@ -9,7 +9,7 @@ import { rankPlayers } from "./score";
 
 export { adaptSession, currentContentVersion, inspectSession, replacedTables, retireNews } from "./saveContent";
 export type { ContentVersion, Replacement, ReplacedTables, SaveProblem, SaveProblemKind } from "./saveContent";
-export { isRecord, migrateSave, saveMigrations, SAVE_VERSION, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, versionAfter, versionOf } from "./saveMigrations";
+export { isRecord, migrateSave, saveMigrations, SAVE_VERSION, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, v11ToV12, v12ToV13, v13ToV14, versionAfter, versionOf } from "./saveMigrations";
 export type { Migration, MigrationMap, MigrationResult, RawSave } from "./saveMigrations";
 
 // Formato do salvamento local (TS puro, sem DOM e sem armazenamento: quem grava e lê é `viewkit/save`). Só a partida

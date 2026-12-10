@@ -38,7 +38,7 @@ describe("pets na interface", () => {
       expect(card.textContent).toContain(`$${def.price}`);
       expect(card.textContent).toContain(`ração $${def.food}/semana`);
       expect(card.textContent).toContain(def.perkText.replace(/\.$/, ""));
-      expect(card.textContent).toContain("1 h");
+      expect(card.textContent).not.toMatch(/\d h\b/);
     }
     expect(within(dialog).getByRole("group", { name: "Móveis" })).toBeTruthy();
     const adopt = counter.querySelector<HTMLElement>('.pm-offer[data-action="buy_pet_gato"] .pm-do')!;
@@ -57,13 +57,13 @@ describe("pets na interface", () => {
     expect(late.querySelector('.pm-offer[data-action="buy_pet_gato"]')?.textContent).toContain("até a semana 10");
   });
 
-  it("em casa aparece Cuidar do pet com 1 h e a ração do pet; sem pet, não aparece", () => {
+  it("em casa aparece Cuidar do pet com a ração do pet (sem horas); sem pet, não aparece", () => {
     const home = menu(state("home", { pet: pet({ id: "cachorro", mood: 2, boughtWeek: 2 }) }));
     const card = home.querySelector<HTMLElement>('.pm-offer[data-action="care_pet"]')!;
     expect(card.textContent).toContain("Cuidar do pet");
-    expect(card.textContent).toContain("1 h");
-    expect(card.textContent).toContain("$12");
-    expect(card.querySelector(".pm-do")?.getAttribute("aria-label")).toContain("1 h, $12");
+    expect(card.textContent).not.toMatch(/\d h\b/);
+    expect(card.textContent).toContain("$6");
+    expect(card.querySelector(".pm-do")?.getAttribute("aria-label")).toContain("Cuidar do pet, $6");
     cleanup();
     expect(menu(state("home")).querySelector('.pm-offer[data-action="care_pet"]')).toBeNull();
   });
@@ -84,7 +84,8 @@ describe("pets na interface", () => {
 
   it("quando o pet vai embora, o resumo abre com a carta da vizinha e o placar explica", () => {
     let game = step(state("shopping"), { type: "DoAction", placeId: "shopping", actionId: "buy_pet_tartaruga" }).state;
-    for (let week = 0; week < 4; week++) game = endWeek(game);
+    // Estresse baixo a cada virada: com o esgotamento voltando a 90, o +5 da vizinha bateria no teto de 100.
+    for (let week = 0; week < 4; week++) game = endWeek({ ...game, players: game.players.map((player, i) => (i === 0 ? { ...player, stress: 20 } : player)) });
     dialogs(game, { summaryDue: true });
     const summary = screen.getByRole("dialog", { name: /Resumo da semana/ });
     const letter = within(summary).getByRole("note", { name: "Seu pet foi morar com a vizinha" });

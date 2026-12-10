@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -28,13 +29,14 @@ const doButton = (row: HTMLElement) => row.querySelector<HTMLElement>(".pm-do")!
 const infoButton = (row: HTMLElement) => within(row).getByRole("button", { name: /^Prévia:/ });
 
 describe("componente ActionPreview (snapshot)", () => {
-  it("ação com requisito cumprido (✅) e outro em falta (❌), vindo de outro lugar", () => {
+  it("ação com requisito em falta (❌), vindo de outro lugar; o tempo nunca vira requisito à vista", () => {
     const state = view("home", { cash: 5 }, 30);
     const offer = findOffer("universidade", "study")!;
     const preview = actionPreview(state.player, state.weather, offer);
     const { container } = render(<ActionPreview id="ap-study" preview={preview} offer={offer} state={state} label="Estudar" />);
     const marks = [...container.querySelectorAll(".ap-req-mark")].map((node) => node.textContent);
-    expect(marks).toEqual(["❌", "✅"]);
+    expect(marks).toEqual(["❌"]);
+    expect(container.querySelector('[data-req="hours"]')).toBeNull();
     expect(container.firstElementChild).toMatchSnapshot();
   });
 
@@ -98,7 +100,7 @@ describe("ação indisponível: desabilitada com o motivo na linha, e o clique n
     expect(row.querySelector(".pm-reason")?.textContent).toBe("Precisa de geladeira.");
     await user.click(infoButton(row));
     const missing = [...row.querySelectorAll('.ap-req[data-ok="false"]')].map((node) => node.textContent);
-    expect(missing).toEqual(["❌Falta: geladeira (Loja de móveis)", "❌Falta: $30 em mão (você tem $0, faltam $30)"]);
+    expect(missing).toEqual(["❌Falta: geladeira (Loja de móveis)", "❌Falta: $24 em mão (você tem $0, faltam $24)"]);
   });
 
   it("clicar no inativo abre a prévia (lista completa), sem mudar nada", async () => {
@@ -125,7 +127,7 @@ describe("como abrir a prévia", () => {
     expect(info.getAttribute("aria-expanded")).toBe("true");
     const panel = document.getElementById(info.getAttribute("aria-controls")!)!;
     expect(within(panel).getByText("Tempo")).toBeTruthy();
-    expect(panel.textContent).toMatch(/▲ \+3 Saúde \(reduzido\)/);
+    expect(panel.textContent).toMatch(/▲ \+2 Saúde \(reduzido\)/);
     await user.click(info);
     await user.unhover(row);
     expect(row.querySelector(".ap")).toBeNull();
@@ -188,10 +190,10 @@ describe("como abrir a prévia", () => {
     const button = doButton(card(dialog, "study"));
     const ids = (button.getAttribute("aria-describedby") ?? "").split(" ");
     const spoken = ids.map((id) => document.getElementById(id)?.textContent ?? "");
-    expect(spoken[0]).toBe("Falta dinheiro em mão: faltam $15.");
+    expect(spoken[0]).toBe("Falta dinheiro em mão: faltam $5.");
     expect(spoken[1]).toBe(
-      "Gasta 4 horas; restam 60 horas. Dinheiro: paga $20. Efeitos: Educação sobe 4, Estresse sobe 6. " +
-        "Requisitos: não cumprido: $20 em mão (você tem $5, faltam $15); cumprido: 4 h livres (restam 60 h).",
+      "Leva um tempo. Dinheiro: paga $10. Efeitos: Educação sobe 4, Estresse sobe 4. " +
+        "Requisitos: não cumprido: $10 em mão (você tem $5, faltam $5).",
     );
   });
 });
@@ -208,5 +210,82 @@ describe("hot-seat: a prévia é sempre do jogador da vez", () => {
     expect(row.dataset.blocked).toBeUndefined();
     await user.click(infoButton(row));
     expect(row.querySelector('.ap-req[data-req="money"]')?.textContent).toContain("você tem $200");
+  });
+});
+
+describe("a prévia nunca fica por cima de outra ação", () => {
+  /** Tela larga: o `matchMedia` do jsdom não existe; aqui toda consulta de largura mínima responde que sim. */
+  const wideScreen = () =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: /min-width/.test(query),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      onchange: null,
+      dispatchEvent: () => false,
+    }));
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  const produtor: Partial<PlayerState> = { job: { jobId: "produtor", xp: 5, promoted: false }, education: 60, cash: 100 };
+
+  it.each([
+    ["centro_cultural", produtor, "work_shift", "culture"],
+    ["universidade", { job: { jobId: "monitor", xp: 0, promoted: false }, education: 40, cash: 100 }, "study", "work_shift"],
+    ["parque", {}, "walk_park", "rest_park"],
+    ["mercado", { equipment: { fridge: true, bed: false, luxuryBed: false }, cash: 100 }, "buy_food_small", "buy_food"],
+  ] as const)("tela larga (%s): a prévia vai para a área própria do diálogo e o clique na ação seguinte chega às regras", async (placeId, fields, first, next) => {
+    wideScreen();
+    const user = userEvent.setup();
+    const { dialog, dispatch } = menu(view(placeId, fields as Partial<PlayerState>));
+    const row = card(dialog, first);
+    await user.hover(doButton(row));
+    const panel = dialog.querySelector<HTMLElement>(".ap")!;
+    expect(panel).toBeTruthy();
+    // Fora de toda linha e de toda lista de ações: não há botão embaixo dela.
+    expect(panel.closest(".pm-offer, .pm-offers")).toBeNull();
+    expect(panel.closest(".pm-preview-slot")).toBeTruthy();
+    // O “i” aponta para a prévia aberta, onde quer que ela esteja.
+    await user.click(infoButton(row));
+    const controlled = document.getElementById(infoButton(row).getAttribute("aria-controls")!)!;
+    expect(controlled.classList.contains("ap")).toBe(true);
+    expect(controlled.closest(".pm-preview-slot")).toBeTruthy();
+    // Com a prévia aberta, a ação seguinte responde ao clique.
+    const target = card(dialog, next);
+    await user.click(doButton(target));
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "DoAction", placeId, actionId: next }));
+  });
+
+  it("teclado: o foco por Tab mostra a prévia na área própria; o botão segue descrito pela prévia inteira", () => {
+    wideScreen();
+    const { dialog } = menu(view("centro_cultural", produtor));
+    const row = card(dialog, "culture");
+    act(() => {
+      fireEvent.keyDown(dialog, { key: "Tab" });
+      doButton(row).focus();
+    });
+    expect(dialog.querySelector(".pm-preview-slot .ap")).toBeTruthy();
+    const ids = (doButton(row).getAttribute("aria-describedby") ?? "").split(" ");
+    const spoken = ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+    expect(spoken).toMatch(/^Leva um tempo\./); // o tempo fica escondido: sem número de horas
+    expect(spoken).not.toMatch(/\d+ h\b|\bhoras?\b/);
+  });
+
+  it("tela estreita (celular): a prévia entra no fluxo da própria linha", async () => {
+    const user = userEvent.setup();
+    const { dialog } = menu(view("centro_cultural", produtor));
+    expect(dialog.querySelector(".pm-preview-slot")).toBeNull();
+    const row = card(dialog, "work_shift");
+    await user.click(infoButton(row));
+    expect(row.querySelector(".pm-preview .ap")).toBeTruthy();
+  });
+
+  it("CSS: nenhuma regra da prévia a tira do fluxo (sem `position: absolute` ou `fixed` sobre a lista)", () => {
+    const css = readFileSync("views/town/menu.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const floating = blocks.filter(([, selector, body]) => /\.pm-preview(?![-\w])|\.ap(?![-\w])/.test(selector) && /position:\s*(absolute|fixed)/.test(body));
+    expect(floating.map(([, selector]) => selector.trim())).toEqual([]);
   });
 });

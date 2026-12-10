@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { KeyboardEvent, ReactNode } from "react";
 import balance from "../../content/balance.json";
 import { jobById, livesAt, passWeeks, petById, prankCounter, sleepLevel, sleepLevels } from "../../rules";
 import type { Action, ActionRejection, GameEvent, GameView, Offer } from "../../rules";
 import type { ViewProps } from "../../viewkit";
-import { blockerText, describeEvent, equipmentNames, jobLabels, offerNotes, restStatus, savingText } from "../../viewkit/describe";
-import { effectItems, previewOf, previewSpoken } from "../../viewkit/actionPreview";
+import { blockerText, describeEvent, equipmentNames, jobLabels, offerBlurb, offerNotes, restStatus, savingText } from "../../viewkit/describe";
+import { effectItems, previewOf, previewSpoken, visibleBlocker } from "../../viewkit/actionPreview";
+import { SEMANA_CHEIA, weekLength, weekPhase } from "../../viewkit/time";
 import { FRIDGE_PLACES, menuSections, placeNotice, venueById, venueKind, venueText, visibleOffers } from "../../viewkit/venues";
 import type { InteriorStage, VenueKind } from "../../viewkit/venues";
 import { walletItems } from "../../viewkit/hud";
@@ -51,6 +53,27 @@ function FridgeDots({ stock }: { stock: number }) {
   );
 }
 
+/**
+ * Telas em que a prévia ganha uma área própria do diálogo, fora da lista de ações: com arte, a coluna da arte; sem arte
+ * (lojas, vitrine, transporte, banco), uma coluna ao lado da lista. Abaixo disso a prévia entra no fluxo da própria
+ * linha, empurrando as seguintes. Nos dois casos ela nunca fica por cima de um botão.
+ */
+const SLOT_WITH_ART = "(min-width: 761px)";
+const SLOT_COMPACT = "(min-width: 1000px)";
+
+function useMedia(query: string): boolean {
+  const list = useMemo(() => (typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null), [query]);
+  const [matches, setMatches] = useState(list?.matches ?? false);
+  useEffect(() => {
+    if (!list) return;
+    const update = () => setMatches(list.matches);
+    update();
+    list.addEventListener?.("change", update);
+    return () => list.removeEventListener?.("change", update);
+  }, [list]);
+  return matches;
+}
+
 /** Toque longo (dedo ou caneta) abre a prévia da ação, sem confirmar nada. */
 const LONG_PRESS_MS = 450;
 
@@ -60,21 +83,23 @@ function OfferCard({
   kind,
   dispatch,
   arm,
+  slot = null,
 }: {
   offer: Offer;
   state: GameView;
   kind: VenueKind;
   dispatch: (action: Action) => void;
   arm: TouchArm;
+  /** Área própria da prévia no diálogo; `null` = a prévia entra no fluxo da linha. */
+  slot?: HTMLElement | null;
 }) {
   // Uma conta só: a prévia das regras diz o custo, os efeitos e, no primeiro requisito em falta, o motivo da recusa.
   const preview = previewOf(state, offer);
-  const blocker = preview.blocker;
+  // O tempo fica escondido: faltar horas não bloqueia o botão antes do toque. A ação segue à vista e tocável; as regras
+  // recusam sem gastar nada e o jogador lê "Não dá mais tempo esta semana".
+  const blocker = visibleBlocker(preview);
   const reason: ActionRejection | null = blocker && blocker.id !== "trip" ? (blocker.reason as ActionRejection) : null;
   const feedback = useFeedback();
-  // Sem horas para a ação: a própria linha diz quantas faltam. Se o dinheiro também falta, o motivo principal é o
-  // dinheiro e as horas aparecem numa segunda linha.
-  const hoursShort = preview.requirements.some((item) => item.id === "hours" && !item.ok);
   // Prévia: mouse (passar sobre a linha), teclado (foco), botão “i”, toque longo ou primeiro toque (que arma o botão).
   const key = offerKey(offer);
   const domKey = key.replace(/[^\w-]/g, "-");
@@ -135,8 +160,7 @@ function OfferCard({
   const cost = preview.price;
   // Ação que paga (bico): o chip mostra quanto entra na mão.
   const price = offer.pay ? `paga $${offer.pay}` : cost === 0 ? "grátis" : `$${cost}`;
-  // O custo mostrado é o cobrado: já inclui o desconto do sono.
-  const hours = preview.actionHours;
+  // O tempo não aparece; só se a ação sai mais rápida pelo sono.
   const saved = preview.sleepSaved;
   const notes = offer.sleeps ? [savingText(sleepLevel(state.player))] : offer.pet ? petOfferChips(offer) : offerNotes(offer);
   const pet = offer.pet ? petById(offer.pet) : undefined;
@@ -185,7 +209,7 @@ function OfferCard({
       : offer.pass
         ? `Passe ativo: ${passWeeksLeft} ${passWeeksLeft === 1 ? "semana restante" : "semanas restantes"} (conta nas viradas de semana). Ônibus com tarifa $0.`
         : offer.vehicle
-        ? "O carro é seu: todas as viagens ficam mais curtas, de graça."
+        ? "O carro é seu: ele encurta os caminhos, de graça."
         : luxuryWaiting
           ? "Comprada. Entra em ação quando você morar na cobertura."
           : "Comprada: já é sua.";
@@ -207,10 +231,9 @@ function OfferCard({
       {transport && <TransportIcon kind={offer.vehicle ? "car" : offer.pass ? "pass" : "ticket"} size={58} />}
       <div className="pm-offer-info">
         <h4>{title}</h4>
-        {!job && <p>{offer.blurb}</p>}
+        {!job && <p>{offerBlurb(offer, state.player)}</p>}
         <ul className="pm-chips" aria-label="Custo e efeitos">
-          <li className="pm-chip is-time">{hours === 0 ? "sem gastar horas" : `${hours} h`}</li>
-          {saved > 0 && <li className="pm-chip is-saving">−{saved} h pelo sono</li>}
+          {saved > 0 && <li className="pm-chip is-saving">o sono encurta</li>}
           <li className="pm-chip is-price">{price}</li>
           {[...jobLabels(offer, state.player), ...notes].map((label) => (
             <li key={label} className={`pm-chip${label.length > 24 ? " is-long" : ""}`}>{label}</li>
@@ -251,9 +274,6 @@ function OfferCard({
         {showReason && reason && (
           <p className="pm-reason" id={reasonId}>{kind === "shop" && reason === "no_fridge" ? "Precisa de geladeira." : blockerText(reason, offer, state, townLabelOf)}</p>
         )}
-        {reason === "insufficient_money" && hoursShort && (
-          <p className="pm-reason" data-reason="hours">{blockerText("insufficient_hours", offer, state, townLabelOf)}</p>
-        )}
         <span className="sr-only" id={spokenId}>{previewSpoken(preview, offer, state, townLabelOf)}</span>
       </div>
       <div className="pm-act">
@@ -275,7 +295,7 @@ function OfferCard({
           aria-disabled={reason || asking ? "true" : undefined}
           data-armed={awaitingTap ? "true" : undefined}
           aria-describedby={[showReason ? reasonId : "", spokenId].filter(Boolean).join(" ")}
-          aria-label={`${awaitingTap ? "Confirmar: " : ""}${offer.label}, ${hours === 0 ? "sem gastar horas" : `${hours} h`}, ${price}${employed ? ", seu emprego atual" : ""}${owned ? (offer.pet ? (ownPet ? ", é o seu pet" : ", você já tem um pet") : offer.moves ? ", você já mora aqui" : offer.ticket ? ", bilhete já guardado" : offer.pass ? `, passe ativo, ${passWeeksLeft} semanas restantes` : offer.vehicle ? ", já comprado" : ", já comprada") : ""}`}
+          aria-label={`${awaitingTap ? "Confirmar: " : ""}${offer.label}, ${price}${employed ? ", seu emprego atual" : ""}${owned ? (offer.pet ? (ownPet ? ", é o seu pet" : ", você já tem um pet") : offer.moves ? ", você já mora aqui" : offer.ticket ? ", bilhete já guardado" : offer.pass ? `, passe ativo, ${passWeeksLeft} semanas restantes` : offer.vehicle ? ", já comprado" : ", já comprada") : ""}`}
           onFocus={() => {
             setFocused(true);
             setKeyboardFocus(arm.lastInput() === "keyboard");
@@ -329,11 +349,15 @@ function OfferCard({
           {awaitingTap ? "Confirmar" : buttonText}
         </button>
       </div>
-      {open && (
-        <div className="pm-preview">
-          <ActionPreview id={previewId} preview={preview} offer={offer} state={state} label={title} labelOf={townLabelOf} />
-        </div>
-      )}
+      {open &&
+        (() => {
+          const panel = (
+            <div className="pm-preview" data-for={key}>
+              <ActionPreview id={previewId} preview={preview} offer={offer} state={state} label={title} labelOf={townLabelOf} />
+            </div>
+          );
+          return slot ? createPortal(panel, slot) : panel;
+        })()}
     </li>
   );
 }
@@ -351,10 +375,12 @@ export interface PlaceMenuProps {
   readonly onTravel?: (placeId: string) => void;
   /** O que o relógio mostra agora (a ação ou o destino que está sendo visto); `null` quando nada. */
   readonly preview?: HoursPreview | null;
+  /** Aviso da tela (por exemplo “Semana cheia”): aparece no lugar da última jogada. */
+  readonly notice?: string;
 }
 
 /** Menu do lugar atual: nome, interior (arte ou glifo), ações reais do catálogo e, onde não há ação, visita sem ação. */
-export function PlaceMenu({ state, events, dispatch, onClose, destinations = [], onTravel, preview = null, endWeek }: PlaceMenuProps) {
+export function PlaceMenu({ state, events, dispatch, onClose, destinations = [], onTravel, preview = null, endWeek, notice: screenNotice = "" }: PlaceMenuProps) {
   const dialog = useRef<HTMLElement>(null);
   const arm = useTouchArm();
   const placeId = state.placeId;
@@ -378,6 +404,9 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
   const ordered = [...all].sort((a, b) => Number(isDone(a)) - Number(isDone(b)));
   const kind = venueKind(placeId);
   const compact = kind === "shop" || kind === "store" || kind === "transport" || kind === "bank";
+  const wide = useMedia(compact ? SLOT_COMPACT : SLOT_WITH_ART);
+  const [slotNode, setSlotNode] = useState<HTMLElement | null>(null);
+  const slot = wide ? slotNode : null;
   const text = venueText(placeId, player);
   const art = artFor(placeId, text.stage);
   const notice = placeNotice(state, placeId);
@@ -394,9 +423,16 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
   }, [placeId]);
 
   const last = events.at(-1);
-  const feedback =
-    last?.type === "ActionDone" || last?.type === "ActionRejected" || last?.type === "BankDone" || last?.type === "BankRejected" ||
-    last?.type === "PrankSent" || last?.type === "PrankRejected" || last?.type === "InsuranceBought" || last?.type === "InsuranceRejected"
+  // A semana encerrou sozinha (semana cheia) com o menu aberto: o aviso aparece aqui.
+  const full = events.some((event) => event.type === "TurnEnded" && event.auto === true && event.player === state.viewer);
+  const feedback = screenNotice
+    ? screenNotice
+    : full
+    ? SEMANA_CHEIA
+    : last?.type === "ActionDone" || last?.type === "ActionRejected" || last?.type === "BankDone" || last?.type === "BankRejected" ||
+    last?.type === "PrankSent" || last?.type === "PrankRejected" || last?.type === "InsuranceBought" || last?.type === "InsuranceRejected" ||
+    // “Ir pra lá” sem tempo: a recusa aparece aqui mesmo, no menu.
+    (last?.type === "WalkRejected" && last.reason === "insufficient_hours")
       ? describeEvent(last, state, townLabelOf)
       : "";
   // Acabou de se candidatar com sucesso: confirma a contratação e leva ao local de trabalho pelo fluxo normal de viagem.
@@ -464,8 +500,9 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
           </button>
         </header>
 
-        <div className={`pm-body${compact ? " is-shop" : ""}`}>
+        <div className={`pm-body${compact ? " is-shop" : ""}${slot ? " has-slot" : ""}`}>
           {!compact && (
+          <div className="pm-lead">
           <figure className={`pm-art${art ? " has-art" : ""}`} data-stage={text.stage ?? "inicial"}>
             {art ? (
               <>
@@ -488,11 +525,12 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
               </div>
             )}
           </figure>
+          {wide && <div className="pm-preview-slot" ref={setSlotNode} />}
+          </div>
           )}
 
           <div className="pm-side">
             <dl className="pm-wallet" aria-label="Seus recursos">
-              <div><dt>Horas</dt><dd>{state.hours} h</dd></div>
               {walletItems(player).map((item) => (
                 <div key={item.key} className="pm-wallet-money" data-wallet={item.key}><dt>{item.label}</dt><dd>{item.text}</dd></div>
               ))}
@@ -523,9 +561,9 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
               )}
             </dl>
             <div className="pm-clock">
-              <WeekClock left={state.hours} preview={preview} showNumber={false} />
+              <WeekClock left={state.hours} player={player} preview={preview} />
               <p className="pm-hours-note" aria-hidden="true">
-                {preview ? <WeekClockNote preview={preview} /> : <span className="pm-hours-idle">Restam {state.hours} de {weekHours} h da semana</span>}
+                {preview ? <WeekClockNote preview={preview} /> : <span className="pm-hours-idle">{weekPhase(state.hours, weekHours, weekLength(player))}</span>}
               </p>
             </div>
 
@@ -593,26 +631,26 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
                 {ordered.length > 0 && (
                   <ul className="pm-offers" aria-label="Outras ações do banco">
                     {ordered.map((offer) => (
-                      <OfferCard key={offerKey(offer)} offer={offer} state={state} kind="actions" dispatch={dispatch} arm={arm} />
+                      <OfferCard key={offerKey(offer)} offer={offer} state={state} kind="actions" dispatch={dispatch} arm={arm} slot={slot} />
                     ))}
                   </ul>
                 )}
               </>
             ) : kind === "visit" ? (
               <p className="pm-visit">
-                <strong>Visita sem ação.</strong> Aqui não há nada para fazer: você só passa por aqui, sem gastar horas nem dinheiro.
+                <strong>Visita sem ação.</strong> Aqui não há nada para fazer: você só passa por aqui, sem gastar tempo nem dinheiro.
               </p>
             ) : ordered.length === 0 ? null : kind === "shop" ? (
               <>
                 <ul className="pm-offers is-shop" aria-label="Vitrine">
                   {ordered.filter((offer) => offer.fridge > 0).map((offer) => (
-                    <OfferCard key={offerKey(offer)} offer={offer} state={state} kind={kind} dispatch={dispatch} arm={arm} />
+                    <OfferCard key={offerKey(offer)} offer={offer} state={state} kind={kind} dispatch={dispatch} arm={arm} slot={slot} />
                   ))}
                 </ul>
                 {ordered.some((offer) => offer.fridge <= 0) && (
                   <ul className="pm-offers" aria-label="Trabalho">
                     {ordered.filter((offer) => offer.fridge <= 0).map((offer) => (
-                      <OfferCard key={offerKey(offer)} offer={offer} state={state} kind="actions" dispatch={dispatch} arm={arm} />
+                      <OfferCard key={offerKey(offer)} offer={offer} state={state} kind="actions" dispatch={dispatch} arm={arm} slot={slot} />
                     ))}
                   </ul>
                 )}
@@ -627,7 +665,7 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
                     aria-label={section.title ? undefined : kind === "store" ? "Bens da loja" : kind === "transport" ? "Transporte" : "Ações disponíveis"}
                   >
                     {section.offers.map((offer) => (
-                      <OfferCard key={offerKey(offer)} offer={offer} state={state} kind={kind} dispatch={dispatch} arm={arm} />
+                      <OfferCard key={offerKey(offer)} offer={offer} state={state} kind={kind} dispatch={dispatch} arm={arm} slot={slot} />
                     ))}
                   </ul>
                 </div>
@@ -636,6 +674,11 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
 
             {placeId === prankCounter.placeId && <PrankCounter view={state} dispatch={dispatch} arm={arm} />}
           </div>
+          {compact && wide && (
+            <div className="pm-preview-slot is-column" ref={setSlotNode}>
+              <p className="pm-preview-hint">Passe o mouse, use Tab ou toque em “i” numa ação para ver a prévia aqui.</p>
+            </div>
+          )}
         </div>
 
         <footer className="pm-foot">

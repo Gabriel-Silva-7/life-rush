@@ -1,3 +1,4 @@
+import { SEMANA_CHEIA } from "../../viewkit/time";
 import { useEffect, useRef } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import balance from "../../content/balance.json";
@@ -5,9 +6,9 @@ import { eventById, optionBlocker, weatherExtra, weekChecklist } from "../../rul
 import type { Action, CatchUp, EventOption, GameView, TurnRecord, WeekSummary } from "../../rules";
 import type { LabelResolver } from "../../viewkit/describe";
 import { changeText, turnHeadline } from "../../viewkit/replay";
-import { optionLabels } from "../../viewkit/describe";
+import { optionLabels, optionOdds } from "../../viewkit/describe";
 import { evictionCardText, rentNoticeLines } from "../../viewkit/hud";
-import type { EndWeekPrompt } from "../../viewkit";
+import type { EndWeekPrompt, Presence, PresenceOf } from "../../viewkit";
 import { cityPressureNote, explainsCityPressure, maintenanceLines, money, objectiveText, resultHeadline, statKeys, statNames, statWithDelta, weatherText, leftoverHoursText, skipLeftoverLabel, weekChecklistText, weekEndQuestion, weekEndWarnings } from "../../viewkit/flow";
 import { StatIcon } from "../town/icons";
 import { NewsBackToNormal, NewsCard } from "./Gazeta";
@@ -59,7 +60,15 @@ function StatHeads() {
 }
 
 /** Placar público: nunca mostra objetivo. A coluna Pontos é o total de agora. */
-export function ScoreTable({ view }: { view: GameView }) {
+/** Selo de presença ao lado do nome (online): "caiu" para quem está fora há pouco; "(automático)" para quem o bot joga. */
+function PresenceTag({ presence }: { presence: Presence | null | undefined }) {
+  if (!presence) return null;
+  if (presence === "away") return <span className="fl-presence is-away" data-presence="away">caiu</span>;
+  return <small className="fl-presence-auto" data-presence={presence}> (automático)</small>;
+}
+
+/** `presence`: o selo de quem caiu ou está no automático (só no online). */
+export function ScoreTable({ view, presence }: { view: GameView; presence?: PresenceOf }) {
   return (
     <table className="fl-table" aria-label="Placar da partida">
       <caption className="sr-only">Placar: semana {view.week} de {view.weeks}</caption>
@@ -76,6 +85,7 @@ export function ScoreTable({ view }: { view: GameView }) {
             <th scope="row">
               {player.name}
               {player.kind === "bot" && <BotTag />}
+              <PresenceTag presence={presence?.(player.index)} />
               {!view.shared && player.index === view.viewer && <small> (você)</small>}
               {player.inDebt && <small> · em dívida</small>}
             </th>
@@ -116,9 +126,10 @@ export function EventPanel({ view, dispatch }: { view: GameView; dispatch: (acti
                   {option.social && <> <span className="fl-social" role="img" aria-label="opção social">🎉</span></>}
                 </span>
                 <span className="fl-chips">
-                  {optionLabels(option).map((label) => <span key={label} className="fl-chip">{label}</span>)}
+                  {optionLabels(option, view.player).map((label) => <span key={label} className="fl-chip">{label}</span>)}
+                  {optionOdds(option, view.player).map((label, odd) => <span key={odd} className="fl-chip fl-chip--odds">{label}</span>)}
                 </span>
-                {reason && <span className="fl-reason">{reason === "insufficient_money" ? "Falta dinheiro em mão." : "Sem horas para isso."}</span>}
+                {reason && <span className="fl-reason">{reason === "insufficient_money" ? "Falta dinheiro em mão." : "Não dá mais tempo esta semana."}</span>}
               </button>
             </li>
           );
@@ -365,6 +376,10 @@ export interface FlowDialogsProps {
   /** Abertura da última semana ainda não vista por quem está com o aparelho: aviso e tela "Última chance". */
   readonly lastChanceDue?: boolean;
   readonly onAckLastChance?: () => void;
+  /** Online: o selo de quem caiu ou está no automático, no placar. */
+  readonly presence?: PresenceOf;
+  /** A semana de quem está com o aparelho encerrou sozinha (semana cheia): o resumo começa pelo aviso. */
+  readonly weekFull?: boolean;
 }
 
 /**
@@ -374,13 +389,13 @@ export interface FlowDialogsProps {
  * encerramento; o placar abre por botão. O jornal vem no mesmo cartão de abertura, antes do evento: é lido antes de
  * qualquer ação e não custa horas.
  */
-export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGame, scoreboardOpen, onCloseScoreboard, endWeek, turns = [], onWatch, catchUp, labelOf, lastChanceDue = false, onAckLastChance }: FlowDialogsProps) {
+export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGame, scoreboardOpen, onCloseScoreboard, endWeek, turns = [], onWatch, catchUp, labelOf, lastChanceDue = false, onAckLastChance, presence, weekFull = false }: FlowDialogsProps) {
   if (view.phase === "ended") {
     return (
       <Modal id="result" kicker={`Semana ${view.weeks} de ${view.weeks}`} title="Fim de jogo" footer={<button type="button" className="pm-back" onClick={onNewGame}>Novo jogo</button>}>
         <ResultPanel view={view} />
         <ScorePanel view={view}>
-          <ScoreTable view={view} />
+          <ScoreTable view={view} presence={presence} />
         </ScorePanel>
       </Modal>
     );
@@ -389,6 +404,7 @@ export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGam
     const last = view.lastSummary;
     return (
       <Modal id="summary" kicker={`Semana ${last.week} de ${view.weeks}`} title={`Resumo da semana ${last.week}`} onEscape={onAckSummary} footer={<button type="button" className="pm-back" onClick={onAckSummary}>Continuar</button>}>
+        {weekFull && <p className="fl-week-full" role="status">{SEMANA_CHEIA}</p>}
         {(() => {
           const mine = view.shared ? undefined : last.players.find((row) => row.player === view.viewer)?.pet;
           return mine?.left ? <PetLeftCard report={mine} /> : null;
@@ -481,7 +497,7 @@ export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGam
     return (
       <Modal id="scoreboard" kicker={`Semana ${view.week} de ${view.weeks}`} title="Placar" onEscape={onCloseScoreboard} footer={<button type="button" className="pm-back" onClick={onCloseScoreboard}>Voltar ao mapa</button>}>
         <ScorePanel view={view}>
-          <ScoreTable view={view} />
+          <ScoreTable view={view} presence={presence} />
         </ScorePanel>
         {view.lastChance && <LastChancePanel view={view} chance={view.lastChance} />}
         <RoleCard view={view} />

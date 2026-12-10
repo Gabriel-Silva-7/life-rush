@@ -12,6 +12,8 @@ import type { GameResult, GameState, ObjectiveId, PetId, PlayerKind, PlayerState
 export interface PublicPlayer extends Stats {
   readonly index: number;
   readonly name: string;
+  /** Retrato (público: todos veem o rosto de todos). */
+  readonly portraitId: string;
   readonly kind: PlayerKind;
   readonly placeId: string;
   readonly hospitalCount: number;
@@ -111,6 +113,7 @@ export function viewFor(state: GameState, viewer: number, options: { readonly sh
       index,
       ...scoreOf(other),
       name: other.name,
+      portraitId: other.portraitId,
       kind: other.kind,
       placeId: other.placeId,
       money: moneyOf(other),

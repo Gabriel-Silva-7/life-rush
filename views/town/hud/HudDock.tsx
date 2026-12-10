@@ -7,8 +7,8 @@ import { WeekClock, WeekClockNote } from "../WeekClock";
 import { HudIcon } from "./HudIcon";
 import type { HudIconName } from "./HudIcon";
 
-// Canto de baixo, à direita: as pílulas do que está pendente na semana (só o que falta; resolvido, some), o relógio das
-// horas que restam com a semana, e o “Encerrar semana”. Passar o mouse ou focar uma pílula mostra o aviso
+// Canto de baixo, à direita: as pílulas do que está pendente na semana (só o que falta; resolvido, some), a barra da
+// semana (sem número: o tempo fica escondido), e o “Encerrar semana”. Passar o mouse ou focar uma pílula mostra o aviso
 // “Antes de encerrar a semana” (só aviso: o jogo nunca bloqueia). No celular as pílulas viram um número no botão.
 
 const PILL_ICON: Readonly<Record<PendingId, HudIconName>> = { meals: "refeicao", leisure: "lazer", rent: "moradia", fridge: "geladeira" };
@@ -38,18 +38,18 @@ export function HudDock({ state, preview, endWeek, nav }: { state: GameView; pre
                 </li>
               ))}
             </ul>
-            <small>{state.hours > 0 ? `${state.hours} h ainda sobrando. ` : ""}Você pode encerrar mesmo assim.</small>
+            <small>{state.hours > 0 ? "Ainda sobra tempo nesta semana. " : ""}Você pode encerrar mesmo assim.</small>
           </div>
         </div>
       )}
       <div className="hud-week-card">
         <div className="hud-clock">
-          <div role="group" aria-label="Horas restantes"><WeekClock left={state.hours} preview={preview} /></div>
+          <div role="group" aria-label="Tempo da semana"><WeekClock left={state.hours} player={state.player} preview={preview} /></div>
           {preview && <div className="wc-slot" aria-hidden="true"><WeekClockNote preview={preview} /></div>}
         </div>
         <p className="hud-week">
           <strong><span className="hud-long">Semana</span><span className="hud-short" aria-hidden="true">Sem.</span> {state.week}</strong>
-          <small>de {state.weeks} · {state.hours} h sobrando</small>
+          <small>de {state.weeks}</small>
         </p>
         {nav}
         {endWeek && (

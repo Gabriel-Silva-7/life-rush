@@ -1,0 +1,130 @@
+[
+ {
+  "id": "01",
+  "slug": "jovem-coque",
+  "pele": "#F2C9A0",
+  "cabelo": "#4B2E25",
+  "fundo": "#FBD9C3",
+  "roupa": "#5B7C99",
+  "listra": "#F2C14E",
+  "estilo": "bun",
+  "extras": []
+ },
+ {
+  "id": "02",
+  "slug": "adulto-barba",
+  "pele": "#D9A27A",
+  "cabelo": "#2D2420",
+  "fundo": "#CFE0EC",
+  "roupa": "#7BAE7F",
+  "listra": "#FFF4E0",
+  "estilo": "short",
+  "extras": [
+   "beard"
+  ]
+ },
+ {
+  "id": "03",
+  "slug": "cacheada-brincos",
+  "pele": "#8D5A3E",
+  "cabelo": "#2D2420",
+  "fundo": "#FBE9B0",
+  "roupa": "#E27BA0",
+  "listra": "#FFF4E0",
+  "estilo": "afro",
+  "extras": [
+   "earrings"
+  ]
+ },
+ {
+  "id": "04",
+  "slug": "idoso-oculos",
+  "pele": "#F0C7A4",
+  "cabelo": "#C9C4BC",
+  "fundo": "#D3E8D4",
+  "roupa": "#C46C52",
+  "listra": "#F2C14E",
+  "estilo": "oldcrop",
+  "extras": [
+   "glasses",
+   "mustache"
+  ]
+ },
+ {
+  "id": "05",
+  "slug": "jovem-bone",
+  "pele": "#B9794F",
+  "cabelo": "#2D2420",
+  "fundo": "#E4D6F0",
+  "roupa": "#4F9DA6",
+  "listra": "#FFF4E0",
+  "estilo": "cap",
+  "extras": []
+ },
+ {
+  "id": "06",
+  "slug": "longo-liso-faixa",
+  "pele": "#6B4230",
+  "cabelo": "#1F1A18",
+  "fundo": "#F7D8C4",
+  "roupa": "#8C6BB8",
+  "listra": "#F2C14E",
+  "estilo": "long",
+  "extras": [
+   "headband"
+  ]
+ },
+ {
+  "id": "07",
+  "slug": "idosa-coque-branco",
+  "pele": "#E3B48E",
+  "cabelo": "#E9E6E0",
+  "fundo": "#CFE6E2",
+  "roupa": "#7BAE7F",
+  "listra": "#F2C14E",
+  "estilo": "bunhigh",
+  "extras": [
+   "glasses"
+  ]
+ },
+ {
+  "id": "08",
+  "slug": "adulto-oculos-redondos",
+  "pele": "#F1D2A4",
+  "cabelo": "#1F1A18",
+  "fundo": "#FBE5B5",
+  "roupa": "#C96B6B",
+  "listra": "#FFF4E0",
+  "estilo": "side",
+  "extras": [
+   "glasses"
+  ]
+ },
+ {
+  "id": "09",
+  "slug": "ruiva-trança",
+  "pele": "#F6D5B8",
+  "cabelo": "#B5502B",
+  "fundo": "#D3E8D4",
+  "roupa": "#5B7C99",
+  "listra": "#FFF4E0",
+  "estilo": "braid",
+  "extras": [
+   "freckles"
+  ]
+ },
+ {
+  "id": "10",
+  "slug": "careca-cachecol",
+  "pele": "#5E3A2A",
+  "cabelo": "#2D2420",
+  "fundo": "#FBD9C3",
+  "roupa": "#E89B7A",
+  "listra": "#4A3B35",
+  "estilo": "bald",
+  "extras": [
+   "beard",
+   "scarf"
+  ]
+ }
+]

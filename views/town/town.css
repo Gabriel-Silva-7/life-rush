@@ -9,9 +9,6 @@
 }
 
 .town-art,
-.town-occ,
-.town-occ img,
-.town-pawn,
 .town-hi {
   position: absolute;
   inset: 0;
@@ -21,18 +18,32 @@
   -webkit-user-drag: none;
 }
 
+/* Recorte da arte na frente dos atores: a caixa é a do recorte e a arte inteira fica deslocada por dentro. */
+.town-occ,
+.town-occ img {
+  position: absolute;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.town-occ {
+  overflow: hidden;
+}
+
+.town-occ img {
+  max-width: none;
+}
+
 .town-art,
 .town-occ img {
   display: block;
 }
 
 .town-occ,
-.town-pawn,
 .town-hi {
   pointer-events: none;
 }
 
-.town-pawn,
 .town-hi {
   overflow: visible;
 }

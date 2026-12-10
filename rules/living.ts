@@ -1,5 +1,6 @@
 // Moradia e sono de UM jogador (TS puro). Antes viviam num motor monolítico; aqui servem ao motor, aos bots e à
 // interface com a mesma conta.
+import balance from "../content/balance.json";
 import { sleepLevels } from "./catalog";
 import type { Offer } from "./catalog";
 import { attributes } from "./core";
@@ -9,7 +10,35 @@ import { sleepSavingFor } from "./travel";
 import type { Attribute, Equipment, Housing, PlayerState, RestBonus, SleepLevel } from "./types";
 
 /** O que a moradia e o sono precisam saber de quem age (vale também para a projeção da interface). */
-export type Sleeper = Pick<PlayerState, "housing" | "equipment" | "restBonus">;
+export type Sleeper = Pick<PlayerState, "housing" | "equipment" | "restBonus"> & Partial<Pick<PlayerState, "leisureUses">>;
+
+const leisureRepeat = balance.leisureRepeat;
+
+/** A ação entra no lazer decrescente (`balance.leisureRepeat.actions`)? */
+export function isRepeatLeisure(offer: Pick<Offer, "actionId">): boolean {
+  return leisureRepeat.actions.includes(offer.actionId);
+}
+
+/** Vezes que o jogador já fez esta ação de lazer decrescente na semana (0 fora da lista). */
+export function leisureUsesOf(player: Partial<Pick<PlayerState, "leisureUses">>, offer: Pick<Offer, "actionId">): number {
+  return isRepeatLeisure(offer) ? player.leisureUses?.[offer.actionId] ?? 0 : 0;
+}
+
+/**
+ * Fração do efeito (em bps) que esta vez da ação dá: a 1ª vez na semana, `bps[0]`; a 2ª, `bps[1]`; dali em diante a
+ * última. Fora da lista, 10000 (efeito cheio).
+ */
+export function leisureRepeatBps(player: Partial<Pick<PlayerState, "leisureUses">>, offer: Pick<Offer, "actionId">): number {
+  if (!isRepeatLeisure(offer)) return 10_000;
+  const table = leisureRepeat.bps;
+  return table[Math.min(leisureUsesOf(player, offer), table.length - 1)];
+}
+
+/** Contagem do lazer decrescente depois de fazer a ação (a mesma contagem se a ação não é da lista). */
+export function nextLeisureUses(player: Pick<PlayerState, "leisureUses">, offer: Pick<Offer, "actionId">): PlayerState["leisureUses"] {
+  if (!isRepeatLeisure(offer)) return player.leisureUses;
+  return { ...player.leisureUses, [offer.actionId]: leisureUsesOf(player, offer) + 1 };
+}
 
 /** O jogador mora neste lugar? O apartamento é de quem não se mudou; a cobertura, de quem se mudou. Sem-teto não mora. */
 export function livesAt(placeId: string, housing: Housing): boolean {
@@ -45,12 +74,14 @@ export function offerHours(player: { readonly restBonus: RestBonus | null }, off
 
 /**
  * Efeitos da oferta para este jogador: o descanso vem do nível do sono; as outras ações, do catálogo. A manchete da
- * semana (`news`) pode somar a um atributo.
+ * semana (`news`) pode somar a um atributo. No lazer decrescente, a fração desta vez na semana (`leisureRepeatBps`) vale
+ * sobre o total, arredondada em direção a zero.
  */
 export function effectsFor(player: Sleeper, offer: Offer, news: NewsId | null = null): Readonly<Record<Attribute, number>> {
   const source = offer.sleeps ? sleepLevels[sleepLevel(player)].effects : offer.effects;
   const extra = newsGains(news, offer);
+  const bps = leisureRepeatBps(player, offer);
   const total: Record<Attribute, number> = { health: 0, education: 0, happiness: 0, stress: 0 };
-  for (const attribute of attributes) total[attribute] = (source[attribute] ?? 0) + (extra[attribute] ?? 0);
+  for (const attribute of attributes) total[attribute] = Math.trunc((((source[attribute] ?? 0) + (extra[attribute] ?? 0)) * bps) / 10_000) || 0;
   return total;
 }

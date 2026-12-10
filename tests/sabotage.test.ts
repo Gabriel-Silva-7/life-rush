@@ -48,7 +48,7 @@ describe("sabotagem: compra na Banca", () => {
     const result = step(state, send(1, "trote"));
     expect(result.events[0]).toMatchObject({ type: "PrankSent", player: 0, target: 1, effect: "trote", price: 15, hours: 1, blocked: false });
     const buyer = me(result.state);
-    expect([buyer.cash, buyer.hours, buyer.stress]).toEqual([385, 59, me(state).stress + 3]);
+    expect([buyer.cash, buyer.hours, buyer.stress]).toEqual([385, me(state).hours - 1, me(state).stress + 3]);
     expect(buyer.prank.sent).toEqual([hit({ week: 4, from: 0, to: 1, price: 15 })]);
     expect(result.state.players[1].prank.received).toEqual([hit({ week: 4, from: 0, to: 1, price: 15 })]);
     expect(buyer.prank.spent).toBe(15);
@@ -86,7 +86,7 @@ describe("sabotagem: quando vale", () => {
     expect(state.players[1].prank.active).toBeNull();
     state = nextWeek(state, 1);
     expect(state.week).toBe(5);
-    expect(state.players[1].prank.active).toMatchObject({ effect: "lentidao", from: 0, hoursLeft: 4 });
+    expect(state.players[1].prank.active).toMatchObject({ effect: "lentidao", from: 0, hoursLeft: 2 });
     state = nextWeek(state, 1);
     expect(state.players[1].prank.active).toBeNull();
   });
@@ -132,17 +132,15 @@ describe("sabotagem: efeitos", () => {
     expect(step(patch(counter(), { cash: 20 }, 1), send(1, "mao_leve")).events[0]).toMatchObject({ type: "PrankSent" });
   });
 
-  it("Chiclete no tênis: as 2 primeiras viagens, em qualquer modo, custam +1 h", () => {
-    let state = at({ ...fresh(), week: 5 }, "home", { cash: 100, prank: prank({ active: { effect: "chiclete", from: 1, placeId: null, tripsLeft: 2, hoursLeft: 0 } }) });
+  it("Chiclete no tênis: a 1ª viagem, em qualquer modo, custa +1 h", () => {
+    let state = at({ ...fresh(), week: 5 }, "home", { cash: 100, prank: prank({ active: { effect: "chiclete", from: 1, placeId: null, tripsLeft: 1, hoursLeft: 0 } }) });
     let result = step(state, { type: "Walk", to: "terminal", mode: "bus" });
-    expect(result.events[0]).toMatchObject({ type: "Walked", hours: 3, prankHours: 1 });
-    state = result.state;
-    result = step(state, { type: "Walk", to: "academia" });
     expect(result.events[0]).toMatchObject({ type: "Walked", hours: 2, prankHours: 1 });
     state = result.state;
-    result = step(state, { type: "Walk", to: "terminal" });
+    result = step(state, { type: "Walk", to: "academia" });
     expect(result.events[0]).toMatchObject({ type: "Walked", hours: 1 });
-    expect(me(result.state).prank.lost.hours).toBe(2);
+    expect(result.events[0]).not.toHaveProperty("prankHours");
+    expect(me(result.state).prank.lost.hours).toBe(1);
   });
 
   it("Lentidão: +1 h em cada viagem a pé, até +4 h; ônibus e carro escapam", () => {
@@ -182,8 +180,8 @@ describe("sabotagem: efeitos", () => {
     expect(paid.events[0]).toMatchObject({ type: "FineResolved", paid: 25, hours: 0 });
     expect([me(paid.state).cash, me(paid.state).bank, me(paid.state).debt]).toEqual([0, 0, 10]);
     const contested = step(state, { type: "ResolveFine", pay: false });
-    expect(contested.events[0]).toMatchObject({ type: "FineResolved", paid: 0, hours: 2 });
-    expect(me(contested.state).hours).toBe(me(state).hours - 2);
+    expect(contested.events[0]).toMatchObject({ type: "FineResolved", paid: 0, hours: 1 });
+    expect(me(contested.state).hours).toBe(me(state).hours - 1);
     expect(step(contested.state, { type: "ResolveFine", pay: true }).events[0]).toMatchObject({ type: "FineRejected", reason: "no_fine" });
   });
 

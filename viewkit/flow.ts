@@ -7,7 +7,7 @@ import type { GameView, MaintenanceReport, ObjectiveId, Stats, WeatherId, WeekCh
 export const weatherNames: Readonly<Record<WeatherId, string>> = { normal: "Dia normal", rain: "Chuva" };
 
 export function weatherText(weather: WeatherId, extra: number): string {
-  return extra > 0 ? `${weatherNames[weather]}: +${extra} h em cada caminhada` : weatherNames[weather];
+  return extra > 0 ? `${weatherNames[weather]}: caminhar a pé demora mais` : weatherNames[weather];
 }
 
 export function objectiveText(id: ObjectiveId): { readonly label: string; readonly text: string } {
@@ -42,10 +42,11 @@ export function money(key: StatKey, value: number): string {
 /** O que o fim da semana cobrou de um jogador, na ordem das regras (fome, lazer, estresse, desgaste, juros, aluguel, hospital). */
 export function maintenanceLines(m: MaintenanceReport): string[] {
   const lines: string[] = [];
+  if (m.restStress < 0) lines.push(`Descanso do tempo que sobrou: Estresse ${signed(m.restStress)}.`);
   if (m.mealsMissing > 0) lines.push(`Fome: faltaram ${m.mealsMissing} ${m.mealsMissing === 1 ? "refeição" : "refeições"} (Saúde ${signed(m.hungerHealth)}, Estresse ${signed(m.hungerStress)}).`);
   if (m.leisureHappiness < 0) lines.push(`Sem lazer: Felicidade ${signed(m.leisureHappiness)}.`);
   if (m.stressHealth < 0 || m.stressHappiness < 0) lines.push(`Estresse alto: Saúde ${signed(m.stressHealth)}, Felicidade ${signed(m.stressHappiness)}.`);
-  if (m.burnout) lines.push(`Esgotamento: a próxima semana terá ${m.nextHours} h.`);
+  if (m.burnout) lines.push("Esgotamento: a próxima semana será mais curta.");
   lines.push(`Pressão da cidade: Estresse ${signed(m.cityStress)}.`);
   lines.push(`Desgaste: Saúde ${signed(m.wearHealth)}, Felicidade ${signed(m.wearHappiness)}.`);
   if (m.interest > 0) lines.push(`Juros da dívida: +$${m.interest}.`);
@@ -57,7 +58,7 @@ export function maintenanceLines(m: MaintenanceReport): string[] {
   if (m.evicted) lines.push(m.homelessNow ? "Despejo: você ficou sem-teto até quitar o aluguel atrasado." : "Despejo: você voltou para o Quarto; os itens de casa ficam bloqueados até quitar.");
   if (m.homelessHealth < 0) lines.push(`Sem-teto: Saúde ${signed(m.homelessHealth)}.`);
   if (m.interestFrozen) lines.push("Juros congelados pela renegociação.");
-  if (m.hospital) lines.push(`Internação: −$${m.hospitalCost}; a próxima semana terá ${m.nextHours} h.`);
+  if (m.hospital) lines.push(`Internação: −$${m.hospitalCost}; a próxima semana será mais curta.`);
   // Fim das cargas da semana (depois dos seis passos do contrato): o bônus de sono acaba e o passe envelhece.
   if (m.sleepExpired) lines.push("O bônus de sono acabou com a semana.");
   if (m.passExpired) lines.push("O passe de ônibus venceu: a tarifa volta a valer.");
@@ -105,8 +106,8 @@ export function weekEndWarnings(preview: WeekEndPreview): string[] {
 
 export const weekEndQuestion = "Encerrar mesmo assim?";
 
-/** Frase da pergunta sobre as horas que sobram ao encerrar a semana. */
-export const leftoverHoursText = (hours: number) => `Sobraram ${hours} h.`;
+/** Frase da pergunta sobre o tempo que sobra ao encerrar a semana (sem número: o tempo fica escondido). */
+export const leftoverHoursText = (hours: number) => (hours > 0 ? "Ainda sobra tempo nesta semana: o que sobrar vira descanso." : "A semana acabou.");
 
 /** Rótulo da opção que desliga a pergunta das horas sobrando até o fim da partida. */
 export const skipLeftoverLabel = "Não perguntar de novo";
@@ -121,7 +122,7 @@ export function weekCheckText(check: WeekCheck): string {
     case "rent":
       return "aluguel vence hoje";
     case "hours":
-      return `${check.hours} h sobrando`;
+      return "tempo sobrando";
   }
 }
 

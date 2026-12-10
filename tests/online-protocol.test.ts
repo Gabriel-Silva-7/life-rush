@@ -40,6 +40,7 @@ describe("ida e volta pelo validador", () => {
     const messages = [
       { v, type: "hello", contentVersion: currentContentVersion() },
       { v, type: "ready" },
+      { v, type: "again" },
       { v, type: "start" },
       { v, type: "leave" },
       { v, type: "kick", member: 3 },
@@ -106,7 +107,7 @@ describe("fuzz de mensagens inválidas", () => {
     for (const raw of invalid) expect(parseClientMessage(raw)).toEqual({ ok: false, error: "bad_message" });
     expect(decodeClientMessage("{")).toEqual({ ok: false, error: "bad_message" });
     expect(decodeClientMessage(JSON.stringify({ v, type: "ready", pad: "x".repeat(5000) }))).toEqual({ ok: false, error: "bad_message" });
-    expect(decodeClientMessage('{"v":1,"type":"ready","__proto__":{"x":1}}')).toEqual({ ok: false, error: "bad_message" });
+    expect(decodeClientMessage('{"v":' + v + ',"type":"ready","__proto__":{"x":1}}')).toEqual({ ok: false, error: "bad_message" });
     expect(parseClientMessage({ v: v + 1, type: "ready" })).toEqual({ ok: false, error: "outdated" });
     expect(parseAction({ type: "EndWeek", by: 3 })).toEqual({ type: "EndWeek" });
   });
