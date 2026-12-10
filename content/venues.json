@@ -64,12 +64,14 @@
     "fastfood": {
       "tagline": "Balcão rápido, cheiro de fritura e fila curta.",
       "about": "Duas coisas por aqui: o trabalho no balcão (turno de atendente, para quem pegou a vaga na Agência) e a refeição pronta, que conta como refeição da semana.",
+      "artAlt": "Na Lanchonete, uma cliente espera junto ao balcão enquanto o cozinheiro prepara o pedido na chapa.",
       "article": "a",
       "actionsTitle": "Comer"
     },
     "academia": {
       "tagline": "Aparelhos, esteiras e um espelho comprido.",
       "about": "Treino de circuito para recuperar saúde e aliviar o estresse.",
+      "artAlt": "Uma mulher levanta halteres ao lado do instrutor, perto da janela voltada para o mar.",
       "article": "a",
       "actionsTitle": "Treinar"
     },
@@ -88,6 +90,7 @@
     "centro_cultural": {
       "tagline": "Mostras de arte e oficinas abertas ao público.",
       "about": "Visitar a exposição anima o dia e rende repertório.",
+      "artAlt": "Um visitante observa a escultura de duas ondas enquanto uma artista pendura uma gravura de barcos.",
       "article": "o",
       "actionsTitle": "Cultura"
     },
@@ -98,7 +101,8 @@
     },
     "cinema": {
       "tagline": "Letreiro luminoso e cartazes de estreia.",
-      "about": "Cartazes de estreia na entrada e uma sala escura ao fundo. A bilheteria está fechada: dá para olhar e seguir caminho."
+      "about": "Cartazes de estreia na entrada e uma sala escura ao fundo. A bilheteria está fechada: dá para olhar e seguir caminho.",
+      "artAlt": "Duas pessoas dividem pipoca diante da tela que mostra um veleiro ao luar."
     },
     "terminal": {
       "tagline": "Ônibus de linha e painel de horários.",
@@ -106,31 +110,38 @@
     },
     "clinica": {
       "tagline": "Recepção clara e sala de espera com plantas.",
-      "about": "Recepção calma e plantas na sala de espera. Não há consulta marcada: cuide da Saúde com descanso, boa comida e exercício."
+      "about": "Recepção calma e plantas na sala de espera. Não há consulta marcada: cuide da Saúde com descanso, boa comida e exercício.",
+      "artAlt": "Na recepção da Clínica, uma profissional de saúde conversa com uma senhora sentada perto do consultório."
     },
     "padaria": {
       "tagline": "Cheiro de pão quente logo cedo.",
-      "about": "Balcão com pães e doces do bairro."
+      "about": "Balcão com pães e doces do bairro.",
+      "artAlt": "O padeiro leva uma fornada de pães franceses ao forno de tijolos com uma pá de madeira."
     },
     "cafe": {
       "tagline": "Mesinhas na calçada e xícaras pequenas.",
-      "about": "Um cantinho para ver o movimento da rua."
+      "about": "Um cantinho para ver o movimento da rua.",
+      "artAlt": "A barista passa café em um coador de pano enquanto um cliente lê perto da janela."
     },
     "barbearia": {
       "tagline": "Cadeiras giratórias e espelhos redondos.",
-      "about": "Cadeiras giratórias à espera e espelhos redondos. O balcão está vazio hoje: dá para olhar e seguir caminho."
+      "about": "Cadeiras giratórias à espera e espelhos redondos. O balcão está vazio hoje: dá para olhar e seguir caminho.",
+      "artAlt": "O barbeiro penteia os cachos de um cliente sentado na cadeira vermelha ao lado do espelho redondo."
     },
     "floricultura": {
       "tagline": "Vasos coloridos até a calçada.",
-      "about": "Flores e mudas para alegrar qualquer cantinho."
+      "about": "Flores e mudas para alegrar qualquer cantinho.",
+      "artAlt": "A florista amarra um buquê de helicônias e margaridas com uma fita amarela."
     },
     "livraria": {
       "tagline": "Estantes até o teto e escadinha de madeira.",
-      "about": "Capas coloridas e uma poltrona de leitura."
+      "about": "Capas coloridas e uma poltrona de leitura.",
+      "artAlt": "Uma leitora folheia um atlas ao lado do carrinho de livros, enquanto o livreiro arruma a estante."
     },
     "lavanderia": {
       "tagline": "Máquinas redondas girando atrás do balcão.",
-      "about": "Máquinas girando e cheiro de sabão no ar. Por aqui só dá para olhar."
+      "about": "Máquinas girando e cheiro de sabão no ar. Por aqui só dá para olhar.",
+      "artAlt": "Um homem dobra uma toalha amarela junto à fileira de máquinas cheias de peças coloridas."
     },
     "revenda": {
       "tagline": "Casinha de esquina com um hatch na vitrine.",

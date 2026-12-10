@@ -169,3 +169,10 @@
   margin: 2px 0 0;
   font: 600 13px/1.35 var(--font-body, system-ui);
 }
+
+.sc-role .pet-icon img {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+}

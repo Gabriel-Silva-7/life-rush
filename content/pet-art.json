@@ -1,0 +1,26 @@
+{
+  "note": "Pet desenhado por cima do interior da moradia em que ele vive. `at` é o ponto (x, y) em fração da largura e da altura da cena, a partir do canto superior esquerdo, onde fica o centro inferior do quadro do pet. `scale` é a largura do quadro dividida pela largura da cena; o quadro é quadrado. A pose `feliz` vale enquanto o perk do pet está ativo (humor no mínimo do perk em content/pets.json); abaixo disso, `triste`. Os textos alternativos entram no fim do texto da cena.",
+  "places": ["home", "cobertura"],
+  "pets": {
+    "gato": {
+      "scale": 0.112,
+      "at": { "home": [0.41, 0.78], "cobertura": [0.37, 0.84] },
+      "alt": { "feliz": "Gato rajado ergue a cauda.", "triste": "Gato rajado abaixa as orelhas e enrola a cauda." }
+    },
+    "cachorro": {
+      "scale": 0.125,
+      "at": { "home": [0.45, 0.81], "cobertura": [0.36, 0.86] },
+      "alt": { "feliz": "Cachorro caramelo olha para cima, de boca aberta.", "triste": "Cachorro caramelo baixa o focinho e as orelhas." }
+    },
+    "calopsita": {
+      "scale": 0.07,
+      "at": { "home": [0.35, 0.76], "cobertura": [0.36, 0.8] },
+      "alt": { "feliz": "Calopsita cinza de face amarela levanta a crista.", "triste": "Calopsita inclina a cabeça, com a crista para trás." }
+    },
+    "tartaruga": {
+      "scale": 0.075,
+      "at": { "home": [0.39, 0.84], "cobertura": [0.32, 0.83] },
+      "alt": { "feliz": "Tartaruga estica o pescoço para cima.", "triste": "Tartaruga recolhe a cabeça sob o casco." }
+    }
+  }
+}

@@ -2,7 +2,8 @@ import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { possibleScore, scoreCategories } from "../../rules";
 import type { GameView, PublicPlayer, RoleId, ScoreBreakdown, ScoreCategory } from "../../rules";
-import { petBadge, petBadgeLabel } from "../../viewkit/pets";
+import { moodHearts, petBadgeLabel } from "../../viewkit/pets";
+import { PetIcon } from "../town/PetArt";
 import { roleLabel } from "../../viewkit/roles";
 import { BotTag } from "./BotTag";
 
@@ -32,7 +33,7 @@ function CategoryRow({ category, points, role = null, pet = null, petsGone = 0 }
       <span className="sc-label">
         {category.label}
         {category.id === "role" && role && <small className="sc-role" data-role={role}>: {roleLabel(role)}</small>}
-        {category.id === "pet" && pet && <small className="sc-role" data-pet={pet.id} data-mood={pet.mood} aria-label={petBadgeLabel(pet)}>: {petBadge(pet)}</small>}
+        {category.id === "pet" && pet && <small className="sc-role" data-pet={pet.id} data-mood={pet.mood} aria-label={petBadgeLabel(pet)}>: <PetIcon id={pet.id} size={18} /> {moodHearts(pet.mood)}</small>}
         {category.id === "pet" && !pet && petsGone > 0 && <small className="sc-role" data-pet="gone">: foi morar com a vizinha</small>}
       </span>
       <span className="sc-value">

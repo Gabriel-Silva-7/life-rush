@@ -28,12 +28,14 @@ import { WeekClock, WeekClockNote } from "./WeekClock";
 import { ActionPreview } from "./ActionPreview";
 import { ArtImage, townArt } from "./ArtPicture";
 import type { ArtSet } from "../../viewkit/art";
+import { petScene, sceneAlt } from "../../viewkit/petArt";
+import { PetIcon, PetOverlay } from "./PetArt";
 
 // Slot flexível de arte de interior: qualquer arquivo `src/assets/town/interior/<placeId>.webp` entra sozinho.
 // Apartamento e cobertura têm um arquivo por estágio (`home.webp`, `home--geladeira.webp`, `home--cama.webp`,
 // `home--geladeira-cama.webp`, `cobertura--cama-luxuosa.webp`); o menu só renderiza (e portanto só baixa) a arte
 // do estágio atual.
-const artFor = (placeId: string, stage: InteriorStage | null): ArtSet | undefined =>
+export const artFor = (placeId: string, stage: InteriorStage | null): ArtSet | undefined =>
   (stage ? townArt.get(`interior/${placeId}--${stage}`) : undefined) ?? townArt.get(`interior/${placeId}`);
 
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -227,7 +229,7 @@ function OfferCard({
     >
       {kind === "shop" && <BasketIcon level={level as 1 | 2 | 3} size={58} />}
       {store && offer.unlock && <FurnitureIcon kind={offer.unlock} size={58} />}
-      {pet && <span className="pm-pet-icon" role="img" aria-label={pet.label}>{pet.emoji}</span>}
+      {pet && <span className="pm-pet-icon"><PetIcon id={pet.id} size={58} alt={pet.label} /></span>}
       {transport && <TransportIcon kind={offer.vehicle ? "car" : offer.pass ? "pass" : "ticket"} size={58} />}
       <div className="pm-offer-info">
         <h4>{title}</h4>
@@ -409,6 +411,8 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
   const slot = wide ? slotNode : null;
   const text = venueText(placeId, player);
   const art = artFor(placeId, text.stage);
+  const petInScene = art ? petScene(placeId, player) : null;
+  const sceneImg = useRef<HTMLImageElement>(null);
   const notice = placeNotice(state, placeId);
   const closed = closedReason(player, placeId, (index) => state.players[index]?.name ?? `Jogador ${index + 1}`);
   const lives = livesAt(placeId, player.housing);
@@ -506,7 +510,8 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
           <figure className={`pm-art${art ? " has-art" : ""}`} data-stage={text.stage ?? "inicial"}>
             {art ? (
               <>
-                <ArtImage key={art.key} art={art} alt={text.artAlt ?? `Interior: ${name}`} decoding="async" draggable={false} />
+                <ArtImage key={art.key} art={art} imgRef={sceneImg} alt={sceneAlt(text.artAlt ?? `Interior: ${name}`, petInScene)} decoding="async" draggable={false} />
+                {petInScene && <PetOverlay pet={petInScene} sceneRef={sceneImg} sceneKey={art.key} />}
                 {showFridge && resident && ownsFridge && venue?.fridgeAt && (
                   <span
                     className="pm-fridge-badge"

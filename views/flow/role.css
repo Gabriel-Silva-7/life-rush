@@ -139,3 +139,15 @@
   border-style: dashed;
   background: #fff3f6;
 }
+
+.pt-card .rl-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pt-card .pet-icon img {
+  display: block;
+  width: 40px;
+  height: 40px;
+}

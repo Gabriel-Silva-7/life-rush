@@ -1187,3 +1187,23 @@
 .proto .pm-offers.is-shop .pm-act .pm-do {
   flex: 1;
 }
+
+.pm-pet-icon .pet-icon img {
+  display: block;
+  width: 58px;
+  height: 58px;
+}
+
+/* Pet da moradia, por cima da cena: posição e tamanho em px, calculados do retângulo real da imagem. */
+.pm-art .pm-pet {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  pointer-events: none;
+}
+
+.pm-art .pm-pet img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

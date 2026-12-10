@@ -89,8 +89,9 @@ export function ArtPicture({ art, level, imgRef, ...img }: ImgProps & { art: Art
 }
 
 /** Imagem de arte que sobe sozinha para o 2× quando ele existe e a tela pede. */
-export function ArtImage({ art, ...img }: ImgProps & { art: ArtSet }) {
-  const ref = useRef<HTMLImageElement>(null);
+export function ArtImage({ art, imgRef, ...img }: ImgProps & { art: ArtSet; imgRef?: RefObject<HTMLImageElement | null> }) {
+  const own = useRef<HTMLImageElement>(null);
+  const ref = imgRef ?? own;
   const level = useArtLevel(art, ref);
   return <ArtPicture art={art} level={level} imgRef={ref} {...img} />;
 }

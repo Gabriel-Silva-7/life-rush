@@ -90,3 +90,14 @@ export function denseUrlFor(set: ArtSet, currentSrc: string): string | null {
   if (chosen) return set.x2[chosen] ?? null;
   return artSources({ ...set, x1: {} }, 2)[0]?.url ?? null;
 }
+
+/**
+ * `srcset` de um formato com as duas densidades (“a.webp 1x, a@2x.webp 2x”), para imagens pequenas em que o próprio
+ * navegador escolhe o arquivo. Sem 2× daquele formato, só o 1×; sem o formato, `null`.
+ */
+export function artSrcSet(set: ArtSet, format: ArtFormat): string | null {
+  const one = set.x1[format];
+  if (!one) return null;
+  const two = set.x2?.[format];
+  return two ? `${one} 1x, ${two} 2x` : `${one} 1x`;
+}
