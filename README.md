@@ -1,6 +1,6 @@
 # Life Rush
 
-> A competitive life simulator for the browser. Twelve weeks, sixty hours a week, one coastal city, three rivals. Work, study, eat, sleep, buy a used fridge, and pay the rent, because it is due either way.
+> A competitive life simulator for the browser. Twelve weeks, never enough hours, one coastal city, three rivals. Work, study, eat, sleep, buy a used fridge, and pay the rent, because it is due either way.
 
 **Made for [Vibe Jam Dezembro 2026](https://vibejam.dev).**
 
@@ -18,7 +18,7 @@
 
 ## The pitch
 
-You start the week with 60 hours and a short list of needs. Every trip across town costs time, every shift costs stress, and every skipped meal costs health. You play against three bots, each with its own strategy:
+You start each week with a limited amount of time (the game never shows the exact hours, only a bar that runs out) and a short list of needs. Every trip across town costs time, every shift costs stress, and every skipped meal costs health. You play against three bots, each with its own strategy:
 
 - **Bot Grana** chases money.
 - **Bot Zen** protects its happiness and health.
@@ -28,9 +28,9 @@ After 12 weeks the game scores Money, Education, Happiness and Health, subtracts
 
 ## How to play
 
-1. Each week opens with a random event (and the weather). Pick an answer to continue.
-2. Click or tap a place on the map (or press **Tab** and **Enter**) to walk there. Long trips offer a choice of **on foot**, **bus** (single fare or a 3-week pass bought at the Terminal) or **car** (bought at the used-car dealer). Choosing a mode never charges you until you confirm. Rain adds an hour, but only when walking.
-3. At each place, spend hours on its actions: work a job, study, shop for groceries, rest, hang out, buy furniture, move up to the penthouse.
+1. Each week opens with a random event (and the weather). Pick how to handle it: many events offer real choices, some with a gamble.
+2. Click or tap a place on the map (or press **Tab** and **Enter**) to walk there. Long trips offer a choice of **on foot**, **bus** (single fare or a 3-week pass bought at the Terminal) or **car** (bought at the used-car dealer). Choosing a mode never charges you until you confirm. Rain slows you down, but only when walking.
+3. At each place, spend time on its actions: work a job, study, shop for groceries, rest, hang out, buy furniture, move up to the penthouse.
 4. Press the **Semana** button (screen readers announce it as "Encerrar semana", End week) to finish your turn. The bots play, the week closes, and a summary appears.
 5. After week 12 you see the final result and can start a new game (**Novo jogo**).
 
