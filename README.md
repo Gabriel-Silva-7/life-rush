@@ -6,16 +6,6 @@
 
 **Play:** [https://playliferush.com](https://playliferush.com)
 
-<!-- TODO: GIF — a 10–15 s loop: walking across the city, a week-end summary, the scoreboard. See "Capturing the GIF and screenshots" at the bottom of this file (delete that section before publishing). -->
-![Life Rush gameplay](TODO-media/life-rush-demo.gif)
-
-<!-- TODO: screenshots (desktop 1280×720 and mobile 375×667). Add the files under media/ and replace these paths. -->
-| City and HUD | Furniture store | Mobile |
-|---|---|---|
-| ![City and HUD](TODO-media/desktop-1280x720-city-hud.webp) | ![Furniture store](TODO-media/desktop-1280x720-furniture-store.webp) | ![Mobile HUD](TODO-media/mobile-375x667-city-hud.webp) |
-
-**Play it:** [https://playliferush.com](https://playliferush.com)
-
 ## The pitch
 
 You start each week with a limited amount of time (the game never shows the exact hours, only a bar that runs out) and a short list of needs. Every trip across town costs time, every shift costs stress, and every skipped meal costs health. You play against three bots, each with its own strategy:
@@ -34,7 +24,7 @@ After 12 weeks the game scores Money, Education, Happiness and Health, subtracts
 4. Press the **Semana** button (screen readers announce it as "Encerrar semana", End week) to finish your turn. The bots play, the week closes, and a summary appears.
 5. After week 12 you see the final result and can start a new game (**Novo jogo**).
 
-There are 20 places, 5 jobs, 20 weekly events, and an apartment that starts run-down (a mattress, no fridge) and improves with what you buy.
+There are 20 places, 5 jobs, 29 weekly events, and an apartment that starts run-down (a mattress, no fridge) and improves with what you buy.
 
 ### Controls
 
@@ -104,14 +94,13 @@ npm run sim       # balance report (SIM_GAMES=300 npm run sim for more matches)
 
 ## Tests
 
-`npm test` runs the whole suite: rules, bots, scoring, save and resume, hot-seat privacy, UI flows with Testing Library, and the simulation checks. It reports 1423 passing tests (1 skipped) across 90 files. The account API has its own suite (`cd server && npm ci && npm test`, which needs a Postgres database in `TEST_DATABASE_URL`).
+`npm test` runs the whole suite: rules, bots, scoring, save and resume, hot-seat privacy, UI flows with Testing Library, and the simulation checks. The account API has its own suite (`cd server && npm ci && npm test`, which needs a Postgres database in `TEST_DATABASE_URL`).
 
 ## Built with AI agents
 
 Life Rush was built during the jam season with a team of AI coding agents, and I stayed the person who decides what goes in.
 
-- **How the work was organised:** each task was a branch and a draft pull request, opened by an agent, reviewed, and approved by me before merging. Development happens in a separate repository; this public repository is a clean snapshot of it, published as a single commit.
-- **Grok:** TODO (Gabriel to confirm the wording). Say how you used Grok Bot, for example: "I coordinate the agents from Grok Bot: it prepares the task prompts, follows the threads, and reports progress." Do not say Grok wrote the code unless that is true.
+- **How the work was organised:** each task was a branch and a draft pull request, opened by an agent, reviewed, and approved by me before merging. Development happens in a separate repository; this public repository is a clean snapshot of it.
 
 ## Vibe Jam Dezembro 2026
 
@@ -131,20 +120,3 @@ Life Rush is my entry for the Vibe Jam Dezembro 2026 season (registrations from 
 - Libraries: React, Vite, three.js and @react-three/fiber are MIT licensed. GSAP is free to use under the GSAP standard license.
 - Sound: all effects are synthesized in the browser; there are no audio files.
 - Inspiration: the genre owes a lot to classic life sims. No names, art, text or icons were copied from other games.
-
----
-
-<!-- DELETE EVERYTHING BELOW BEFORE PUBLISHING -->
-
-## Capturing the GIF and screenshots (notes, not part of the README)
-
-1. Run `npm ci && npm run dev -- --host` and open the address in Chrome at 1280×720 (DevTools → device toolbar → "Responsive").
-2. Use a fixed seed so the footage is repeatable, for example `http://localhost:5173/?seed=7`.
-3. Record 10 to 15 seconds: click a place and watch the pawn walk, open a place menu, press **Semana**, show the weekly summary and the scoreboard.
-4. On macOS: record the window with QuickTime or Cmd+Shift+5, then convert:
-   ```sh
-   ffmpeg -i demo.mov -vf "fps=15,scale=960:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" -loop 0 media/life-rush-demo.gif
-   ```
-   Keep the GIF under about 5 MB (lower the fps or the width if it is larger), or host a short MP4 and link it.
-5. For screenshots, use DevTools "Capture screenshot" at 1280×720 and at 375×667 (mobile).
-6. Add the files under `media/` and replace the TODO paths above.
