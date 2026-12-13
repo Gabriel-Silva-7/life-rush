@@ -79,18 +79,22 @@ describe("sinais: o que toca e o que não toca", () => {
 });
 
 describe("preferência: primeira visita, recarga e armazenamento", () => {
-  it("primeira visita: desligado, sem contexto e sem som mesmo com gesto", () => {
+  it("primeira visita: ligado, com contexto e som só depois de um gesto", () => {
     const env = makeEnv();
     const engine = createSoundEngine(env.deps);
-    expect(engine.getSnapshot()).toEqual({ enabled: false, supported: true });
-    engine.noteGesture();
+    expect(engine.getSnapshot()).toEqual({ enabled: true, supported: true });
     expect(engine.play("move")).toBe(false);
     expect(env.created()).toBe(0);
+    engine.noteGesture();
+    expect(engine.play("move")).toBe(true);
+    expect(env.created()).toBe(1);
+    expect(env.contexts[0].oscillators).toHaveLength(recipes.move.length);
     expect(env.storage.data.size).toBe(0);
   });
 
   it("ligar grava só a chave vj26.sound; recarregar mantém ligado, mas silencioso até um gesto, e o contexto nasce no primeiro som", () => {
     const first = makeEnv();
+    first.storage.setItem(SOUND_STORAGE_KEY, "off");
     createSoundEngine(first.deps).setEnabled(true);
     expect([...first.storage.data]).toEqual([[SOUND_STORAGE_KEY, "on"]]);
     expect(SOUND_STORAGE_KEY).toMatch(/^vj26\./);
@@ -109,6 +113,7 @@ describe("preferência: primeira visita, recarga e armazenamento", () => {
 
   it("ligar sem gesto confiável (clique sintético) guarda a preferência, mas não cria nem toca nada", () => {
     const env = makeEnv();
+    env.storage.setItem(SOUND_STORAGE_KEY, "off");
     const engine = createSoundEngine(env.deps);
     engine.setEnabled(true);
     expect(engine.getSnapshot().enabled).toBe(true);
@@ -123,11 +128,13 @@ describe("preferência: primeira visita, recarga e armazenamento", () => {
     expect(createSoundEngine(makeEnv({ storage: env.storage }).deps).getSnapshot().enabled).toBe(false);
   });
 
-  it("armazenamento bloqueado: lê como desligado, e o botão ainda vale na aba", () => {
+  it("armazenamento bloqueado: usa a preferência padrão, e o botão ainda vale na aba", () => {
     const blocked = { supported: () => true, createContext: () => new FakeContext(), storage: () => { throw new Error("SecurityError"); } };
     const engine = createSoundEngine(blocked);
-    expect(engine.getSnapshot().enabled).toBe(false);
+    expect(engine.getSnapshot().enabled).toBe(true);
     engine.noteGesture();
+    expect(() => engine.setEnabled(false)).not.toThrow();
+    expect(engine.getSnapshot().enabled).toBe(false);
     expect(() => engine.setEnabled(true)).not.toThrow();
     expect(engine.getSnapshot().enabled).toBe(true);
     expect(engine.play("move")).toBe(true);
@@ -176,6 +183,7 @@ describe("saída: mute, repetição e reativação", () => {
 
   it("evento que chegou mudo (som desligado) não toca depois ao ligar", () => {
     const env = makeEnv();
+    env.storage.setItem(SOUND_STORAGE_KEY, "off");
     const engine = createSoundEngine(env.deps);
     engine.noteGesture();
     const walked = act(fresh(1), { type: "Walk", to: "universidade" });
@@ -253,7 +261,7 @@ describe("ambiente sem áudio", () => {
   it("AudioContext indisponível: botão marcado como indisponível e nada lança", () => {
     const env = makeEnv({ supported: false });
     const engine = createSoundEngine(env.deps);
-    expect(engine.getSnapshot()).toEqual({ enabled: false, supported: false });
+    expect(engine.getSnapshot()).toEqual({ enabled: true, supported: false });
     engine.noteGesture();
     expect(() => engine.setEnabled(true)).not.toThrow();
     expect(engine.play("move")).toBe(false);
@@ -279,15 +287,15 @@ describe("ambiente sem áudio", () => {
   it("o snapshot só muda de identidade quando algo muda", () => {
     const engine = createSoundEngine(makeEnv().deps);
     const first = engine.getSnapshot();
-    engine.setEnabled(false);
-    expect(engine.getSnapshot()).toBe(first);
     engine.setEnabled(true);
+    expect(engine.getSnapshot()).toBe(first);
+    engine.setEnabled(false);
     expect(engine.getSnapshot()).not.toBe(first);
   });
 
   it("MemoryStorage guarda só o que o motor escreve", () => {
     const storage = new MemoryStorage();
-    createSoundEngine(makeEnv({ storage }).deps).setEnabled(true);
+    createSoundEngine(makeEnv({ storage }).deps).setEnabled(false);
     expect(storage.data.size).toBe(1);
   });
 });

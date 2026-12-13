@@ -1,5 +1,6 @@
+import { useModalFocus } from "../viewkit/modalFocus";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ComponentType, KeyboardEvent } from "react";
+import type { ComponentType, KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { describeEvent } from "../viewkit/describe";
 import type { LabelResolver } from "../viewkit/describe";
 import { hoursPreview } from "../viewkit/hours";
@@ -10,14 +11,17 @@ import type { Outfit } from "../viewkit/scene";
 import { destinationSummary } from "../viewkit/venues";
 import { SoundToggle } from "../viewkit/sound";
 import { EndWeekButton, FlowDialogs } from "../views/flow/Flow";
-import { PlaceMenu } from "../views/town/PlaceMenu";
+import { NextObjective } from "../views/flow/NextObjective";
+import { PlaceMenu, useWarmPlaceArt } from "../views/town/PlaceMenu";
 import { PreviewContext, useHoursTarget, usePreviewState, useTouchArm } from "../views/town/preview";
-import { StickyNotice, useStickyNotice } from "../views/town/Notice";
+import { TownNotice, useNotice } from "../views/town/Notice";
 import { TownHud } from "../views/town/TownHud";
 import { HudIcon, HudSprite } from "../views/town/hud/HudIcon";
 import { HudDock } from "../views/town/hud/HudDock";
+import { FirstWeekGuide } from "../views/town/FirstWeekGuide";
 import { HudRivals } from "../views/town/hud/HudRivals";
 import "../views/town/menu.css";
+import "../views/town/place-stage.css";
 import "./prototype.css";
 import "../views/town/relief.css";
 import "../views/town/hud/hud-novo.css";
@@ -40,6 +44,9 @@ export interface PrototypeProps extends StageProps {
   readonly menuOpen?: boolean;
   readonly onOpenMenu?: () => void;
   readonly onCloseMenu?: () => void;
+  readonly onSkipWalk?: () => void;
+  /** Diálogos da partida que não vêm do fluxo (Jogos salvos): ficam dentro da raiz, com os estilos dela. */
+  readonly overlay?: ReactNode;
 }
 
 /** Telas largas (acima do telefone): todos os botões ficam no canto de cima, à direita; no telefone, Local, Destinos e
@@ -71,8 +78,9 @@ const outfitOptions: { outfit: Outfit; label: string }[] = [
 ];
 
 /** HUD em React comum, igual nas vistas A e C. Não guarda estado de jogo. */
-export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOutfit, onTestAction, debug = false, flow, menuOpen: placeMenuOpen = false, onOpenMenu, onCloseMenu, ...stage }: PrototypeProps) {
+export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOutfit, onTestAction, debug = false, flow, menuOpen: placeMenuOpen = false, onOpenMenu, onCloseMenu, onSkipWalk, overlay, ...stage }: PrototypeProps) {
   const { state, events, walk, outfit, dispatch, destinations } = stage;
+  useWarmPlaceArt(state, viewName === "cidade" ? walk?.to : undefined);
   const [menuOpen, setMenuOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [hudMenuOpen, setHudMenuOpen] = useState(false);
@@ -90,8 +98,8 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
     listArm.disarm();
   }, [listOpen]);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const listButton = useRef<HTMLButtonElement>(null);
   const placeButton = useRef<HTMLButtonElement>(null);
+  const listFocus = useModalFocus(listOpen ? "destinos" : null, () => setListOpen(false));
   const wide = useWide();
   const nameOf = (id: string, fallback: string) => labelOf?.(id) ?? fallback;
   const place = destinations.find((destination) => destination.isCurrent)?.place;
@@ -105,7 +113,7 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
   const message = notice || describeEvent(autoEnd ?? lastEvent, state, labelOf);
   const hasList = viewName === "cidade";
   // Depois de uma caminhada o custo aparece no painel; o texto completo fica só para leitores de tela.
-  const quiet = !notice && lastEvent?.type === "Walked";
+  const quiet = !notice && !autoEnd && lastEvent?.type === "Walked";
   // O tempo fica escondido: a caminhada não ganha selo de custo.
   const cost = null;
   // Altura real do HUD da cidade (muda com efeitos, emprego e largura): a faixa do destino e o aviso ficam logo abaixo.
@@ -121,9 +129,24 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
     observer.observe(hud);
     return () => observer.disconnect();
   }, [viewName]);
-  // Na cidade, o aviso da última jogada fica na tela até o jogador fechar (cada jogada nova o troca).
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      townRoot.current?.querySelector<HTMLElement>("[data-game-focus]:not([inert])")?.focus({ preventScroll: true });
+    }
+  }, []);
   const noticeStamp = useMemo(() => ({ events, notice }), [events, notice]);
-  const sticky = useStickyNotice(message, noticeStamp, quiet);
+  const actionNotice = useNotice(message, noticeStamp, viewName === "cidade" && quiet, message === SEMANA_CHEIA);
+
+  function skipWalkOnClick(event: MouseEvent) {
+    if (!walk || !onSkipWalk) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onSkipWalk();
+  }
+
+  const skipWalkButton = walk && onSkipWalk && (
+    <button className="proto-skip-walk" type="button">Pular caminhada</button>
+  );
 
   const endWeek = () => dispatch({ type: "EndWeek" });
   const calendar = (
@@ -135,7 +158,6 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
 
   function closePlaceMenu() {
     onCloseMenu?.();
-    placeButton.current?.focus();
   }
 
   // “Ir pra lá” do menu: o mesmo caminho do mapa e da lista de Destinos. Havendo outra forma de ir que cabe e ajuda, o destino
@@ -152,12 +174,7 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key !== "Escape") return;
-    if (placeMenuOpen) {
-      closePlaceMenu();
-    } else if (listOpen) {
-      setListOpen(false);
-      listButton.current?.focus();
-    } else if (menuOpen) {
+    if (menuOpen) {
       setMenuOpen(false);
       menuButton.current?.focus();
     } else if (hudMenuOpen) {
@@ -173,7 +190,7 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
         <span className="hud-label">Local</span>
       </button>
       {hasList && (
-        <button ref={listButton} type="button" className="town-icon-button" title="Destinos" aria-label="Destinos" aria-expanded={listOpen} aria-controls="proto-destinos" onClick={() => setListOpen((open) => !open)}>
+        <button data-game-focus type="button" className="town-icon-button" title="Destinos" aria-label="Destinos" aria-expanded={listOpen} aria-controls="proto-destinos" onClick={() => setListOpen((open) => !open)}>
           <HudIcon name="destinos" size={22} />
           <span className="hud-label">Destinos</span>
         </button>
@@ -184,15 +201,19 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
       </button>
     </>
   );
+  const lastVenueLine = useRef("");
+  const soundButton = !placeMenuOpen && (
+    <SoundToggle iconOn={<HudIcon name="som" size={22} />} iconOff={<HudIcon name="som-mudo" size={22} />} labelClassName="hud-label" />
+  );
   const extraButtons = (
     <>
       {flow.onOpenSaves && (
-        <button type="button" className="town-icon-button proto-saves-button" title="Salvar" aria-label="Jogos salvos" aria-haspopup="dialog" disabled={walking} onClick={() => { setHudMenuOpen(false); flow.onOpenSaves?.(); }}>
+        <button type="button" className="town-icon-button proto-saves-button" title="Salvar" aria-label="Jogos salvos" aria-haspopup="dialog" disabled={walking} onClick={() => { flow.onOpenSaves?.(); }}>
           <HudIcon name="salvar" size={22} />
           <span className="hud-label">Salvar</span>
         </button>
       )}
-      <SoundToggle iconOn={<HudIcon name="som" size={22} />} iconOff={<HudIcon name="som-mudo" size={22} />} labelClassName="hud-label" />
+      {soundButton}
       {debug && (
         <>
           <button ref={menuButton} type="button" className="town-icon-button proto-menu-button" aria-label="Opções da demonstração" aria-expanded={menuOpen} aria-controls="proto-options" onClick={() => setMenuOpen((open) => !open)}>
@@ -228,23 +249,24 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
   const sheet = (
     <>
       {hasList && listOpen && (
-        <section id="proto-destinos" className="proto-destinos" role="dialog" aria-label="Destinos">
+        <section {...listFocus} id="proto-destinos" className="proto-destinos" role="dialog" aria-modal="true" aria-label="Destinos" tabIndex={-1}>
           <header>
             <h2>Destinos</h2>
-            <button type="button" aria-label="Fechar lista de destinos" onClick={() => { setListOpen(false); listButton.current?.focus(); }}>
+            <button type="button" aria-label="Fechar lista de destinos" onClick={() => setListOpen(false)}>
               Fechar
             </button>
           </header>
           <ul>
             {destinations.map((destination) => {
               const summary = destinationSummary(state, destination.place.id);
+              const armed = listArm.armed === destination.place.id;
               return (
                 <li key={destination.place.id}>
                   <button
                     type="button"
                     data-place={destination.place.id}
                     data-empty={summary.empty ? "true" : undefined}
-                    data-armed={listArm.armed === destination.place.id ? "true" : undefined}
+                    data-armed={armed ? "true" : undefined}
                     disabled={walking}
                     aria-current={destination.isCurrent ? "location" : undefined}
                     onPointerDown={listArm.onPointerDown}
@@ -269,12 +291,11 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
                       // O lugar atual abre o menu (o App trata Walk para o mesmo lugar); outro lugar caminha.
                       dispatch({ type: "Walk", to: destination.place.id });
                       setListOpen(false);
-                      if (!destination.isCurrent) listButton.current?.focus();
                     }}
                   >
                     <span className="proto-destinos-name">
                       <span>{nameOf(destination.place.id, destination.place.label)}</span>
-                      <em>{summary.text}</em>
+                      <em>{armed ? "Toque de novo" : summary.text}</em>
                     </span>
                     {destination.isCurrent && <small>aqui</small>}
                   </button>
@@ -291,20 +312,16 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
     return (
       <PreviewContext.Provider value={previewApi}>
       <div ref={townRoot} className="proto" data-view="cidade" onKeyDown={onKeyDown}>
-        <section className="proto-stage" aria-label="Mapa">
-          <Suspense fallback={<p className="proto-loading" role="status">Carregando vista…</p>}>
-            <Stage {...stage} presence={flow.presence} />
-          </Suspense>
-        </section>
-
         <HudSprite />
         <TownHud state={state} outfit={outfit} cost={cost} playerName={flow.playerLabel} ownTurn={flow.ownTurn} preview={preview} score={flow.score} trailing={wide ? undefined : (
+          <>
           <div className="hud-menu" data-open={hudMenuOpen ? "true" : undefined}>
             <button ref={hudMenuButton} type="button" className="town-icon-button hud-menu-button" aria-label="Menu" title="Menu" aria-expanded={hudMenuOpen} aria-controls="hud-menu-panel" onClick={() => setHudMenuOpen((open) => !open)}>
               <HudIcon name="menu" size={22} />
             </button>
-            <div id="hud-menu-panel" className="hud-menu-panel">{extraButtons}</div>
+            <div id="hud-menu-panel" className="hud-menu-panel" inert={!hudMenuOpen}>{extraButtons}</div>
           </div>
+          </>
         )} />
 
         {wide && <div className="town-corner">{navButtons}{extraButtons}</div>}
@@ -318,12 +335,12 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
           nav={wide ? undefined : <div className="town-corner">{navButtons}</div>}
           endWeek={placeMenuOpen ? null : <EndWeekButton view={state} className="town-end-week" icon={calendar} disabled={walking} onClick={endWeek} />}
         />
-        <StickyNotice text={sticky.text} onClose={sticky.close} hidden={placeMenuOpen} />
-        {/* Jogada sem aviso na tela (a caminhada aparece no relógio): o texto continua para leitores de tela. */}
-        {quiet && !placeMenuOpen && <p className="sr-only" role="status">{message}</p>}
-        {sheet}
-        {placeMenuOpen && state.canAct && <PlaceMenu state={state} events={events} notice={notice} dispatch={dispatch} onClose={closePlaceMenu} destinations={destinations} onTravel={travelTo} preview={preview} endWeek={<EndWeekButton view={state} className="pm-end-week" icon={calendar} onClick={endWeek} />} />}
         <FlowDialogs
+          idle={state.week === 1 && state.canAct && !state.roleChoice && !placeMenuOpen && !walking && !listOpen && !actionNotice.visible && (
+            <FirstWeekGuide onFinish={() => townRoot.current?.querySelector<HTMLElement>("[data-game-focus]")?.focus()} />
+          )}
+          cards={!flow.ownTurn}
+          promotion={flow.promotion}
           view={state}
           dispatch={dispatch}
           summaryDue={flow.summaryDue}
@@ -337,10 +354,23 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
           weekFull={notice === SEMANA_CHEIA || autoEnd !== undefined}
           turns={flow.turns}
           onWatch={flow.onWatch}
+          botReplay={flow.botReplay}
           catchUp={flow.catchUp}
           labelOf={labelOf}
           presence={flow.presence}
         />
+        <section className="proto-stage" aria-label="Mapa" onClickCapture={skipWalkOnClick}>
+          <Suspense fallback={<p className="proto-loading" role="status">Carregando vista…</p>}>
+            <Stage {...stage} presence={flow.presence} />
+          </Suspense>
+          {skipWalkButton}
+        </section>
+        <TownNotice {...actionNotice} hidden={placeMenuOpen} />
+        {/* Jogada sem aviso na tela (a caminhada aparece no relógio): o texto continua para leitores de tela. */}
+        {quiet && !placeMenuOpen && <p className="sr-only" role="status">{message}</p>}
+        {sheet}
+        {placeMenuOpen && state.canAct && <PlaceMenu key={state.placeId} lastLine={lastVenueLine} state={state} events={events} notice={notice} dispatch={dispatch} onClose={closePlaceMenu} destinations={destinations} onTravel={travelTo} preview={preview} endWeek={<EndWeekButton view={state} className="pm-end-week" icon={calendar} onClick={endWeek} />} />}
+        {overlay}
       </div>
       </PreviewContext.Provider>
     );
@@ -401,22 +431,23 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
         )}
       </header>
 
-      <section className="proto-stage" aria-label="Mapa">
+      <section className="proto-stage" aria-label="Mapa" onClickCapture={skipWalkOnClick}>
         <Suspense fallback={<p className="proto-loading" role="status">Carregando vista…</p>}>
           <Stage {...stage} presence={flow.presence} />
         </Suspense>
+        {skipWalkButton}
       </section>
 
       <section className="proto-panel" aria-label="Local atual e ação de teste">
         <div className="proto-where">
           <span className="proto-kicker">{walking ? "Caminhando para" : "Você está em"}</span>
           <h2>{walking ? (walkTarget ?? "…") : place ? nameOf(place.id, place.label) : "—"}</h2>
+          <NextObjective view={state} />
         </div>
-        <p className={quiet ? "sr-only" : "proto-feedback"} role="status">{message}</p>
+        <p className={quiet || !actionNotice.visible ? "sr-only" : "proto-feedback"} role="status" aria-atomic="true">{actionNotice.text}</p>
         <div className="proto-actions">
           {hasList && (
             <button
-              ref={listButton}
               type="button"
               className="proto-list-button"
               aria-expanded={listOpen}
@@ -450,6 +481,7 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
         labelOf={labelOf}
         presence={flow.presence}
       />
+      {overlay}
     </div>
   );
 }

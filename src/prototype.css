@@ -205,6 +205,22 @@
   overflow: hidden;
 }
 
+.proto-skip-walk {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: 65%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--sand);
+  color: var(--ink);
+  font: 800 14px/1.2 var(--font-body);
+  cursor: pointer;
+}
+
 .proto-loading {
   margin: 1rem;
   font-size: 14px;
@@ -411,7 +427,7 @@
 .proto[data-view="cidade"] {
   --ink: #3b2a20;
   --sand: #fff1cc;
-  --sea: #1f8fae;
+  --sea: #1c7f9b;
   --coral: #e8664f;
   display: block;
   background: #3aa7c4;
@@ -545,6 +561,8 @@
   z-index: 5;
   top: 72px;
   left: 50%;
+  /* Largura do conteúdo, até o teto: sem isso a caixa encolhe para a metade da tela (left: 50%) e quebra palavra a palavra. */
+  width: max-content;
   max-width: min(30rem, calc(100% - 24px));
   margin: 0;
   padding: 6px 12px;
@@ -988,7 +1006,7 @@
   border: 3px solid var(--ink, #3b2a20);
   border-radius: 14px;
   background: var(--sand, #fff1cc);
-  box-shadow: 0 3px 0 var(--sea, #1f8fae), 0 5px 8px rgba(59, 42, 32, 0.25);
+  box-shadow: 0 3px 0 var(--sea, #1c7f9b), 0 5px 8px rgba(59, 42, 32, 0.25);
   color: var(--ink, #3b2a20);
   text-align: left;
 }
@@ -1080,3 +1098,5 @@
     margin-right: 0;
   }
 }
+
+.proto:has(.town-trip) .town-toast-close { display: none; }

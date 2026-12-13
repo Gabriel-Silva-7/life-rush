@@ -1,45 +1,72 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useModalFocus } from "../../viewkit/modalFocus";
+import { NextObjective } from "../flow/NextObjective";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import balance from "../../content/balance.json";
-import { jobById, livesAt, passWeeks, petById, prankCounter, sleepLevel, sleepLevels } from "../../rules";
+import { jobById, jobs, livesAt, passWeeks, prankCounter, shiftHours, sleepLevel, sleepLevels } from "../../rules";
 import type { Action, ActionRejection, GameEvent, GameView, Offer } from "../../rules";
 import type { ViewProps } from "../../viewkit";
 import { blockerText, describeEvent, equipmentNames, jobLabels, offerBlurb, offerNotes, restStatus, savingText } from "../../viewkit/describe";
-import { effectItems, previewOf, previewSpoken, visibleBlocker } from "../../viewkit/actionPreview";
-import { SEMANA_CHEIA, weekLength, weekPhase } from "../../viewkit/time";
+import { previewOf, previewSpoken, requirementText, visibleBlocker, visibleRequirements } from "../../viewkit/actionPreview";
+import { SEMANA_CHEIA } from "../../viewkit/time";
 import { FRIDGE_PLACES, menuSections, placeNotice, venueById, venueKind, venueText, visibleOffers } from "../../viewkit/venues";
-import type { InteriorStage, VenueKind } from "../../viewkit/venues";
-import { walletItems } from "../../viewkit/hud";
+import type { VenueKind } from "../../viewkit/venues";
 import { buyNotice, petOfferChips } from "../../viewkit/pets";
 import { hiredText, inPlace, jobListing, jobSwitch } from "../../viewkit/jobs";
-import { goThere } from "../../viewkit/travel";
+import { carTravelBenefit, goThere } from "../../viewkit/travel";
 import { townLabelOf } from "../../viewkit/town";
 import { BankPanel } from "./BankPanel";
 import { PrankCounter } from "./PrankCounter";
 import { closedReason } from "../../viewkit/sabotage";
-import { weekHours } from "../../viewkit/hours";
 import type { HoursPreview } from "../../viewkit/hours";
-import { BasketIcon, FurnitureIcon, PlaceGlyph, StatIcon, TransportIcon } from "./icons";
+import { PlaceGlyph, StatIcon } from "./icons";
 import { useFeedback } from "../feedback/FeedbackLayer";
 import { useHoursTarget, useTouchArm } from "./preview";
 import type { TouchArm } from "./preview";
-import { WeekClock, WeekClockNote } from "./WeekClock";
+import { SoundToggle } from "../../viewkit/sound";
+import { OfferArt } from "./OfferArt";
+import { PlaceHud } from "./PlaceHud";
+import { StageCharacter, preloadStageCharacter } from "./StageCharacter";
+import { actionReaction, speakerAt, venueLine, venueResult } from "./venueReaction";
 import { ActionPreview } from "./ActionPreview";
-import { ArtImage, townArt } from "./ArtPicture";
-import type { ArtSet } from "../../viewkit/art";
+import { ArtImage, artFor, townArt } from "./ArtPicture";
 import { petScene, sceneAlt } from "../../viewkit/petArt";
-import { PetIcon, PetOverlay } from "./PetArt";
+import { PetOverlay } from "./PetArt";
+import { imagesSettled, pageIdle, warmArt, whenIdle } from "../../viewkit/preload";
+import { HomeChange, homeChange } from "./HomeChange";
+import type { HomeComparison } from "./HomeChange";
 
-// Slot flexível de arte de interior: qualquer arquivo `src/assets/town/interior/<placeId>.webp` entra sozinho.
-// Apartamento e cobertura têm um arquivo por estágio (`home.webp`, `home--geladeira.webp`, `home--cama.webp`,
-// `home--geladeira-cama.webp`, `cobertura--cama-luxuosa.webp`); o menu só renderiza (e portanto só baixa) a arte
-// do estágio atual.
-export const artFor = (placeId: string, stage: InteriorStage | null): ArtSet | undefined =>
-  (stage ? townArt.get(`interior/${placeId}--${stage}`) : undefined) ?? townArt.get(`interior/${placeId}`);
+/**
+ * Durante a viagem, adianta o interior do destino para o menu da chegada. Parado no mapa, aguarda o carregamento
+ * das imagens da tela antes de adiantar o interior do lugar atual.
+ */
+export function useWarmPlaceArt(state: GameView, destination?: string) {
+  const placeId = destination ?? state.placeId;
+  const art = artFor(placeId, venueText(placeId, state.player).stage);
+  useEffect(() => {
+    if (!art) return;
+    if (destination) {
+      void warmArt(art, 1);
+      return;
+    }
+    const host = pageIdle();
+    if (!host) return;
+    let live = true;
+    const cancel = whenIdle(() => {
+      void imagesSettled(document.images).then(() => {
+        if (live) void warmArt(art, 1);
+      });
+    }, host);
+    return () => {
+      live = false;
+      cancel();
+    };
+  }, [art, destination]);
+}
 
-const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 const FRIDGE_MAX = balance.limits.fridge.max;
+const jobLevels = [...new Set(jobs.map((job) => job.level))].sort((a, b) => a - b);
 
 type Destination = ViewProps["destinations"][number];
 
@@ -54,14 +81,6 @@ function FridgeDots({ stock }: { stock: number }) {
     </span>
   );
 }
-
-/**
- * Telas em que a prévia ganha uma área própria do diálogo, fora da lista de ações: com arte, a coluna da arte; sem arte
- * (lojas, vitrine, transporte, banco), uma coluna ao lado da lista. Abaixo disso a prévia entra no fluxo da própria
- * linha, empurrando as seguintes. Nos dois casos ela nunca fica por cima de um botão.
- */
-const SLOT_WITH_ART = "(min-width: 761px)";
-const SLOT_COMPACT = "(min-width: 1000px)";
 
 function useMedia(query: string): boolean {
   const list = useMemo(() => (typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null), [query]);
@@ -85,6 +104,7 @@ function OfferCard({
   kind,
   dispatch,
   arm,
+  onRefused,
   slot = null,
 }: {
   offer: Offer;
@@ -92,6 +112,7 @@ function OfferCard({
   kind: VenueKind;
   dispatch: (action: Action) => void;
   arm: TouchArm;
+  onRefused: (event: GameEvent) => void;
   /** Área própria da prévia no diálogo; `null` = a prévia entra no fluxo da linha. */
   slot?: HTMLElement | null;
 }) {
@@ -102,20 +123,24 @@ function OfferCard({
   const blocker = visibleBlocker(preview);
   const reason: ActionRejection | null = blocker && blocker.id !== "trip" ? (blocker.reason as ActionRejection) : null;
   const feedback = useFeedback();
-  // Prévia: mouse (passar sobre a linha), teclado (foco), botão “i”, toque longo ou primeiro toque (que arma o botão).
+  // A prévia acompanha o mouse, o foco por teclado, o botão de informações e o toque.
   const key = offerKey(offer);
   const domKey = key.replace(/[^\w-]/g, "-");
   const reasonId = `pm-why-${domKey}`;
+  const workplaceId = `pm-workplace-${domKey}`;
+  const payId = `pm-pay-${domKey}`;
   const previewId = `pm-preview-${domKey}`;
   const spokenId = `pm-spoken-${domKey}`;
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
-  const [info, setInfo] = useState(false);
+  const info = arm.info === key;
+  const setInfo = (on: boolean) => arm.setInfo(on ? key : null);
   const armed = arm.armed === key;
   // Só uma ação que pode mesmo ser feita pede o segundo toque; a que não pode só mostra a prévia.
   const awaitingTap = armed && reason === null;
-  const open = info || hovered || keyboardFocus || armed;
+  const job = offer.kind === "apply" && offer.job ? jobById(offer.job) : undefined;
+  const open = info || armed || (!job && (hovered || keyboardFocus));
   useHoursTarget(
     `menu:${key}`,
     hovered || focused || armed || info
@@ -129,8 +154,7 @@ function OfferCard({
   };
   useEffect(() => stopPress, []);
   const passWeeksLeft = state.player.transport.pass;
-  // Vaga: o título diz onde fica e quanto paga; os requisitos ficam na prévia e o que falta, na própria linha.
-  const job = offer.kind === "apply" && offer.job ? jobById(offer.job) : undefined;
+  const shift = offer.kind === "work" && offer.job ? jobById(offer.job) : undefined;
   const employed = reason === "already_employed";
   // Trocar de emprego só pede confirmação quando a candidatura vale (recusada, ela só explica o motivo).
   const swap = reason === null ? jobSwitch(state.player.job, offer) : null;
@@ -158,16 +182,13 @@ function OfferCard({
   const store = kind === "store";
   const transport = kind === "transport";
   const product = kind === "shop" || store || transport;
-  const level = offer.fridge >= 8 ? 3 : offer.fridge >= 4 ? 2 : 1;
   const cost = preview.price;
-  // Ação que paga (bico): o chip mostra quanto entra na mão.
-  const price = offer.pay ? `paga $${offer.pay}` : cost === 0 ? "grátis" : `$${cost}`;
+  const reward = shift ? (preview.money.max > 0 ? preview.money.max : shift.wage * shiftHours) : offer.pay;
+  const price = reward ? `+$${reward}` : cost === 0 ? "grátis" : `$${cost}`;
   // O tempo não aparece; só se a ação sai mais rápida pelo sono.
   const saved = preview.sleepSaved;
   const notes = offer.sleeps ? [savingText(sleepLevel(state.player))] : offer.pet ? petOfferChips(offer) : offerNotes(offer);
-  const pet = offer.pet ? petById(offer.pet) : undefined;
   const ownPet = Boolean(offer.pet) && state.player.pet.id === offer.pet;
-  const effects = effectItems(preview);
   const luxuryWaiting = offer.unlock === "luxuryBed" && owned && !livesAt("cobertura", state.player.housing);
   const buttonText = owned
     ? offer.rent
@@ -211,14 +232,17 @@ function OfferCard({
       : offer.pass
         ? `Passe ativo: ${passWeeksLeft} ${passWeeksLeft === 1 ? "semana restante" : "semanas restantes"} (conta nas viradas de semana). Ônibus com tarifa $0.`
         : offer.vehicle
-        ? "O carro é seu: ele encurta os caminhos, de graça."
+        ? `O carro é seu. ${carTravelBenefit}`
         : luxuryWaiting
           ? "Comprada. Entra em ação quando você morar na cobertura."
           : "Comprada: já é sua.";
   const title = job ? jobListing(job, townLabelOf) : offer.label;
+  const reasonText = showReason && reason
+    ? kind === "shop" && reason === "no_fridge" ? "Precisa de geladeira." : blockerText(reason, offer, state, townLabelOf)
+    : null;
   return (
     <li
-      className={`pm-offer${product ? " is-product" : ""}${store ? " is-furniture" : ""}${offer.unlock || offer.moves || offer.vehicle || offer.ticket || offer.pass ? " is-upgrade" : ""}${offer.kind === "work" ? " is-income" : ""}`}
+      className={`pm-offer${job ? " pm-job" : ""}${product ? " is-product" : ""}${store ? " is-furniture" : ""}${offer.unlock || offer.moves || offer.vehicle || offer.ticket || offer.pass ? " is-upgrade" : ""}${offer.kind === "work" ? " is-income" : ""}`}
       data-action={offer.actionId}
       data-job={offer.job}
       data-blocked={reason ?? undefined}
@@ -227,28 +251,31 @@ function OfferCard({
       onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(true)}
       onPointerLeave={(event) => event.pointerType === "mouse" && setHovered(false)}
     >
-      {kind === "shop" && <BasketIcon level={level as 1 | 2 | 3} size={58} />}
-      {store && offer.unlock && <FurnitureIcon kind={offer.unlock} size={58} />}
-      {pet && <span className="pm-pet-icon"><PetIcon id={pet.id} size={58} alt={pet.label} /></span>}
-      {transport && <TransportIcon kind={offer.vehicle ? "car" : offer.pass ? "pass" : "ticket"} size={58} />}
-      <div className="pm-offer-info">
-        <h4>{title}</h4>
-        {!job && <p>{offerBlurb(offer, state.player)}</p>}
-        <ul className="pm-chips" aria-label="Custo e efeitos">
-          {saved > 0 && <li className="pm-chip is-saving">o sono encurta</li>}
-          <li className="pm-chip is-price">{price}</li>
-          {[...jobLabels(offer, state.player), ...notes].map((label) => (
-            <li key={label} className={`pm-chip${label.length > 24 ? " is-long" : ""}`}>{label}</li>
-          ))}
-          {effects.map((item) => (
-            <li key={item.attribute} className="pm-chip is-effect" data-tone={item.tone}>
-              <span aria-hidden="true">{item.text}</span>
-              <span className="sr-only">{item.spoken}</span>
-            </li>
-          ))}
-        </ul>
-        {owned && <p className="pm-owned"><span aria-hidden="true">✓</span> {ownedNote}</p>}
-        {asking && swap && (
+      {job && (
+        <div className="pm-job-info">
+          <div className="pm-job-heading">
+            <h6>{job.label}</h6>
+            <p id={workplaceId}>{townLabelOf(job.placeId) ?? job.placeId}</p>
+          </div>
+          <p className="pm-job-pay" id={payId}><strong>{`$${job.wage * shiftHours} por turno`}</strong>{` · $${job.wage}/h`}</p>
+          <ul className="pm-job-reqs" aria-label="Requisitos da vaga">
+            {visibleRequirements(preview).map((item) => (
+              <li key={item.id} data-ok={item.ok}>
+                {item.ok && item.need > 0 && "Cumprido: "}
+                {item.id === "education" && item.need === 0 ? "Educação sem mínimo" : requirementText(item, offer, state, townLabelOf)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="pm-offer-info sr-only">
+        {!job && <h4>{title}</h4>}
+        {reasonText && <p className="pm-reason" id={reasonId}>{reasonText}</p>}
+        {owned && <p className="pm-owned">{ownedNote}</p>}
+        {employed && job && <p className="pm-owned">Este é o seu emprego. Trabalhe {inPlace(job.placeId, townLabelOf)}.</p>}
+        <span id={spokenId}>{previewSpoken(preview, offer, state, townLabelOf)}</span>
+      </div>
+      {asking && swap && (
           <div
             className="pm-confirm"
             role="group"
@@ -267,28 +294,7 @@ function OfferCard({
             </div>
           </div>
         )}
-        {employed && job && <p className="pm-owned"><span aria-hidden="true">✓</span> Este é o seu emprego. Trabalhe {inPlace(job.placeId, townLabelOf)}.</p>}
-        {renewable && (
-          <p className="pm-owned">
-            <span aria-hidden="true">↻</span> Passe ativo: última semana de validade. Renovar reinicia a duração para {passWeeks} semanas (nunca soma) e cobra ${cost} de novo.
-          </p>
-        )}
-        {showReason && reason && (
-          <p className="pm-reason" id={reasonId}>{kind === "shop" && reason === "no_fridge" ? "Precisa de geladeira." : blockerText(reason, offer, state, townLabelOf)}</p>
-        )}
-        <span className="sr-only" id={spokenId}>{previewSpoken(preview, offer, state, townLabelOf)}</span>
-      </div>
       <div className="pm-act">
-        <button
-          type="button"
-          className="pm-info"
-          aria-expanded={info}
-          aria-controls={info ? previewId : undefined}
-          aria-label={`Prévia: ${offer.label}`}
-          onClick={() => setInfo((current) => !current)}
-        >
-          <span aria-hidden="true">i</span>
-        </button>
         {/* aria-disabled (e não disabled): o botão segue focável e lido com o motivo; o clique nunca chega às regras. */}
         <button
           ref={apply}
@@ -296,7 +302,7 @@ function OfferCard({
           className="pm-do"
           aria-disabled={reason || asking ? "true" : undefined}
           data-armed={awaitingTap ? "true" : undefined}
-          aria-describedby={[showReason ? reasonId : "", spokenId].filter(Boolean).join(" ")}
+          aria-describedby={[job && workplaceId, job && payId, reasonText && reasonId, spokenId].filter(Boolean).join(" ")}
           aria-label={`${awaitingTap ? "Confirmar: " : ""}${offer.label}, ${price}${employed ? ", seu emprego atual" : ""}${owned ? (offer.pet ? (ownPet ? ", é o seu pet" : ", você já tem um pet") : offer.moves ? ", você já mora aqui" : offer.ticket ? ", bilhete já guardado" : offer.pass ? `, passe ativo, ${passWeeksLeft} semanas restantes` : offer.vehicle ? ", já comprado" : ", já comprada") : ""}`}
           onFocus={() => {
             setFocused(true);
@@ -335,20 +341,34 @@ function OfferCard({
             if (reason) {
               if (!arm.tap(key)) {
                 setInfo(true);
-                feedback.fire({
-                  events: [{ type: "ActionRejected", player: state.viewer, placeId: offer.placeId, actionId: offer.actionId, reason, ...(offer.job && offer.kind === "apply" ? { jobId: offer.job } : {}) }],
-                  player: state.viewer,
-                });
+                const rejected: GameEvent = { type: "ActionRejected", player: state.viewer, placeId: offer.placeId, actionId: offer.actionId, reason, ...(offer.job && offer.kind === "apply" ? { jobId: offer.job } : {}) };
+                onRefused(rejected);
+                feedback.fire({ events: [rejected], player: state.viewer });
               }
               return;
             }
             // Toque de dedo: o primeiro toque só mostra a prévia; o segundo confirma.
             if (arm.tap(key)) return;
+            if (info) setInfo(false);
             if (swap) setConfirming(true);
             else submit();
           }}
         >
-          {awaitingTap ? "Confirmar" : buttonText}
+          {!job && <span className="pm-action-icon" aria-hidden="true"><OfferArt offer={offer} /></span>}
+          <span className="pm-action-label">
+            <strong>{awaitingTap ? "Confirmar" : job || renewable ? buttonText : offer.label}</strong>
+            {!job && <span className="pm-action-price">{owned ? buttonText : price}</span>}
+          </span>
+        </button>
+        <button
+          type="button"
+          className="pm-info"
+          aria-expanded={info}
+          aria-controls={info ? previewId : undefined}
+          aria-label={`Prévia: ${offer.label}`}
+          onClick={() => setInfo(!info)}
+        >
+          <span aria-hidden="true">i</span>
         </button>
       </div>
       {open &&
@@ -356,6 +376,16 @@ function OfferCard({
           const panel = (
             <div className="pm-preview" data-for={key}>
               <ActionPreview id={previewId} preview={preview} offer={offer} state={state} label={title} labelOf={townLabelOf} />
+              <div className="pm-preview-details">
+                {!job && <p>{offerBlurb(offer, state.player)}</p>}
+                <ul className="pm-chips" aria-label="Custo e efeitos">
+                  {saved > 0 && <li className="pm-chip is-saving">o sono encurta</li>}
+                  {[...jobLabels(offer, state.player), ...notes].map((label) => <li key={label} className="pm-chip">{label}</li>)}
+                </ul>
+                {owned && <p className="pm-owned">✓ {ownedNote}</p>}
+                {employed && job && <p className="pm-owned">✓ Este é o seu emprego. Trabalhe {inPlace(job.placeId, townLabelOf)}.</p>}
+                {renewable && <p className="pm-owned">Passe ativo: última semana de validade. Renovar reinicia a duração para {passWeeks} semanas (nunca soma) e cobra ${cost} de novo.</p>}
+              </div>
             </div>
           );
           return slot ? createPortal(panel, slot) : panel;
@@ -366,6 +396,7 @@ function OfferCard({
 
 export interface PlaceMenuProps {
   readonly state: GameView;
+  readonly lastLine?: { current: string };
   readonly events: readonly GameEvent[];
   readonly dispatch: (action: Action) => void;
   readonly onClose: () => void;
@@ -382,8 +413,8 @@ export interface PlaceMenuProps {
 }
 
 /** Menu do lugar atual: nome, interior (arte ou glifo), ações reais do catálogo e, onde não há ação, visita sem ação. */
-export function PlaceMenu({ state, events, dispatch, onClose, destinations = [], onTravel, preview = null, endWeek, notice: screenNotice = "" }: PlaceMenuProps) {
-  const dialog = useRef<HTMLElement>(null);
+export function PlaceMenu({ state, events, dispatch, onClose, destinations = [], onTravel, preview = null, endWeek, lastLine, notice: screenNotice = "" }: PlaceMenuProps) {
+  const focus = useModalFocus(state.placeId, onClose, undefined, ".town-place-button");
   const arm = useTouchArm();
   const placeId = state.placeId;
   const name = townLabelOf(placeId) ?? placeId;
@@ -406,12 +437,16 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
   const ordered = [...all].sort((a, b) => Number(isDone(a)) - Number(isDone(b)));
   const kind = venueKind(placeId);
   const compact = kind === "shop" || kind === "store" || kind === "transport" || kind === "bank";
-  const wide = useMedia(compact ? SLOT_COMPACT : SLOT_WITH_ART);
+  const wide = useMedia("(min-width: 761px)");
+  const shopWork = kind === "shop" ? ordered.filter((offer) => offer.fridge <= 0) : [];
+  const menuBody = useRef<HTMLDivElement>(null);
+  const shopWorkList = useRef<HTMLUListElement>(null);
   const [slotNode, setSlotNode] = useState<HTMLElement | null>(null);
   const slot = wide ? slotNode : null;
   const text = venueText(placeId, player);
   const art = artFor(placeId, text.stage);
   const petInScene = art ? petScene(placeId, player) : null;
+  const exterior = townArt.get(`lotes/${({ banco: "lote-banco", revenda: "lote-revenda", shopping: "lote-loja-moveis" } as Record<string, string>)[placeId]}`);
   const sceneImg = useRef<HTMLImageElement>(null);
   const notice = placeNotice(state, placeId);
   const closed = closedReason(player, placeId, (index) => state.players[index]?.name ?? `Jogador ${index + 1}`);
@@ -422,21 +457,58 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
   const bonus = restStatus(player);
   const owned = (Object.keys(player.equipment) as (keyof typeof player.equipment)[]).filter((id) => player.equipment[id]);
 
+  const last = venueResult(events, state.viewer, placeId);
+  const seen = useRef(last);
+  const priorHome = useRef({ viewer: state.viewer, player });
+  const [comparison, setComparison] = useState<HomeComparison | null>(null);
+  const closeComparison = useCallback(() => {
+    const menu = focus.ref.current;
+    if (menu?.querySelector(".pm-home-change")?.contains(document.activeElement)) {
+      menu.focus({ preventScroll: true });
+    }
+    setComparison(null);
+  }, [focus.ref]);
+  const [dialogue, setDialogue] = useState<{ line: string; reaction: number; result?: ReturnType<typeof actionReaction> }>({ line: "", reaction: 0 });
+  const portrait = player.portraitId;
+  const localLine = useRef("");
+  const previous = lastLine ?? localLine;
+  function nextLine(situation: Parameters<typeof venueLine>[1]) {
+    const line = venueLine(placeId, situation, previous.current);
+    previous.current = line;
+    return line;
+  }
+  useEffect(() => preloadStageCharacter(portrait), [portrait]);
   useEffect(() => {
-    dialog.current?.focus();
+    const line = nextLine("arrival");
+    setDialogue((current) => ({ line, reaction: current.reaction }));
   }, [placeId]);
 
-  const last = events.at(-1);
+  function reactTo(event: GameEvent) {
+    const result = actionReaction(event);
+    const line = nextLine(result.situation);
+    setDialogue((current) => ({ line, reaction: current.reaction + 1, result }));
+  }
+  useEffect(() => {
+    const prior = priorHome.current;
+    priorHome.current = { viewer: state.viewer, player };
+    if (prior.viewer !== state.viewer) closeComparison();
+    if (last && last !== seen.current) {
+      reactTo(last);
+      if (prior.viewer === state.viewer && last.type === "ActionDone" && (last.unlocked || last.moved || last.pet)) {
+        const change = homeChange(prior.player, player);
+        if (change) setComparison(change);
+      }
+    }
+    seen.current = last;
+  }, [closeComparison, last, placeId, player, state.viewer]);
+  const speaker = speakerAt(placeId);
   // A semana encerrou sozinha (semana cheia) com o menu aberto: o aviso aparece aqui.
   const full = events.some((event) => event.type === "TurnEnded" && event.auto === true && event.player === state.viewer);
   const feedback = screenNotice
     ? screenNotice
     : full
     ? SEMANA_CHEIA
-    : last?.type === "ActionDone" || last?.type === "ActionRejected" || last?.type === "BankDone" || last?.type === "BankRejected" ||
-    last?.type === "PrankSent" || last?.type === "PrankRejected" || last?.type === "InsuranceBought" || last?.type === "InsuranceRejected" ||
-    // “Ir pra lá” sem tempo: a recusa aparece aqui mesmo, no menu.
-    (last?.type === "WalkRejected" && last.reason === "insufficient_hours")
+    : last
       ? describeEvent(last, state, townLabelOf)
       : "";
   // Acabou de se candidatar com sucesso: confirma a contratação e leva ao local de trabalho pelo fluxo normal de viagem.
@@ -445,45 +517,35 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
       ? jobById(last.jobId)
       : undefined;
   const hiredWhere = hired ? hiredText(hired, townLabelOf) : undefined;
-  const trip = hired ? goThere(destinations.find((destination) => destination.place.id === hired.placeId)?.trip, townLabelOf(hired.placeId) ?? hired.placeId) : null;
+  const boughtCar = last?.type === "ActionDone" && last.vehicle === "car";
+  const showFeedback = hired || boughtCar || full || screenNotice || (last && "reason" in last);
+  const agency = all.some((offer) => offer.kind === "apply");
+  const workplace = hired ?? (agency && player.job ? jobById(player.job.jobId) : undefined);
+  const trip = workplace ? goThere(destinations.find((destination) => destination.place.id === workplace.placeId)?.trip, townLabelOf(workplace.placeId) ?? workplace.placeId) : null;
   const sections = menuSections(placeId, ordered, player.job?.jobId ?? null);
   // “Ir pra lá” também mostra no relógio a fatia da viagem (mouse, foco ou toque).
   const [goSeen, setGoSeen] = useState(false);
-  useHoursTarget("menu:go", (goSeen || arm.armed === "go") && hired ? { kind: "trip", to: hired.placeId } : null);
-
-  function onKeyDown(event: KeyboardEvent) {
-    arm.onKeyDown();
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key !== "Tab" || !dialog.current) return;
-    const items = [...dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    if (items.length === 0) return;
-    const first = items[0];
-    const lastItem = items[items.length - 1];
-    if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) {
-      event.preventDefault();
-      lastItem.focus();
-    } else if (!event.shiftKey && document.activeElement === lastItem) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
+  useHoursTarget("menu:go", (goSeen || arm.armed === "go") && workplace ? { kind: "trip", to: workplace.placeId } : null);
 
   return (
     <div className="place-scrim" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
       <section
-        ref={dialog}
+        ref={focus.ref}
         className="place-menu"
         data-place={placeId}
         data-kind={kind}
+        data-job-board={agency || undefined}
         role="dialog"
         aria-modal="true"
         aria-labelledby="place-menu-title"
         tabIndex={-1}
-        onKeyDown={onKeyDown}
+        onKeyDown={(event: KeyboardEvent) => {
+          arm.onKeyDown();
+          if (comparison && event.key === "Escape") {
+            event.stopPropagation();
+            closeComparison();
+          } else focus.onKeyDown(event);
+        }}
         onPointerDown={(event) => {
           arm.onPointerDown(event);
           // Tocar fora dos botões de ação desarma a confirmação pendente.
@@ -491,199 +553,218 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
         }}
       >
         <header className="pm-head">
-          <span className="pm-glyph"><PlaceGlyph id={placeId} size={38} /></span>
+          <span className="pm-glyph"><PlaceGlyph id={placeId} size={26} /></span>
           <div className="pm-title">
-            <p className="pm-kicker">Você está em</p>
             <h3 id="place-menu-title">{name}</h3>
             {venue && <p className="pm-tagline">{venue.tagline}</p>}
           </div>
+          <SoundToggle className="pm-sound" labelClassName="sr-only" />
           <button type="button" className="pm-close" aria-label="Fechar menu" onClick={onClose}>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
               <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
             </svg>
           </button>
         </header>
+        <NextObjective view={state} />
 
-        <div className={`pm-body${compact ? " is-shop" : ""}${slot ? " has-slot" : ""}`}>
-          {!compact && (
+        <PlaceHud state={state} preview={preview} fridgeMax={showFridge && ownsFridge ? FRIDGE_MAX : undefined} />
+        <div className="sr-only" aria-live="polite">{comparison && "Mudança na moradia. Veja o antes e depois."}</div>
+        {comparison && <HomeChange comparison={comparison} onClose={closeComparison} />}
+        <div className="pm-body" ref={menuBody}>
           <div className="pm-lead">
-          <figure className={`pm-art${art ? " has-art" : ""}`} data-stage={text.stage ?? "inicial"}>
-            {art ? (
-              <>
-                <ArtImage key={art.key} art={art} imgRef={sceneImg} alt={sceneAlt(text.artAlt ?? `Interior: ${name}`, petInScene)} decoding="async" draggable={false} />
-                {petInScene && <PetOverlay pet={petInScene} sceneRef={sceneImg} sceneKey={art.key} />}
-                {showFridge && resident && ownsFridge && venue?.fridgeAt && (
-                  <span
-                    className="pm-fridge-badge"
-                    style={{ left: `${venue.fridgeAt[0]}%`, top: `${venue.fridgeAt[1]}%` }}
-                    role="img"
-                    aria-label={`Geladeira: ${player.fridge} de ${FRIDGE_MAX} refeições`}
-                  >
-                    <StatIcon kind="fridge" size={16} />
-                    {player.fridge}/{FRIDGE_MAX}
-                  </span>
-                )}
-              </>
-            ) : (
-              <div className="pm-art-fallback" data-art="slot">
-                <PlaceGlyph id={placeId} size={84} />
-              </div>
-            )}
-          </figure>
-          {wide && <div className="pm-preview-slot" ref={setSlotNode} />}
+            <figure className={`pm-art${art ? " has-art" : ""}`} data-stage={text.stage ?? "inicial"}>
+              {art ? (
+                <>
+                  <ArtImage key={art.key} art={art} imgRef={sceneImg} alt={sceneAlt(text.artAlt ?? `Interior: ${name}`, petInScene)} decoding="async" draggable={false} />
+                  {petInScene && <PetOverlay pet={petInScene} sceneRef={sceneImg} sceneKey={art.key} />}
+                  {showFridge && resident && ownsFridge && venue?.fridgeAt && (
+                    <span
+                      className="pm-fridge-badge"
+                      style={{ left: `${venue.fridgeAt[0]}%`, top: `${venue.fridgeAt[1]}%` }}
+                      role="img"
+                      aria-label={`Geladeira: ${player.fridge} de ${FRIDGE_MAX} refeições`}
+                    >
+                      <StatIcon kind="fridge" size={16} />
+                      {player.fridge}/{FRIDGE_MAX}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <div className="pm-art-fallback" data-art="slot">
+                  {exterior ? <ArtImage className="pm-exterior" art={exterior} alt={name} draggable={false} /> : <PlaceGlyph id={placeId} size={84} />}
+                </div>
+              )}
+              <p className="pm-speech" data-speaker={speaker ? "attendant" : "stage"} style={speaker ? {
+                "--speaker-x": `${speaker[0]}%`, "--speaker-y": `${speaker[1]}%`,
+              } as CSSProperties : undefined} aria-live="polite">{dialogue.line}</p>
+              <StageCharacter portrait={portrait} mood={dialogue.result?.mood ?? "neutro"} gesture={dialogue.result?.gesture} reaction={dialogue.reaction}
+                onSettled={() => setDialogue((current) => current.reaction === dialogue.reaction ? { ...current, result: undefined } : current)} />
+            </figure>
           </div>
-          )}
 
           <div className="pm-side">
-            <dl className="pm-wallet" aria-label="Seus recursos">
-              {walletItems(player).map((item) => (
-                <div key={item.key} className="pm-wallet-money" data-wallet={item.key}><dt>{item.label}</dt><dd>{item.text}</dd></div>
-              ))}
-              {kind === "transport" && (
-                <div className="pm-transport-stat" data-owned={player.transport.car ? "true" : "false"}>
-                  <dt>Carro</dt>
-                  <dd>{player.transport.car ? "seu" : "ainda não tem"}</dd>
-                </div>
-              )}
-              {kind === "transport" && (
-                <div className="pm-transport-stat" data-owned={player.transport.ticket ? "true" : "false"}>
-                  <dt>Bilhete</dt>
-                  <dd>{player.transport.ticket ? "guardado" : "nenhum"}</dd>
-                </div>
-              )}
-              {kind === "transport" && (
-                <div className="pm-transport-stat" data-owned={player.transport.pass > 0 ? "true" : "false"}>
-                  <dt>Passe</dt>
-                  <dd>{player.transport.pass > 0 ? `${player.transport.pass} ${player.transport.pass === 1 ? "semana" : "semanas"}` : "nenhum"}</dd>
-                </div>
-              )}
-              {showFridge && (
-                <div className="pm-fridge-stat" data-owned={ownsFridge ? "true" : "false"}>
-                  <dt>Geladeira</dt>
-                  <dd>{ownsFridge ? `${player.fridge}/${FRIDGE_MAX}` : "ainda não tem"}</dd>
-                  {kind === "shop" && ownsFridge && <FridgeDots stock={player.fridge} />}
-                </div>
-              )}
-            </dl>
-            <div className="pm-clock">
-              <WeekClock left={state.hours} player={player} preview={preview} />
-              <p className="pm-hours-note" aria-hidden="true">
-                {preview ? <WeekClockNote preview={preview} /> : <span className="pm-hours-idle">{weekPhase(state.hours, weekHours, weekLength(player))}</span>}
-              </p>
-            </div>
-
-            <p className="pm-feedback" role="status">
-              {feedback}
-              {hired && hiredWhere && (
-                <>
-                  {" "}
-                  <strong className="pm-hired">{hiredWhere.lead}</strong> {hiredWhere.where}
-                </>
-              )}
-            </p>
-            {hired && trip && onTravel && (
-              <div className="pm-hired-go">
-                <button
-                  type="button"
-                  className="pm-do pm-go-there"
-                  aria-label={trip.label}
-                  aria-disabled={trip.blocked ? "true" : undefined}
-                  data-armed={arm.armed === "go" ? "true" : undefined}
-                  onPointerEnter={(event) => event.pointerType === "mouse" && setGoSeen(true)}
-                  onPointerLeave={() => setGoSeen(false)}
-                  onFocus={() => setGoSeen(true)}
-                  onBlur={() => setGoSeen(false)}
-                  onClick={() => {
-                    if (trip.blocked) return;
-                    // Toque de dedo: o primeiro só mostra a prévia da viagem; o segundo vai.
-                    if (arm.tap("go")) return;
-                    onTravel(hired.placeId);
-                  }}
-                >
-                  {trip.text}
-                </button>
-                {trip.blocked && <p className="pm-reason">{trip.blocked}</p>}
-              </div>
-            )}
-
-            {text.about && <p className="pm-about">{text.about}</p>}
-
-            {kind === "store" && (
-              <p className="pm-owns">
-                <strong>Seus bens:</strong> {owned.length > 0 ? owned.map((id) => equipmentNames[id]).join(", ") : "nenhum ainda"}.
-              </p>
-            )}
-
-            {resident && (
-              <div className="pm-sleep" data-active={bonus ? "true" : "false"}>
-                <p><strong>Seu sono hoje:</strong> {sleepLevels[sleepLevel(player)].label}</p>
-                <p>{bonus ?? "Sem bônus de tempo agora: dormir numa cama renova o bônus (não acumula e acaba na virada da semana)."}</p>
-              </div>
-            )}
-
-            {kind === "shop" && !ownsFridge && (
-              <p className="pm-gate" role="note">
-                {blockerText("no_fridge", all.find((offer) => offer.fridge > 0) as Offer, state, townLabelOf)}
-              </p>
-            )}
-
-            {closed && <p className="pm-gate" role="note" data-tone="need" data-closed="true">{closed} Nada se faz aqui nesta semana (comer, dormir, pagar o aluguel e trabalhar no seu emprego seguem liberados).</p>}
-            {notice && <p className="pm-gate" role="note" data-tone={resident ? "need" : "info"}>{notice}</p>}
-
-            {kind === "bank" ? (
-              <>
-                <BankPanel state={state} dispatch={dispatch} />
-                {ordered.length > 0 && (
-                  <ul className="pm-offers" aria-label="Outras ações do banco">
-                    {ordered.map((offer) => (
-                      <OfferCard key={offerKey(offer)} offer={offer} state={state} kind="actions" dispatch={dispatch} arm={arm} slot={slot} />
-                    ))}
-                  </ul>
+            <div className="pm-actions">
+              <p className={`pm-feedback${showFeedback ? "" : " sr-only"}`} role="status">
+                {feedback}
+                {hired && hiredWhere && (
+                  <>
+                    {" "}
+                    <strong className="pm-hired">{hiredWhere.lead}</strong> {hiredWhere.where}
+                  </>
                 )}
-              </>
-            ) : kind === "visit" ? (
-              <p className="pm-visit">
-                <strong>Visita sem ação.</strong> Aqui não há nada para fazer: você só passa por aqui, sem gastar tempo nem dinheiro.
               </p>
-            ) : ordered.length === 0 ? null : kind === "shop" ? (
-              <>
-                <ul className="pm-offers is-shop" aria-label="Vitrine">
-                  {ordered.filter((offer) => offer.fridge > 0).map((offer) => (
-                    <OfferCard key={offerKey(offer)} offer={offer} state={state} kind={kind} dispatch={dispatch} arm={arm} slot={slot} />
-                  ))}
-                </ul>
-                {ordered.some((offer) => offer.fridge <= 0) && (
-                  <ul className="pm-offers" aria-label="Trabalho">
-                    {ordered.filter((offer) => offer.fridge <= 0).map((offer) => (
-                      <OfferCard key={offerKey(offer)} offer={offer} state={state} kind="actions" dispatch={dispatch} arm={arm} slot={slot} />
-                    ))}
-                  </ul>
-                )}
-              </>
-            ) : (
-              sections.map((section) => (
-                <div key={section.id} className="pm-section" role="group" aria-labelledby={section.title ? `pm-sec-${section.id}` : undefined}>
-                  {section.title && <h4 id={`pm-sec-${section.id}`} className="pm-section-title">{section.title}</h4>}
-                  {section.id === "pets" && <p className="pm-pet-notice" role="note">{buyNotice()}</p>}
-                  <ul
-                    className={`pm-offers${compact ? " is-shop" : ""}`}
-                    aria-label={section.title ? undefined : kind === "store" ? "Bens da loja" : kind === "transport" ? "Transporte" : "Ações disponíveis"}
+              {workplace && trip && onTravel && (
+                <div className="pm-hired-go">
+                  <button
+                    type="button"
+                    className="pm-do pm-go-there"
+                    aria-label={hired ? trip.label : `Trabalhar: ${townLabelOf(workplace.placeId) ?? workplace.placeId}. ${trip.label}`}
+                    aria-disabled={trip.blocked ? "true" : undefined}
+                    data-armed={arm.armed === "go" ? "true" : undefined}
+                    onPointerEnter={(event) => event.pointerType === "mouse" && setGoSeen(true)}
+                    onPointerLeave={() => setGoSeen(false)}
+                    onFocus={() => setGoSeen(true)}
+                    onBlur={() => setGoSeen(false)}
+                    onClick={() => {
+                      if (trip.blocked) return;
+                      // Toque de dedo: o primeiro só mostra a prévia da viagem; o segundo vai.
+                      if (arm.tap("go")) return;
+                      onTravel(workplace.placeId);
+                    }}
                   >
-                    {section.offers.map((offer) => (
-                      <OfferCard key={offerKey(offer)} offer={offer} state={state} kind={kind} dispatch={dispatch} arm={arm} slot={slot} />
+                    {hired ? trip.text : `Trabalhar: ${townLabelOf(workplace.placeId) ?? workplace.placeId}`}
+                  </button>
+                  {trip.blocked && <p className="pm-reason">{trip.blocked}</p>}
+                </div>
+              )}
+
+              {kind === "bank" ? (
+                <>
+                  <BankPanel state={state} dispatch={dispatch} />
+                  {ordered.length > 0 && (
+                    <ul className="pm-offers" aria-label="Outras ações do banco">
+                      {ordered.map((offer) => (
+                        <OfferCard key={offerKey(offer)} offer={offer} state={state} kind="actions" dispatch={dispatch} arm={arm} onRefused={reactTo} slot={slot} />
+                      ))}
+                    </ul>
+                  )}
+                </>
+              ) : agency ? (
+                <div className="pm-job-board" role="group" aria-labelledby="pm-job-board-title">
+                  <h4 id="pm-job-board-title">Vagas por degrau</h4>
+                  {jobLevels.map((level) => {
+                    const vacancies = ordered.filter((offer) => offer.kind === "apply" && offer.job && jobById(offer.job)?.level === level);
+                    if (vacancies.length === 0) return null;
+                    return (
+                      <div key={level} className="pm-job-level" role="group" aria-labelledby={`pm-job-level-${level}`}>
+                        <h5 id={`pm-job-level-${level}`}>Degrau {level}</h5>
+                        <ul className="pm-offers">
+                          {vacancies.map((offer) => (
+                            <OfferCard key={offerKey(offer)} offer={offer} state={state} kind={kind} dispatch={dispatch} arm={arm} onRefused={reactTo} slot={slot} />
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                  {ordered.some((offer) => offer.kind !== "apply") && (
+                    <ul className="pm-offers" aria-label="Outras ações da Agência">
+                      {ordered.filter((offer) => offer.kind !== "apply").map((offer) => (
+                        <OfferCard key={offerKey(offer)} offer={offer} state={state} kind={kind} dispatch={dispatch} arm={arm} onRefused={reactTo} slot={slot} />
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : kind === "visit" ? (
+                <p className="pm-visit">
+                  <strong>Visita sem ação.</strong> Aqui não há nada para fazer: você só passa por aqui, sem gastar tempo nem dinheiro.
+                </p>
+              ) : ordered.length === 0 ? null : kind === "shop" ? (
+                <>
+                  {!wide && shopWork.length > 0 && (
+                    <button
+                      type="button"
+                      className="pm-back"
+                      onClick={() => {
+                        const body = menuBody.current;
+                        const work = shopWorkList.current;
+                        if (!body || !work) return;
+                        work.querySelector<HTMLButtonElement>(".pm-do")?.focus({ preventScroll: true });
+                        body.scrollTop += work.getBoundingClientRect().top - body.getBoundingClientRect().top;
+                      }}
+                    >
+                      Ver opções de trabalho <span aria-hidden="true">↓</span>
+                    </button>
+                  )}
+                  <ul className="pm-offers is-shop" aria-label="Vitrine">
+                    {ordered.filter((offer) => offer.fridge > 0).map((offer) => (
+                      <OfferCard key={offerKey(offer)} offer={offer} state={state} kind={kind} dispatch={dispatch} arm={arm} onRefused={reactTo} slot={slot} />
                     ))}
                   </ul>
-                </div>
-              ))
-            )}
+                  {shopWork.length > 0 && (
+                    <ul ref={shopWorkList} className="pm-offers" aria-label="Trabalho">
+                      {shopWork.map((offer) => (
+                        <OfferCard key={offerKey(offer)} offer={offer} state={state} kind="actions" dispatch={dispatch} arm={arm} onRefused={reactTo} slot={slot} />
+                      ))}
+                    </ul>
+                  )}
+                </>
+              ) : (
+                sections.map((section) => (
+                  <div key={section.id} className="pm-section" role="group" aria-labelledby={section.title ? `pm-sec-${section.id}` : undefined}>
+                    {section.title && <h4 id={`pm-sec-${section.id}`} className="pm-section-title">{section.title}</h4>}
+                    {section.id === "pets" && <p className="pm-pet-notice" role="note">{buyNotice()}</p>}
+                    <ul
+                      className={`pm-offers${compact ? " is-shop" : ""}`}
+                      aria-label={section.title ? undefined : kind === "store" ? "Bens da loja" : kind === "transport" ? "Transporte" : "Ações disponíveis"}
+                    >
+                      {section.offers.map((offer) => (
+                        <OfferCard key={offerKey(offer)} offer={offer} state={state} kind={kind} dispatch={dispatch} arm={arm} onRefused={reactTo} slot={slot} />
+                      ))}
+                    </ul>
+                  </div>
+                ))
+              )}
 
-            {placeId === prankCounter.placeId && <PrankCounter view={state} dispatch={dispatch} arm={arm} />}
-          </div>
-          {compact && wide && (
-            <div className="pm-preview-slot is-column" ref={setSlotNode}>
-              <p className="pm-preview-hint">Passe o mouse, use Tab ou toque em “i” numa ação para ver a prévia aqui.</p>
+              {placeId === prankCounter.placeId && <PrankCounter view={state} dispatch={dispatch} arm={arm} />}
+              <details className="pm-place-details">
+                <summary>Sobre o local</summary>
+                {text.about && <p className="pm-about">{text.about}</p>}
+
+              {kind === "store" && (
+                <p className="pm-owns">
+                  <strong>Seus bens:</strong> {owned.length > 0 ? owned.map((id) => equipmentNames[id]).join(", ") : "nenhum ainda"}.
+                </p>
+              )}
+
+              {resident && (
+                <div className="pm-sleep" data-active={bonus ? "true" : "false"}>
+                  <p><strong>Seu sono hoje:</strong> {sleepLevels[sleepLevel(player)].label}</p>
+                  <p>{bonus ?? "Sem bônus de tempo agora: dormir numa cama renova o bônus (não acumula e acaba na virada da semana)."}</p>
+                </div>
+              )}
+
+              {kind === "shop" && !ownsFridge && (
+                <p className="pm-gate" role="note">
+                  {blockerText("no_fridge", all.find((offer) => offer.fridge > 0) as Offer, state, townLabelOf)}
+                </p>
+              )}
+
+              {closed && <p className="pm-gate" role="note" data-tone="need" data-closed="true">{closed} Nada se faz aqui nesta semana (comer, dormir, pagar o aluguel e trabalhar no seu emprego seguem liberados).</p>}
+              {notice && <p className="pm-gate" role="note" data-tone={resident ? "need" : "info"}>{notice}</p>}
+
+                {kind === "transport" && <dl className="pm-place-assets">
+                  <div><dt>Carro</dt><dd>{player.transport.car ? "seu" : "ainda não tem"}</dd></div>
+                  <div><dt>Bilhete</dt><dd>{player.transport.ticket ? "guardado" : "nenhum"}</dd></div>
+                  <div><dt>Passe</dt><dd>{player.transport.pass > 0 ? `${player.transport.pass} ${player.transport.pass === 1 ? "semana" : "semanas"}` : "nenhum"}</dd></div>
+                </dl>}
+                {showFridge && <div className="pm-fridge-stat" data-owned={ownsFridge ? "true" : "false"}>
+                  <strong>Geladeira</strong> {ownsFridge ? `${player.fridge}/${FRIDGE_MAX}` : "ainda não tem"}
+                  {kind === "shop" && ownsFridge && <FridgeDots stock={player.fridge} />}
+                </div>}
+              </details>
             </div>
-          )}
+            {wide && <div className="pm-preview-slot" ref={setSlotNode} />}
+          </div>
         </div>
 
         <footer className="pm-foot">

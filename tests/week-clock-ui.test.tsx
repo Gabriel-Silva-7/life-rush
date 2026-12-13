@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { App } from "../src/App";
 import { seatsOfKinds, viewFor } from "../rules";
@@ -18,6 +18,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 vi.setConfig({ testTimeout: 30_000 });
+beforeAll(async () => { await import("../views/town/TownView"); }, 60_000);
 
 const hours = () => weekLeft();
 // O relógio da semana fica no canto de baixo, à direita (doca do “Encerrar semana”).
@@ -87,8 +88,8 @@ describe("prévia ao passar o mouse, focar ou tocar num destino", () => {
     expect(hudClock().getAttribute("data-preview")).toBe("trip");
     expect(sliceHours(hudClock(), "walk")).toBe(2);
     expect(sliceHours(hudClock(), "left")).toBe(28);
-    expect(hudFace().getAttribute("aria-label")).toBe("A semana está começando. Prévia de Ir para Universidade: leva um tempo.");
-    expect(note()).toBe("leva um tempo");
+    expect(hudFace().getAttribute("aria-label")).toBe("A semana está começando. Prévia de Ir para Universidade: médio.");
+    expect(note()).toBe("médio");
     // o número continua sendo as horas que restam: a prévia não o altera
     expect(hours()).toBe("30 h");
 
@@ -126,7 +127,7 @@ describe("prévia ao passar o mouse, focar ou tocar num destino", () => {
     touch(uni);
     expect(hours()).toBe("30 h");
     expect(sliceHours(hudClock(), "walk")).toBe(2);
-    expect(note()).toBe("leva um tempo");
+    expect(note()).toBe("médio");
     fireEvent.click(screen.getByRole("button", { name: "Ir para Universidade" }));
     expect(hours()).toBe("28 h");
   });
@@ -154,9 +155,9 @@ describe("prévia ao passar o mouse, focar ou tocar numa ação", () => {
     expect(sliceHours(menuClock, "action")).toBe(3);
     expect(sliceHours(menuClock, "walk")).toBe(0);
     expect(sliceHours(menuClock, "left")).toBe(17);
-    expect(menu.querySelector(".pm-hours-note")?.textContent).toBe("leva um tempo");
+    expect(menu.querySelector(".pm-hours-note")?.textContent).toBe("médio");
     expect(sliceHours(hudClock(), "action")).toBe(3);
-    expect(within(menuClock).getByRole("img").getAttribute("aria-label")).toMatch(/^Ainda há bastante tempo nesta semana\. Prévia de .+: leva um tempo\.$/);
+    expect(within(menuClock).getByRole("img").getAttribute("aria-label")).toMatch(/^Ainda há bastante tempo nesta semana\. Prévia de .+: médio\.$/);
 
     await user.unhover(study);
     expect(slice(menuClock, "action")).toBeNull();
@@ -182,7 +183,7 @@ describe("prévia ao passar o mouse, focar ou tocar numa ação", () => {
     const study = within(menu).getByRole("button", { name: /, \$10$/ });
     await user.click(study); // o mouse continua em cima do botão
     expect(hours()).toBe("17 h");
-    expect(hudFace().getAttribute("aria-label")).toMatch(/^Ainda há bastante tempo nesta semana\. Prévia de .+: leva um tempo\.$/);
+    expect(hudFace().getAttribute("aria-label")).toMatch(/^Ainda há bastante tempo nesta semana\. Prévia de .+: médio\.$/);
     expect(hours()).toBe("17 h");
   });
 
@@ -196,7 +197,7 @@ describe("prévia ao passar o mouse, focar ou tocar numa ação", () => {
     expect(sliceHours(menu.querySelector<HTMLElement>(".week-clock")!, "action")).toBe(3);
     const armed = within(menu).getByRole("button", { name: /^Confirmar: .*, \$10$/ });
     expect(armed.getAttribute("data-armed")).toBe("true");
-    expect(armed.textContent).toBe("Confirmar");
+    expect(armed.querySelector("strong")?.textContent).toBe("Confirmar");
 
     touch(armed);
     expect(hours()).toBe("17 h");
@@ -248,7 +249,7 @@ describe("sem tempo: a ação segue tocável e a recusa diz que não dá mais te
     const clock = menu.querySelector<HTMLElement>(".week-clock")!;
     expect(clock.getAttribute("data-fit")).toBeNull();
     expect(sliceHours(clock, "action")).toBe(2); // só vai até o fim da barra
-    expect(menu.querySelector(".pm-hours-note")?.textContent).toBe("leva um tempo");
+    expect(menu.querySelector(".pm-hours-note")?.textContent).toBe("médio");
     expect(within(clock).getByRole("img").getAttribute("aria-label")).not.toMatch(/cabe|falta|\d/);
   });
 
@@ -297,7 +298,7 @@ describe("sem tempo: a ação segue tocável e a recusa diz que não dá mais te
     const list = screen.getByRole("dialog", { name: "Destinos" });
     await user.hover(list.querySelector<HTMLElement>('button[data-place="universidade"]')!);
     expect(hudClock().getAttribute("data-fit")).toBeNull();
-    expect(note()).toBe("leva um tempo");
+    expect(note()).toBe("médio");
     await user.hover(list.querySelector<HTMLElement>('button[data-place="padaria"]')!);
     expect(sliceHours(hudClock(), "walk")).toBe(1);
   });
@@ -385,7 +386,7 @@ describe("relógio da doca sozinho", () => {
     render(<HudDock state={state} preview={preview} endWeek={null} />);
     expect(sliceHours(hudClock(), "walk")).toBe(2);
     expect(sliceHours(hudClock(), "action")).toBe(3);
-    expect(note()).toBe("leva um tempo · caminhada + ação");
+    expect(note()).toBe("longo · caminhada + ação");
   });
 });
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
@@ -9,11 +9,12 @@ import type { GameState, PlayerState } from "../rules";
 import { hudScoreOf } from "../viewkit/scoreHud";
 import { TownHud } from "../views/town/TownHud";
 import { fresh, patch, withChosenRoles } from "./helpers";
-import { acceptPass, chooseFirstEvent, endWeek } from "./ui";
+import { acceptPass, endWeek } from "./ui";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -103,39 +104,66 @@ describe("HUD na partida (snapshot)", () => {
   }
 });
 
-describe("aviso fica até o jogador fechar", () => {
-  async function withNotice() {
-    const user = userEvent.setup();
-    const game = newGame(3);
-    render(<App search="" seed={3} initialState={game} animate={false} />);
-    await chooseFirstEvent(user);
-    const toast = document.querySelector<HTMLElement>(".town-toast")!;
-    expect(toast).toBeTruthy();
-    expect(toast.textContent).not.toBe("");
-    return { user, toast };
+describe("aviso informativo", () => {
+  function openNotice() {
+    const game = patch(fresh(1), { pendingEvent: "bonus_surpresa" });
+    render(<App search="" seed={1} initialState={{ ...game, news: null }} animate={false} />);
+    return screen.getByRole("dialog", { name: /O que vai ser/ });
   }
 
-  it("não some sozinho e fecha pelo botão “Fechar”", async () => {
-    const { user, toast } = await withNotice();
-    const text = toast.querySelector('[role="status"]')!.textContent;
-    await act(() => new Promise((resolve) => setTimeout(resolve, 2600)));
-    expect(document.querySelector(".town-toast")?.querySelector('[role="status"]')?.textContent).toBe(text);
-    await user.click(within(toast).getByRole("button", { name: "Fechar aviso" }));
+  function choose(dialog: HTMLElement) {
+    fireEvent.click(within(dialog).getByRole("button", { name: /Guardar/ }));
+    return document.querySelector<HTMLElement>(".town-toast")!;
+  }
+
+  it("some após 4 s e usa uma região live sem tirar o foco", async () => {
+    const dialog = openNotice();
+    const status = document.querySelector('.proto > div > [role="status"][aria-atomic="true"]');
+    expect(status?.textContent).toBe("");
+    vi.useFakeTimers();
+    act(() => vi.advanceTimersByTime(8000));
+    expect(screen.getByRole("dialog", { name: /O que vai ser/ })).toBe(dialog);
+    expect(document.activeElement).toBe(dialog);
+    choose(dialog);
+
+    const destinations = screen.getByRole("button", { name: "Destinos" });
+    destinations.focus();
+    expect(document.querySelector('.town-toast [role="status"]')).toBe(status);
+    expect(status?.textContent).toMatch(/Guardar/);
+    act(() => vi.advanceTimersByTime(3999));
+    expect(document.querySelector(".town-toast")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1));
+    expect(document.querySelector(".town-toast")).toBeNull();
+    expect(status?.isConnected).toBe(true);
+    expect(status?.textContent).toMatch(/Guardar/);
+    expect(document.activeElement).toBe(destinations);
+  });
+
+  it("continua aberto enquanto o botão Fechar tem foco", () => {
+    vi.useFakeTimers();
+    const toast = choose(openNotice());
+    const close = within(toast).getByRole("button", { name: "Fechar aviso" });
+    act(() => close.focus());
+    act(() => vi.advanceTimersByTime(8000));
+    expect(document.activeElement).toBe(close);
+    fireEvent.click(close);
     expect(document.querySelector(".town-toast")).toBeNull();
   });
 
-  it("fecha com Esc", async () => {
-    const { user } = await withNotice();
-    await user.keyboard("{Escape}");
+  it("fecha com Esc", () => {
+    choose(openNotice());
+    fireEvent.keyDown(window, { key: "Escape" });
     expect(document.querySelector(".town-toast")).toBeNull();
   });
 
-  it("caminhar não apaga o aviso aberto", async () => {
-    const { user, toast } = await withNotice();
+  it("caminhar não apaga o aviso aberto", () => {
+    vi.useFakeTimers();
+    const toast = choose(openNotice());
     const text = toast.textContent;
-    await user.click(await screen.findByRole("button", { name: /^Cobertura, (?:[^,]+, )?caminhar/ }));
-    // o menu do lugar abre ao chegar; fechado, o aviso de antes continua lá
-    await user.keyboard("{Escape}");
+    fireEvent.click(screen.getByRole("button", { name: "Destinos" }));
+    const list = screen.getByRole("dialog", { name: "Destinos" });
+    fireEvent.click(within(list).getByRole("button", { name: /^Cobertura/ }));
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Cobertura" }), { key: "Escape" });
     expect(document.querySelector(".town-toast")?.textContent).toBe(text);
   });
 });

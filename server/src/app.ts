@@ -12,6 +12,7 @@ import { createGoogleClient } from "./google.js";
 import { LiveHub } from "./live/hub.js";
 import type { HubHooks } from "./live/hub.js";
 import { liveRoutes } from "./live/routes.js";
+import { RoomStore } from "./live/store.js";
 import type { GoogleClient } from "./google.js";
 import { createMailer } from "./mailer.js";
 import type { Mailer } from "./mailer.js";
@@ -56,11 +57,10 @@ export async function buildApp(options: BuildOptions): Promise<{ app: FastifyIns
   });
   app.removeContentTypeParser("text/plain");
   await app.register(cookie);
-  // Online ao vivo. O fechamento das salas (1012, o cliente reconecta; a persistência das partidas ainda não existe, então a partida se perde) vem antes do
-  // `preClose` do plugin, que derrubaria os sockets sem código. O plugin precisa vir antes das rotas; o `maxPayload`
-  // fecha (1009) mensagens grandes.
-  const hub = config.live.enabled ? new LiveHub(config.live, config.sessionSecret, app.log, options.live) : null;
+  // Fecha as salas com 1012 antes que o plugin feche os sockets.
+  const hub = config.live.enabled ? new LiveHub(config.live, config.sessionSecret, app.log, options.live, new RoomStore(db, app.log)) : null;
   if (hub) {
+    await hub.restore();
     app.addHook("preClose", async () => hub.close());
     await app.register(websocket, { options: { maxPayload: config.live.maxPayload } });
   }

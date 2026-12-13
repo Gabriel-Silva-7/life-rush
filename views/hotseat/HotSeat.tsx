@@ -75,7 +75,6 @@ export function SetupScreen({ seats, seed = 0, refusal, save, slots, onChange, o
   const [confirming, setConfirming] = useState(false);
   const startButton = useRef<HTMLButtonElement>(null);
   const resumeButton = useRef<HTMLButtonElement>(null);
-  const wasConfirming = useRef(false);
   // Só uma nova partida SOLO grava (e portanto substitui). Substituir uma partida em andamento (ou um save que esta
   // versão não abre, talvez útil em outra) pede confirmação; o hot-seat nunca grava, então nunca pede.
   const humans = seats.filter((seat) => seat.kind === "human").length;
@@ -83,7 +82,7 @@ export function SetupScreen({ seats, seed = 0, refusal, save, slots, onChange, o
   const replaces = humans === 1 && (blocked !== null || (save?.kind === "ok" && !save.info.ended));
   // Ao abrir: com uma partida em andamento, o foco vai para “Continuar partida” (a ação principal); sem nada a continuar
   // (partida concluída ou salvamento que não abre), vai para começar uma nova partida. O foco não volta a ser tomado
-  // depois: editar os lugares não o move.
+  // depois: editar os lugares não o move. Ao fechar o aviso de substituição, o foco volta ao botão que o abriu.
   const resumable = save?.kind === "ok" && !save.info.ended;
   useEffect(() => {
     if (resumable) resumeButton.current?.focus();
@@ -94,10 +93,6 @@ export function SetupScreen({ seats, seed = 0, refusal, save, slots, onChange, o
     if (replaces) setConfirming(true);
     else onStart();
   }
-  useEffect(() => {
-    if (wasConfirming.current && !confirming) startButton.current?.focus();
-    wasConfirming.current = confirming;
-  }, [confirming]);
   function setKind(slot: number, kind: "human" | "bot") {
     const current = seats[slot];
     if (current.kind === kind) return;
@@ -118,7 +113,6 @@ export function SetupScreen({ seats, seed = 0, refusal, save, slots, onChange, o
       <form
         className="place-menu hs-card"
         aria-labelledby="hs-setup-title"
-        inert={confirming}
         onSubmit={(event) => {
           event.preventDefault();
           submit();
@@ -275,6 +269,22 @@ export function PassScreen({ to, reason, onAccept }: PassScreenProps) {
         footer={<button type="button" className="pm-back hs-accept" onClick={onAccept}>Sou eu</button>}
       >
         <Portrait id={to.portraitId} size="g" className="hs-portrait" />
+      </Modal>
+    </Frame>
+  );
+}
+
+export function AdoptionScreen({ notice, onContinue }: { notice: string; onContinue: () => void }) {
+  return (
+    <Frame screen="adoption">
+      <Modal
+        id="adoption"
+        kicker="Fim da vez"
+        title="Adoção concluída"
+        focusButton
+        footer={<button type="button" className="pm-back" onClick={onContinue}>Continuar</button>}
+      >
+        <p>{notice}</p>
       </Modal>
     </Frame>
   );

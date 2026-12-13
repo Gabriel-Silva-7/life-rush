@@ -3,6 +3,8 @@
 import { closedPlace, lastSaleWeek, prankById, prankCounter, prankInsurance, prankLimits, prankText, protectedPlaces } from "../rules";
 import type { GameView, PlayerView, PrankHit, PrankId, PrankNotice, PrankRejection, PrankShop, PrankShopEffect } from "../rules";
 
+import { takesTime } from "./time";
+
 type NameOf = (index: number) => string;
 type PlaceName = (placeId: string) => string;
 
@@ -80,7 +82,7 @@ export function priceParts(shop: PrankShop, effect: PrankShopEffect, behind: boo
 /** Regras da Banca em poucas linhas (aparecem no balcão). */
 export function counterRules(): readonly string[] {
   return [
-    `Cada compra leva um tempo, custa o preço e dá Estresse +${prankCounter.buyerStress} para quem manda (a consciência pesa).`,
+    `Cada compra gasta tempo (${takesTime(prankCounter.hours)}), custa o preço e dá Estresse +${prankCounter.buyerStress} para quem manda (a consciência pesa).`,
     "O efeito vale na próxima semana do alvo, do começo ao fim. O alvo fica sabendo quem mandou.",
     `Uma por semana para cada um, sem repetir o alvo em semanas seguidas. O preço sobe $${prankLimits.escalation} a cada pegadinha sua e dobra contra quem está atrás de você.`,
   ];

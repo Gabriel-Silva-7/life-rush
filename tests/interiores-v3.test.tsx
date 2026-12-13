@@ -10,7 +10,8 @@ import type { GameState, PetId, PetState, PlayerState } from "../rules";
 import { missingDense } from "../viewkit/art";
 import { fittedRect, petIconArt, petPose, petRect, petScene, sceneAlt } from "../viewkit/petArt";
 import { townArt } from "../views/town/ArtPicture";
-import { artFor, PlaceMenu } from "../views/town/PlaceMenu";
+import { artFor } from "../views/town/ArtPicture";
+import { PlaceMenu } from "../views/town/PlaceMenu";
 import { at, fresh } from "./helpers";
 
 afterEach(cleanup);
@@ -32,10 +33,10 @@ const SCENES: Record<string, string> = {
 
 // A tabela de posições da arte: casa (x, y), cobertura (x, y) e escala.
 const TABLE: Record<PetId, { home: [number, number]; cobertura: [number, number]; scale: number; feliz: string; triste: string }> = {
-  gato: { home: [0.41, 0.78], cobertura: [0.37, 0.84], scale: 0.112, feliz: "Gato rajado ergue a cauda.", triste: "Gato rajado abaixa as orelhas e enrola a cauda." },
-  cachorro: { home: [0.45, 0.81], cobertura: [0.36, 0.86], scale: 0.125, feliz: "Cachorro caramelo olha para cima, de boca aberta.", triste: "Cachorro caramelo baixa o focinho e as orelhas." },
-  calopsita: { home: [0.35, 0.76], cobertura: [0.36, 0.8], scale: 0.07, feliz: "Calopsita cinza de face amarela levanta a crista.", triste: "Calopsita inclina a cabeça, com a crista para trás." },
-  tartaruga: { home: [0.39, 0.84], cobertura: [0.32, 0.83], scale: 0.075, feliz: "Tartaruga estica o pescoço para cima.", triste: "Tartaruga recolhe a cabeça sob o casco." },
+  gato: { home: [0.41, 0.78], cobertura: [0.41, 0.885], scale: 0.112, feliz: "Gato rajado ergue a cauda.", triste: "Gato rajado abaixa as orelhas e enrola a cauda." },
+  cachorro: { home: [0.45, 0.81], cobertura: [0.4, 0.89], scale: 0.125, feliz: "Cachorro caramelo olha para cima, de boca aberta.", triste: "Cachorro caramelo baixa o focinho e as orelhas." },
+  calopsita: { home: [0.35, 0.76], cobertura: [0.42, 0.87], scale: 0.07, feliz: "Calopsita cinza de face amarela levanta a crista.", triste: "Calopsita inclina a cabeça, com a crista para trás." },
+  tartaruga: { home: [0.39, 0.84], cobertura: [0.41, 0.885], scale: 0.075, feliz: "Tartaruga estica o pescoço para cima.", triste: "Tartaruga recolhe a cabeça sob o casco." },
 };
 
 const pet = (fields: Partial<PetState> = {}): PetState => ({ id: null, mood: 0, boughtWeek: 0, cared: false, footWalked: false, points: 0, gone: [], ...fields });
@@ -185,8 +186,8 @@ describe("pet na moradia: na tela", () => {
     expect(overlay.dataset.art).toBe("pets/pet-tartaruga--triste");
     const scene = layout(dialog, box(0, 0, 832, 468), box(0, 0, 832, 468), { width: 832, height: 468 });
     const size = 0.075 * 832;
-    expect(parseFloat(overlay.style.left)).toBeCloseTo(0.32 * 832 - size / 2);
-    expect(parseFloat(overlay.style.top)).toBeCloseTo(0.83 * 468 - size);
+    expect(parseFloat(overlay.style.left)).toBeCloseTo(0.41 * 832 - size / 2);
+    expect(parseFloat(overlay.style.top)).toBeCloseTo(0.885 * 468 - size);
     expect(scene.getAttribute("alt")).toMatch(/ Tartaruga recolhe a cabeça sob o casco\.$/);
   });
 
@@ -200,15 +201,17 @@ describe("pet na moradia: na tela", () => {
 });
 
 describe("ícones dos pets", () => {
-  it("o balcão de adoção mostra o ícone de cada pet, com o nome como texto alternativo", () => {
+  it("o balcão de adoção mostra o ícone de cada pet em um botão com o nome e o preço", () => {
     const dialog = menu(game("shopping"));
     for (const id of petIds) {
       const card = dialog.querySelector<HTMLElement>(`.pm-offer[data-action="buy_pet_${id}"]`)!;
-      const icon = card.querySelector<HTMLImageElement>(".pm-pet-icon img")!;
+      const icon = card.querySelector<HTMLImageElement>(".pm-action-icon img")!;
       const set = townArt.get(petIconArt(id))!;
       expect(icon.getAttribute("src")).toBe(set.x1.webp);
       expect(icon.getAttribute("srcset")).toBe(`${set.x1.webp} 1x, ${set.x2!.webp} 2x`);
-      expect(icon.getAttribute("alt")).toBe(petById(id)!.label);
+      const pet = petById(id)!;
+      expect(within(card).getByRole("button", { name: `${pet.label}, $${pet.price}` })).toBeTruthy();
+      expect(icon.getAttribute("alt")).toBe("");
     }
   });
 });

@@ -31,7 +31,7 @@ describe("rede de segurança nos menus", () => {
 
   it("Mercado: “Bico na feira” aparece e, depois de feito, fica indisponível até a semana seguinte", () => {
     const free = menu(view("mercado"));
-    expect(within(free).getByRole("button", { name: /^Bico na feira, paga \$15/ }).getAttribute("aria-disabled")).not.toBe("true");
+    expect(within(free).getByRole("button", { name: /^Bico na feira, \+\$15/ }).getAttribute("aria-disabled")).not.toBe("true");
     cleanup();
     const used = menu(view("mercado", { gigsThisWeek: 1 }));
     expect(within(used).getByRole("button", { name: /^Bico na feira/ }).getAttribute("aria-disabled")).toBe("true");

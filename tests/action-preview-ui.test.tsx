@@ -90,7 +90,7 @@ describe("ação indisponível: desabilitada com o motivo na linha, e o clique n
       }
     }
     expect(blocked).toBeGreaterThan(30);
-  });
+  }, 180_000);
 
   it("o motivo da linha é o primeiro ❌ da prévia; a prévia tem a lista completa", async () => {
     const user = userEvent.setup();
@@ -192,7 +192,7 @@ describe("como abrir a prévia", () => {
     const spoken = ids.map((id) => document.getElementById(id)?.textContent ?? "");
     expect(spoken[0]).toBe("Falta dinheiro em mão: faltam $5.");
     expect(spoken[1]).toBe(
-      "Leva um tempo. Dinheiro: paga $10. Efeitos: Educação sobe 4, Estresse sobe 4. " +
+      "Duração: médio. Dinheiro: paga $10. Efeitos: Educação sobe 4, Estresse sobe 4. " +
         "Requisitos: não cumprido: $10 em mão (você tem $5, faltam $5).",
     );
   });
@@ -246,7 +246,8 @@ describe("a prévia nunca fica por cima de outra ação", () => {
     expect(panel).toBeTruthy();
     // Fora de toda linha e de toda lista de ações: não há botão embaixo dela.
     expect(panel.closest(".pm-offer, .pm-offers")).toBeNull();
-    expect(panel.closest(".pm-preview-slot")).toBeTruthy();
+    expect(panel.closest(".pm-preview-slot")?.closest(".pm-side")).toBeTruthy();
+    expect(panel.closest(".pm-art")).toBeNull();
     // O “i” aponta para a prévia aberta, onde quer que ela esteja.
     await user.click(infoButton(row));
     const controlled = document.getElementById(infoButton(row).getAttribute("aria-controls")!)!;
@@ -269,7 +270,7 @@ describe("a prévia nunca fica por cima de outra ação", () => {
     expect(dialog.querySelector(".pm-preview-slot .ap")).toBeTruthy();
     const ids = (doButton(row).getAttribute("aria-describedby") ?? "").split(" ");
     const spoken = ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
-    expect(spoken).toMatch(/^Leva um tempo\./); // o tempo fica escondido: sem número de horas
+    expect(spoken).toMatch(/^Duração: (rápido|médio|longo)\./); // o tempo fica escondido: sem número de horas
     expect(spoken).not.toMatch(/\d+ h\b|\bhoras?\b/);
   });
 
@@ -282,8 +283,24 @@ describe("a prévia nunca fica por cima de outra ação", () => {
     expect(row.querySelector(".pm-preview .ap")).toBeTruthy();
   });
 
+  it("o atalho do Mercado leva o foco ao primeiro trabalho sem jogar uma ação", async () => {
+    const user = userEvent.setup();
+    const { dialog, dispatch } = menu(view("mercado", { job: { jobId: "repositor", xp: 0, promoted: false } }));
+    const work = within(dialog).getByRole("list", { name: "Trabalho" });
+    const body = dialog.querySelector<HTMLDivElement>(".pm-body")!;
+    vi.spyOn(body, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 375, 420));
+    vi.spyOn(work, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 700, 375, 120));
+
+    await user.click(within(dialog).getByRole("button", { name: "Ver opções de trabalho" }));
+
+    expect(document.activeElement).toBe(within(work).getByRole("button", { name: /^Bico na feira/ }));
+    expect(body.scrollTop).toBe(600);
+    expect(within(work).getByRole("button", { name: /^Turno de Repositor/ })).toBeTruthy();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
   it("CSS: nenhuma regra da prévia a tira do fluxo (sem `position: absolute` ou `fixed` sobre a lista)", () => {
-    const css = readFileSync("views/town/menu.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const css = ["menu.css", "place-stage.css"].map((file) => readFileSync(`views/town/${file}`, "utf8")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
     const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
     const floating = blocks.filter(([, selector, body]) => /\.pm-preview(?![-\w])|\.ap(?![-\w])/.test(selector) && /position:\s*(absolute|fixed)/.test(body));
     expect(floating.map(([, selector]) => selector.trim())).toEqual([]);

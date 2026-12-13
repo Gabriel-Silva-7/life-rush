@@ -1,0 +1,12 @@
+{
+  "work": ["Bati o ponto e fiz meu turno.", "Terminei meu expediente."],
+  "study": ["Abri os cadernos e fui estudar.", "Deu pra adiantar os estudos."],
+  "rest": ["Tirei um respiro no meio da correria.", "Fiz uma pausa pra respirar."],
+  "eat": ["Deu pra fazer uma refeição.", "Comi e já posso seguir."],
+  "leisure": ["Separei um tempo pra me divertir.", "Deu pra curtir um pouco."],
+  "health": ["Passei pra cuidar da saúde.", "Separei um tempo pra me cuidar."],
+  "bank": ["Resolvi uma coisa no banco.", "Passei no banco pra acertar as contas."],
+  "action": ["Feito: {ação}.", "Já risquei da lista: {ação}."],
+  "travel": ["Dei uma passada por aqui.", "Terminei o trajeto aqui."],
+  "end": ["Por hoje é isso!", "Fechei a minha semana."]
+}

@@ -15,8 +15,9 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-function setup(options: { search?: string; env?: Env; state?: ReturnType<typeof fresh> } = {}) {
+function setup(options: { search?: string; env?: Env; state?: ReturnType<typeof fresh>; defaultOn?: boolean } = {}) {
   const env = options.env ?? makeEnv();
+  if (!options.env && !options.defaultOn) env.storage.setItem(SOUND_STORAGE_KEY, "off");
   const engine = createSoundEngine(env.deps);
   const view = (
     <SoundProvider engine={engine}>
@@ -47,16 +48,23 @@ describe("botão Som", () => {
     }
   });
 
-  it("cidade: um único botão, no canto de cima em tela larga e no menu ☰ no telefone", () => {
+  it("cidade: um único botão, no canto de cima em tela larga e no Menu do telefone", async () => {
     const original = window.matchMedia;
     try {
       for (const wide of [true, false]) {
         window.matchMedia = ((query: string) => ({ matches: wide, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
-        const { unmount } = setup({ search: "?view=cidade" });
+        const { user, unmount } = setup({ search: "?view=cidade" });
+        if (!wide) {
+          expect(document.querySelector("#hud-menu-panel")?.hasAttribute("inert")).toBe(true);
+          await user.click(screen.getByRole("button", { name: "Menu" }));
+        }
         const buttons = screen.getAllByRole("button", { name: /^Som/ });
         expect(buttons).toHaveLength(1);
         expect(Boolean(buttons[0].closest(".town-corner"))).toBe(wide);
-        expect(Boolean(buttons[0].closest(".hud-menu-panel"))).toBe(!wide);
+        expect(Boolean(buttons[0].closest("#hud-menu-panel"))).toBe(!wide);
+        expect(buttons[0].closest("[inert]")).toBeNull();
+        await user.click(buttons[0]);
+        expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
         unmount();
       }
     } finally {
@@ -64,9 +72,13 @@ describe("botão Som", () => {
     }
   });
 
-  it("primeira visita: silêncio; clicar guarda a preferência, e um clique sintético não libera nem cria o áudio", async () => {
-    const { env, user, toggle, oscillators } = setup();
+  it("primeira visita: ligado; alternar guarda a preferência e cliques sintéticos não liberam áudio", async () => {
+    const { env, user, toggle, oscillators } = setup({ defaultOn: true });
+    expect(toggle().getAttribute("aria-pressed")).toBe("true");
     expect(env.created()).toBe(0);
+    await user.click(toggle());
+    expect(toggle().getAttribute("aria-pressed")).toBe("false");
+    expect(env.storage.getItem(SOUND_STORAGE_KEY)).toBe("off");
     await user.click(toggle());
     expect(toggle().getAttribute("aria-pressed")).toBe("true");
     expect(env.storage.getItem(SOUND_STORAGE_KEY)).toBe("on");
@@ -167,7 +179,9 @@ describe("botão Som", () => {
   });
 
   it("contexto que falha ao criar: botão passa a indisponível sem derrubar a partida", async () => {
-    const { env, engine, user, toggle } = setup({ env: makeEnv({ context: () => { throw new Error("NotAllowedError"); } }) });
+    const envStub = makeEnv({ context: () => { throw new Error("NotAllowedError"); } });
+    envStub.storage.setItem(SOUND_STORAGE_KEY, "off");
+    const { env, engine, user, toggle } = setup({ env: envStub });
     engine.noteGesture();
     await user.click(toggle());
     expect((toggle() as HTMLButtonElement).disabled).toBe(true);

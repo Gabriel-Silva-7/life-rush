@@ -1,0 +1,43 @@
+.first-week-guide {
+  position: absolute;
+  z-index: 5;
+  top: 72px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(320px, calc(100% - 24px));
+  padding: 8px 10px;
+  border: 2px solid #392e29;
+  border-radius: 12px;
+  background: #fff4e0;
+  box-shadow: 0 4px 0 #392e29;
+  color: #392e29;
+  font: 750 14px/1.3 var(--font-body, system-ui, sans-serif);
+}
+
+.first-week-guide p {
+  flex: 1;
+  margin: 0;
+}
+
+.proto .first-week-guide button {
+  min-height: 44px;
+  padding: 0 10px;
+  border-color: #392e29;
+  background: #ffd990;
+  color: #392e29;
+}
+
+.proto:has(.town-trip) .first-week-guide {
+  visibility: hidden;
+}
+
+@media (max-width: 640px) {
+  .first-week-guide {
+    top: calc(var(--town-hud-bottom, 70px) + 52px);
+    right: 12px;
+    left: 52px;
+    width: auto;
+  }
+}

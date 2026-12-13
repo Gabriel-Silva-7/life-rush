@@ -32,6 +32,7 @@ const states = {
 
 function setup(initial: GameState) {
   const env = makeEnv();
+  env.storage.setItem(SOUND_STORAGE_KEY, "off");
   const engine = createSoundEngine(env.deps);
   const utils = render(
     <SoundProvider engine={engine}>

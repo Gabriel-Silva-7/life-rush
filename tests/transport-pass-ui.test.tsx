@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
+import { mapButton, renderTown } from "./town-ui";
 import { places, viewFor } from "../rules";
 import type { GameView, PlayerState } from "../rules";
 import { at, fresh } from "./helpers";
@@ -24,9 +25,8 @@ const hud = (label: RegExp) => screen.getByLabelText(label).textContent;
 const hours = () => weekLeft();
 const money = () => hud(/^Mão:/);
 const week = () => document.querySelector(".town-status .proto-stats dd")?.textContent;
-const mapButton = (label: string) => screen.findByRole("button", { name: new RegExp(`^${label}, (?:[^,]+, )?(caminhar|local atual)`) }, { timeout: 10_000 });
 const chooser = () => screen.queryByRole("group", { name: /^Como ir para/ });
-const open = () => render(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
+const open = () => renderTown(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
 const place = (id: string) => places.find((p) => p.id === id)!;
 
 function game(placeId: string, patch: Partial<PlayerState> = {}): GameView {
@@ -38,10 +38,11 @@ describe("passe de ônibus na interface", () => {
   it("o card do Terminal mostra preço, duração, equivalência em viagens e o estado", () => {
     const view = render(<PlaceMenu state={game("terminal")} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
     const buy = screen.getByRole("button", { name: "Passe de ônibus, $48" });
-    expect(buy.textContent).toBe("Comprar");
+    expect(buy.querySelector("strong")?.textContent).toBe("Passe de ônibus");
     expect(buy.getAttribute("aria-disabled")).toBeNull();
     const card = buy.closest("li")!;
     expect(within(card).getByText("$48")).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Prévia: Passe de ônibus" }));
     expect(within(card).getByText("3 semanas, tarifa $0 no ônibus")).toBeTruthy();
     expect(within(card).getByText("equivale a 6 viagens de $8")).toBeTruthy();
     expect(within(card).getByText("só compensa com mais de 2 viagens por semana")).toBeTruthy();
@@ -50,7 +51,7 @@ describe("passe de ônibus na interface", () => {
     // ativo: semanas restantes, botão inativo com o motivo
     const active = render(<PlaceMenu state={game("terminal", { transport: transport(2) })} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
     const on = screen.getByRole("button", { name: /Passe de ônibus.*passe ativo, 2 semanas restantes/ });
-    expect(on.textContent).toBe("Passe ativo");
+    expect(on.querySelector(".pm-action-price")?.textContent).toBe("Passe ativo");
     expect(on.getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText(/Passe ativo: 2 semanas restantes/)).toBeTruthy();
     active.unmount();
@@ -58,8 +59,9 @@ describe("passe de ônibus na interface", () => {
     // última semana: renovável (reinicia, não soma)
     render(<PlaceMenu state={game("terminal", { transport: transport(1) })} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
     const renew = screen.getByRole("button", { name: "Passe de ônibus, $48" });
-    expect(renew.textContent).toBe("Renovar passe");
+    expect(renew.querySelector("strong")?.textContent).toBe("Renovar passe");
     expect(renew.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Prévia: Passe de ônibus" }));
     expect(screen.getByText(/última semana de validade. Renovar reinicia a duração para 3 semanas \(nunca soma\)/)).toBeTruthy();
   });
 
@@ -90,10 +92,10 @@ describe("passe de ônibus na interface", () => {
   });
 
   it("comprar o passe (uma vez), usar duas viagens sem nova cobrança e virar a semana; selecionar, trocar e cancelar não cobram", async () => {
-    const user = userEvent.setup();
-    open();
+    const user = userEvent.setup({ delay: null });
+    await open();
     // ida a pé ao Terminal (3 h) e compra explícita do passe
-    await user.click(await mapButton("Terminal"));
+    await user.click(mapButton("Terminal"));
     await user.click(within(chooser()!).getByRole("button", { name: "Ir para Terminal" }));
     expect(hours()).toBe("28 h");
     const dialog = screen.getByRole("dialog");
@@ -107,7 +109,7 @@ describe("passe de ônibus na interface", () => {
     await user.click(within(dialog).getByRole("button", { name: "Voltar ao mapa" }));
 
     // prévia: selecionar, trocar de modo e cancelar não cobram nada
-    await user.click(await mapButton("Apartamento")); // 3 h a pé
+    await user.click(mapButton("Apartamento")); // 3 h a pé
     const box = chooser()!;
     expect(within(box).getByText("encurta o caminho · Passe ativo, $0")).toBeTruthy();
     await user.click(within(box).getByRole("radio", { name: /Ônibus/ }));
@@ -120,13 +122,13 @@ describe("passe de ônibus na interface", () => {
     expect(hours()).toBe("28 h");
 
     // duas viagens de ônibus com o passe: $0 e −1 h cada
-    await user.click(await mapButton("Apartamento"));
+    await user.click(mapButton("Apartamento"));
     await user.click(within(chooser()!).getByRole("radio", { name: /Ônibus/ }));
     await user.click(screen.getByRole("button", { name: /^Ir para Apartamento, de ônibus, com passe ativo/ }));
     expect(money()).toBe("72");
     expect(hours()).toBe("27 h");
     await user.keyboard("{Escape}");
-    await user.click(await mapButton("Terminal"));
+    await user.click(mapButton("Terminal"));
     await user.click(within(chooser()!).getByRole("radio", { name: /Ônibus/ }));
     await user.click(screen.getByRole("button", { name: /^Ir para Terminal, de ônibus, com passe ativo/ }));
     expect(money()).toBe("72");
@@ -142,8 +144,8 @@ describe("passe de ônibus na interface", () => {
   });
 
   it("toque e teclado: selecionar um destino com passe ativo não cobra; só a confirmação anda", async () => {
-    open();
-    const hit = await mapButton("Terminal");
+    await open();
+    const hit = mapButton("Terminal");
     fireEvent.pointerDown(hit, { pointerType: "touch" });
     fireEvent.click(hit);
     expect(chooser()).toBeTruthy();

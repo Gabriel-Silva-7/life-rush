@@ -1,24 +1,27 @@
+import { useModalFocus } from "../../viewkit/modalFocus";
 import { SEMANA_CHEIA } from "../../viewkit/time";
-import { useEffect, useRef } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import { useState } from "react";
+import type { ReactNode } from "react";
 import balance from "../../content/balance.json";
-import { eventById, optionBlocker, weatherExtra, weekChecklist } from "../../rules";
+import { eventById, headlineById, optionBlocker, weatherExtra, weekChecklist } from "../../rules";
 import type { Action, CatchUp, EventOption, GameView, TurnRecord, WeekSummary } from "../../rules";
 import type { LabelResolver } from "../../viewkit/describe";
 import { changeText, turnHeadline } from "../../viewkit/replay";
-import { optionLabels, optionOdds } from "../../viewkit/describe";
+import { describeEvent, optionLabels, optionOdds } from "../../viewkit/describe";
 import { evictionCardText, rentNoticeLines } from "../../viewkit/hud";
-import type { EndWeekPrompt, Presence, PresenceOf } from "../../viewkit";
-import { cityPressureNote, explainsCityPressure, maintenanceLines, money, objectiveText, resultHeadline, statKeys, statNames, statWithDelta, weatherText, leftoverHoursText, skipLeftoverLabel, weekChecklistText, weekEndQuestion, weekEndWarnings } from "../../viewkit/flow";
+import type { BotReplayPreference, EndWeekPrompt, FlowProps, Presence, PresenceOf } from "../../viewkit";
+import { cityPressureNote, explainsCityPressure, hospitalLine, hungerLine, maintenanceLines, rentLine, money, objectiveText, resultHeadline, statKeys, statNames, statWithDelta, weatherText, leftoverHoursText, skipLeftoverLabel, weekChecklistText, weekEndQuestion, weekEndWarnings } from "../../viewkit/flow";
 import { StatIcon } from "../town/icons";
 import { NewsBackToNormal, NewsCard } from "./Gazeta";
 import { FinalWeekBanner, LastChancePanel } from "./LastWeek";
 import { finalWeekTitle } from "../../viewkit/lastChance";
 import { petWeekLines } from "../../viewkit/pets";
+import { scheduleVibeJamReview } from "../../viewkit/vibeJamReview";
 import { PetCard, PetLeftCard } from "./Pet";
 import { PrankCard, PrankNoticeActions, PrankNoticePanel, prankDue } from "./Prank";
 import { RoleCard, RoleChoicePanel } from "./Role";
-import { ScorePanel } from "./Score";
+import { FinalTieBreakNote, ScorePanel } from "./Score";
+import { WeekCardArt } from "./WeekCard";
 import { BotTag } from "./BotTag";
 import "./flow.css";
 import "./score.css";
@@ -87,7 +90,7 @@ export function ScoreTable({ view, presence }: { view: GameView; presence?: Pres
               {player.kind === "bot" && <BotTag />}
               <PresenceTag presence={presence?.(player.index)} />
               {!view.shared && player.index === view.viewer && <small> (você)</small>}
-              {player.inDebt && <small> · em dívida</small>}
+              {player.inDebt && <small> · dívida em aberto</small>}
             </th>
             {statKeys.map((key) => (
               <td key={key}>{money(key, player[key])}</td>
@@ -100,14 +103,14 @@ export function ScoreTable({ view, presence }: { view: GameView; presence?: Pres
   );
 }
 
-export function EventPanel({ view, dispatch }: { view: GameView; dispatch: (action: Action) => void }) {
+export function EventPanel({ view, dispatch, card = false }: { view: GameView; dispatch: (action: Action) => void; card?: boolean }) {
   const def = view.pendingEvent ? eventById(view.pendingEvent) : undefined;
   if (!def) return null;
   const blocker = (option: EventOption) => optionBlocker(view.player, option);
   return (
     <div className="fl-event" data-event={def.id}>
       <p className="fl-kicker">Semana {view.week} · <WeatherBadge view={view} /></p>
-      <h3 className="fl-title">{def.label}</h3>
+      {!card && <h3 className="fl-title">{def.label}</h3>}
       <p>{def.blurb}</p>
       <ul className="fl-choices" aria-label="Escolhas">
         {def.options.map((option, index) => {
@@ -142,39 +145,59 @@ export function EventPanel({ view, dispatch }: { view: GameView; dispatch: (acti
 export function SummaryPanel({ summary, view, bots }: { summary: WeekSummary; view?: Pick<GameView, "viewer" | "shared"> & Partial<Pick<GameView, "players">>; bots?: readonly number[] }) {
   const viewer = view && !view.shared ? view.viewer : null;
   const botSet = new Set(bots ?? view?.players?.filter((player) => player.kind === "bot").map((player) => player.index) ?? []);
+  const own = summary.players.find((row) => row.player === viewer);
   return (
     <div className="fl-summary" data-week={summary.week}>
-      <p className="fl-kicker">Clima da semana: {weatherText(summary.weather, weatherExtra(summary.weather))}</p>
-      <table className="fl-table" aria-label={`Resumo da semana ${summary.week}`}>
-        <thead>
-          <tr>
-            <th scope="col">Jogador</th>
-            <StatHeads />
-          </tr>
-        </thead>
-        <tbody>
-          {summary.players.map((player) => (
-            <tr key={player.player} data-player={player.player}>
-              <th scope="row">{player.name}{botSet.has(player.player) && <BotTag />}{player.player === viewer && <small> (você)</small>}</th>
-              {statKeys.map((key) => {
-                const cell = statWithDelta(key, player.start[key], player.end[key]);
-                return <td key={key}>{cell.value}{cell.delta && <small className="fl-delta"> ({cell.delta})</small>}</td>;
-              })}
+      <ul className="week-highlights" aria-label="Destaques da semana">
+        {(["money", "education", "health"] as const).map((stat) => {
+          const delta = (row: WeekSummary["players"][number]) => row.end[stat] - row.start[stat];
+          const best = summary.players.reduce((top, row) => delta(row) > delta(top) ? row : top);
+          const row = own ?? best;
+          const cell = statWithDelta(stat, row.start[stat], row.end[stat]);
+          return (
+            <li key={stat} data-highlight={stat}>
+              <StatIcon kind={stat} size={22} />
+              <span>{statNames[stat]}</span>
+              <strong>{cell.delta ? (stat === "money" ? cell.delta.replace(/^(.)/, "$1$$") : cell.delta) : "Sem mudança"}</strong>
+              {!own && cell.delta && <small>{row.name}</small>}
+            </li>
+          );
+        })}
+      </ul>
+      <details className="week-log">
+        <summary>Registro completo</summary>
+        <p className="fl-kicker">Clima da semana: {weatherText(summary.weather, weatherExtra(summary.weather))}</p>
+        <table className="fl-table" aria-label={`Resumo da semana ${summary.week}`}>
+          <thead>
+            <tr>
+              <th scope="col">Jogador</th>
+              <StatHeads />
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <NewsBackToNormal news={summary.news ?? null} week={summary.week} />
-      {explainsCityPressure(summary.week) && <p className="fl-note" data-note="city-pressure">{cityPressureNote()}</p>}
-      {summary.players.map((player) => (
-        <section key={player.player} className="fl-notes" data-player={player.player}>
-          <h4>{player.name}{botSet.has(player.player) && <BotTag />}</h4>
-          <ul>
-            {maintenanceLines(player.maintenance).map((line) => <li key={line}>{line}</li>)}
-            {player.pet && petWeekLines(player.pet).map((line) => <li key={line} data-pet-line={player.pet?.id}>{line}</li>)}
-          </ul>
-        </section>
-      ))}
+          </thead>
+          <tbody>
+            {summary.players.map((player) => (
+              <tr key={player.player} data-player={player.player}>
+                <th scope="row">{player.name}{botSet.has(player.player) && <BotTag />}{player.player === viewer && <small> (você)</small>}</th>
+                {statKeys.map((key) => {
+                  const cell = statWithDelta(key, player.start[key], player.end[key]);
+                  return <td key={key}>{cell.value}{cell.delta && <small className="fl-delta"> ({cell.delta})</small>}</td>;
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <NewsBackToNormal news={summary.news ?? null} week={summary.week} />
+        {explainsCityPressure(summary.week) && <p className="fl-note" data-note="city-pressure">{cityPressureNote()}</p>}
+        {summary.players.map((player) => (
+          <section key={player.player} className="fl-notes" data-player={player.player}>
+            <h4>{player.name}{botSet.has(player.player) && <BotTag />}</h4>
+            <ul>
+              {maintenanceLines(player.maintenance).map((line) => <li key={line}>{line}</li>)}
+              {player.pet && petWeekLines(player.pet).map((line) => <li key={line} data-pet-line={player.pet?.id}>{line}</li>)}
+            </ul>
+          </section>
+        ))}
+      </details>
     </div>
   );
 }
@@ -183,7 +206,7 @@ export function ResultPanel({ view }: { view: GameView }) {
   const result = view.result;
   if (!result) return null;
   return (
-    <div className="fl-result">
+    <div className="fl-result" {...(import.meta.env.VITE_VIBEJAM_GAME_ID ? { ref: scheduleVibeJamReview } : {})}>
       <p className="fl-headline" data-winner={result.winner}>{resultHeadline(view)}</p>
       <ol className="fl-ranking" aria-label="Classificação final">
         {result.ranking.map((row) => (
@@ -196,7 +219,7 @@ export function ResultPanel({ view }: { view: GameView }) {
         ))}
       </ol>
       {view.objective && <ObjectivePanel view={view} />}
-      <p className="fl-small">Empate: objetivo cumprido, mais dinheiro, mais Saúde, quem joga primeiro.</p>
+      <FinalTieBreakNote />
     </div>
   );
 }
@@ -248,50 +271,20 @@ export function EndWeekButton({ view, onClick, disabled = false, className = "",
   );
 }
 
-const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
-/**
- * Diálogo modal no padrão do menu do lugar (aria-modal, foco preso). `onEscape` ausente = não fecha com Esc.
- * `focusButton`: o foco inicial vai para o botão do rodapé (a passagem do hot-seat) e não para o diálogo.
- */
-export function Modal({ id, title, kicker, children, footer, onEscape, focusButton = false, describedBy }: { id: string; title: string; kicker: string; children: ReactNode; footer?: ReactNode; onEscape?: () => void; focusButton?: boolean; describedBy?: string }) {
-  const dialog = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const button = focusButton ? dialog.current?.querySelector<HTMLElement>(".pm-foot button") : null;
-    (button ?? dialog.current)?.focus();
-  }, [id, focusButton]);
-
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === "Escape" && onEscape) {
-      event.stopPropagation();
-      onEscape();
-      return;
-    }
-    if (event.key !== "Tab" || !dialog.current) return;
-    const items = [...dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    if (items.length === 0) return;
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
+export function Modal({ id, title, kicker, children, footer, onEscape, focusButton = false, describedBy, card = false }: { id: string; title: string; kicker: string; children: ReactNode; footer?: ReactNode; onEscape?: () => void; focusButton?: boolean; describedBy?: string; card?: boolean }) {
+  const focus = useModalFocus(id, onEscape, focusButton ? ".pm-foot button" : undefined);
 
   return (
     <div className="place-scrim">
-      <section ref={dialog} className="place-menu fl-dialog" data-dialog={id} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={describedBy} tabIndex={-1} onKeyDown={onKeyDown}>
+      <section {...focus} className="place-menu fl-dialog" data-dialog={id} data-card={card ? "true" : undefined} role="dialog" aria-modal="true" aria-labelledby={card && id === "event" ? `${id}-kicker ${id}-title` : `${id}-title`} aria-describedby={describedBy} tabIndex={-1}>
         <header className="pm-head">
           <div className="pm-title">
-            <p className="pm-kicker">{kicker}</p>
+            <p id={`${id}-kicker`} className="pm-kicker">{kicker}</p>
             <h3 id={`${id}-title`}>{title}</h3>
           </div>
         </header>
         <div className="fl-body">{children}</div>
-        {footer && <footer className="pm-foot">{footer}</footer>}
+        {footer && <footer className="pm-foot" aria-labelledby={`${id}-title`}>{footer}</footer>}
       </section>
     </div>
   );
@@ -357,6 +350,9 @@ export interface CatchUpPrompt {
 }
 
 export interface FlowDialogsProps {
+  readonly cards?: boolean;
+  readonly promotion?: FlowProps["promotion"];
+
   readonly view: GameView;
   readonly dispatch: (action: Action) => void;
   /** Há resumo de semana ainda não visto. */
@@ -370,6 +366,7 @@ export interface FlowDialogsProps {
   /** Últimas vezes dos outros (feed do placar) e o “Ver turno de X”. */
   readonly turns?: readonly TurnRecord[];
   readonly onWatch?: (player: number) => void;
+  readonly botReplay?: BotReplayPreference;
   /** Resumo do que aconteceu desde a última vez de quem está com o aparelho. */
   readonly catchUp?: CatchUpPrompt;
   readonly labelOf?: LabelResolver;
@@ -380,6 +377,7 @@ export interface FlowDialogsProps {
   readonly presence?: PresenceOf;
   /** A semana de quem está com o aparelho encerrou sozinha (semana cheia): o resumo começa pelo aviso. */
   readonly weekFull?: boolean;
+  readonly idle?: ReactNode;
 }
 
 /**
@@ -389,7 +387,37 @@ export interface FlowDialogsProps {
  * encerramento; o placar abre por botão. O jornal vem no mesmo cartão de abertura, antes do evento: é lido antes de
  * qualquer ação e não custa horas.
  */
-export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGame, scoreboardOpen, onCloseScoreboard, endWeek, turns = [], onWatch, catchUp, labelOf, lastChanceDue = false, onAckLastChance, presence, weekFull = false }: FlowDialogsProps) {
+type WeekEffect = { id: string; title: string; line: string };
+
+function maintenanceCards(report: WeekSummary["players"][number]["maintenance"]): WeekEffect[] {
+  return [
+    { id: "hunger", title: "Faltou comer", line: hungerLine(report) },
+    { id: "rent", title: report.rentLate ? "Aluguel atrasado" : "Aluguel cobrado", line: rentLine(report) },
+    { id: "hospital", title: "Internação", line: hospitalLine(report) },
+  ].filter((effect): effect is WeekEffect => effect.line !== null);
+}
+
+function WeekEffectCard({ effect, kicker, onNext }: { effect: WeekEffect; kicker: string; onNext: () => void }) {
+  return (
+    <Modal id={`week-${effect.id}`} kicker={kicker} title={effect.title} card focusButton
+      footer={<button className="pm-back" type="button" onClick={onNext}>Continuar</button>}>
+      <WeekCardArt group="effects" id={effect.id} />
+      <p className="week-card-effect">{effect.line}</p>
+    </Modal>
+  );
+}
+
+export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGame, scoreboardOpen, onCloseScoreboard, endWeek, turns = [], onWatch, botReplay, catchUp, labelOf, lastChanceDue = false, onAckLastChance, presence, weekFull = false, cards = false, promotion, idle = null }: FlowDialogsProps) {
+  const [newsSeen, setNewsSeen] = useState<number | null>(null);
+  const [effectsSeen, setEffectsSeen] = useState<ReadonlySet<string>>(() => new Set());
+  const closingWeek = summaryDue ? view.lastSummary?.week : catchUp?.data.weeks.at(-1)?.week;
+  const ownRow = view.shared ? undefined : summaryDue
+    ? view.lastSummary?.players.find((row) => row.player === view.viewer)
+    : catchUp?.data.weeks.at(-1)?.row;
+  const effectKey = (id: string) => `${view.viewer}:${closingWeek}:${id}`;
+  const effect = cards && ownRow && maintenanceCards(ownRow.maintenance).find(({ id }) => !effectsSeen.has(effectKey(id)));
+  const headline = view.pendingEvent && cards && newsSeen !== view.week ? headlineById(view.news) : undefined;
+  const pending = view.pendingEvent ? eventById(view.pendingEvent) : undefined;
   if (view.phase === "ended") {
     return (
       <Modal id="result" kicker={`Semana ${view.weeks} de ${view.weeks}`} title="Fim de jogo" footer={<button type="button" className="pm-back" onClick={onNewGame}>Novo jogo</button>}>
@@ -399,6 +427,12 @@ export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGam
         </ScorePanel>
       </Modal>
     );
+  }
+  if (cards && promotion) {
+    return <WeekEffectCard effect={{ id: "promotion", title: "Promoção!", line: describeEvent(promotion.event, view, labelOf) }} kicker={`Semana ${view.week} · Trabalho`} onNext={promotion.onClose} />;
+  }
+  if (effect && closingWeek !== undefined) {
+    return <WeekEffectCard key={effectKey(effect.id)} effect={effect} kicker={`Virada da semana ${closingWeek}`} onNext={() => setEffectsSeen((seen) => new Set([...seen, effectKey(effect.id)]))} />;
   }
   if (summaryDue && view.lastSummary) {
     const last = view.lastSummary;
@@ -436,6 +470,23 @@ export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGam
       </Modal>
     );
   }
+  if (headline) {
+    return (
+      <Modal id="week-news" kicker={`Semana ${view.week} · A Gazeta do Corre`} title={headline.headline} card focusButton
+        footer={<button type="button" className="pm-back" onClick={() => setNewsSeen(view.week)}>Continuar</button>}>
+        <WeekCardArt group="news" id={headline.id} />
+        <NewsCard news={view.news} week={view.week} compact />
+      </Modal>
+    );
+  }
+  if (cards && pending) {
+    return (
+      <Modal key={`${view.week}:${pending.id}`} id="event" kicker="O que vai ser?" title={pending.label} card>
+        <WeekCardArt group="choices" id={pending.id} />
+        <EventPanel view={view} dispatch={dispatch} card />
+      </Modal>
+    );
+  }
   if (view.pendingEvent) {
     return (
       <Modal id="event" kicker="Abertura da semana" title="O que vai ser?">
@@ -448,7 +499,8 @@ export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGam
     const close = () => dispatch({ type: "CloseRentNotice", by: view.viewer });
     const card = evictionCardText(view.player);
     return (
-      <Modal id="eviction" kicker={`Semana ${view.week} de ${view.weeks}`} title={card.title} onEscape={close} footer={<button type="button" className="pm-back" onClick={close}>Entendi</button>}>
+      <Modal id="eviction" kicker={`Semana ${view.week} de ${view.weeks}`} title={card.title} card={cards} focusButton={cards} onEscape={close} footer={<button type="button" className="pm-back" onClick={close}>Entendi</button>}>
+        {cards && <WeekCardArt group="effects" id="rent" />}
         <ul className="fl-rent">
           {card.lines.map((line) => <li key={line}>{line}</li>)}
         </ul>
@@ -458,7 +510,8 @@ export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGam
   if (view.canAct && view.player.housing.rentNotice) {
     const close = () => dispatch({ type: "CloseRentNotice", by: view.viewer });
     return (
-      <Modal id="rent" kicker={`Semana ${view.week} de ${view.weeks}`} title="Aluguel vence esta semana" onEscape={close} footer={<button type="button" className="pm-back" onClick={close}>Entendi</button>}>
+      <Modal id="rent" kicker={`Semana ${view.week} de ${view.weeks}`} title="Aluguel vence esta semana" card={cards} focusButton={cards} onEscape={close} footer={<button type="button" className="pm-back" onClick={close}>Entendi</button>}>
+        {cards && <WeekCardArt group="effects" id="rent" />}
         <ul className="fl-rent">
           {rentNoticeLines(view.player).map((line) => <li key={line}>{line}</li>)}
         </ul>
@@ -468,7 +521,8 @@ export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGam
   if (prankDue(view)) {
     const fine = view.player.prank.fineDue;
     return (
-      <Modal id="prank" kicker={`Semana ${view.week} · começo do turno`} title={fine ? "Multa-surpresa!" : "Recado da Banca do Zoeiro"} footer={<PrankNoticeActions view={view} dispatch={dispatch} />} focusButton>
+      <Modal id="prank" kicker={`Semana ${view.week} · começo do turno`} title={fine ? "Multa-surpresa!" : "Recado da Banca do Zoeiro"} footer={<PrankNoticeActions view={view} dispatch={dispatch} />} card={cards} focusButton>
+        {cards && <WeekCardArt group="effects" id="prank" />}
         <PrankNoticePanel view={view} />
       </Modal>
     );
@@ -505,9 +559,15 @@ export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGam
         <PrankCard view={view} />
         <ObjectivePanel view={view} />
         <p className="fl-small"><WeatherBadge view={view} /></p>
+        {botReplay && (
+          <label>
+            <input type="checkbox" checked={botReplay.skip} onChange={(event) => botReplay.onChange(event.currentTarget.checked)} />
+            Pular todos os replays automáticos dos bots
+          </label>
+        )}
         <TurnFeed turns={turns} onWatch={onWatch} labelOf={labelOf} />
       </Modal>
     );
   }
-  return null;
+  return idle;
 }

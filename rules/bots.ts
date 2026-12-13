@@ -680,13 +680,13 @@ export function runBots(state: GameState, auto: readonly number[] = [], profile:
 
 /**
  * Partida inteira automática (simulação): os bots do roteiro jogam como sempre e o jogador 0 joga com o perfil
- * dado (não o humano real). Devolve o estado final.
+ * dado (não o humano real), escolhendo antes o papel oferecido como no automático. Devolve o estado final.
  */
 export function autoplay(state: GameState, humanProfile: string): GameState {
   let current = state;
   for (let guard = 0; guard < 20_000 && current.phase === "playing"; guard++) {
     const isProxy = current.turn === 0;
-    const result = stepBot(current, isProxy ? humanProfile : undefined);
+    const result = isProxy ? stepAuto(current, humanProfile) : stepBot(current);
     current = result.state;
   }
   if (current.phase === "playing") throw new Error("A partida automática não terminou.");

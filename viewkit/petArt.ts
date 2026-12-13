@@ -32,9 +32,11 @@ export interface PetScene {
 }
 
 /** Pose pelo humor que as regras já usam: feliz enquanto o perk está ativo; abaixo disso, triste. */
-export function petPose(pet: PlayerView["pet"]): PetPose {
+export function petPose(pet: Pick<PlayerView["pet"], "id" | "mood">): PetPose {
   return perkActive(pet) ? "feliz" : "triste";
 }
+
+export const petPoseArt = (id: PetId, pose: PetPose): string => `pets/pet-${id}--${pose}`;
 
 /** Nome da arte do ícone do pet (`pets/icone-gato`). */
 export const petIconArt = (id: PetId): string => `pets/icone-${id}`;
@@ -51,7 +53,7 @@ export function petScene(placeId: string, player: PlayerView): PetScene | null {
   const at = def?.at[placeId];
   if (!def || !at) return null;
   const pose = petPose(player.pet);
-  return { id, pose, art: `pets/pet-${id}--${pose}`, spot: { x: at[0], y: at[1], scale: def.scale }, alt: def.alt[pose] };
+  return { id, pose, art: petPoseArt(id, pose), spot: { x: at[0], y: at[1], scale: def.scale }, alt: def.alt[pose] };
 }
 
 /** Texto alternativo da cena com o pet no fim. */

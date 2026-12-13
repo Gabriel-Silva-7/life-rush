@@ -44,6 +44,11 @@ describe("sem VITE_API_URL o jogo é 100% convidado", () => {
 });
 
 describe("com VITE_API_URL", () => {
+  it("trata 200 com conta nula como resposta válida de /auth/me", async () => {
+    const api = createAccountApi("https://api.playliferush.com/api", async () => okJson({ account: null }));
+    await expect(api.me()).resolves.toEqual({ ok: true, data: { account: null } });
+  });
+
   it("chama a base da API com credentials: include e o Bearer só quando é o lugar extra", async () => {
     const fetchSpy = vi.fn<typeof fetch>(async () => okJson({ account: {} }));
     const api = createAccountApi("https://api.playliferush.com/api", fetchSpy);
@@ -59,16 +64,17 @@ describe("com VITE_API_URL", () => {
     expect(calls[2].init.method).toBe("POST");
   });
 
-  it("a URL termina sem barra, o login com Google é uma navegação para a API, e a conta aparece", async () => {
+  it("inicia como convidado com a conta disponível quando /auth/me devolve 200 e conta nula", async () => {
     const fetchSpy = vi.fn(async (url: string | URL | Request) => {
       const path = String(url);
       if (path.endsWith("/auth/providers")) return okJson({ google: true, passwordReset: false, emailVerification: false });
       if (path.endsWith("/xp/config")) return okJson({ provisional: true, achievementXp: 25, achievements: [] });
-      return okJson({ error: "nao_autenticado", message: "Entre na sua conta." }, 401);
+      return okJson({ account: null });
     });
     const accounts = accountsFromEnv("https://api.playliferush.com/", { storage: () => new Store(), fetch: fetchSpy as unknown as typeof fetch })!;
     expect(accounts.googleUrl).toBe("https://api.playliferush.com/api/auth/google/start");
     await accounts.init();
+    expect(accounts.getState()).toMatchObject({ main: null, availability: "available" });
     expect(fetchSpy.mock.calls.map(([url]) => String(url)).sort()).toEqual([
       "https://api.playliferush.com/api/auth/me",
       "https://api.playliferush.com/api/auth/providers",

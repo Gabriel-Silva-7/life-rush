@@ -5,14 +5,15 @@ import userEvent from "@testing-library/user-event";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
-import { defaultSeats, setupSession, soloSeats, startSession } from "../rules";
+import { act, defaultSeats, encodeSave, legalActions, setupSession, soloSeats, startSession } from "../rules";
 import { accountsFromEnv, createAccountController } from "../viewkit/account";
 import { seatsForMode } from "../viewkit/menu";
-import { createSaveStore } from "../viewkit/save";
+import { createSaveStore, SAVE_STORAGE_KEY } from "../viewkit/save";
 import type { SaveStore } from "../viewkit/save";
 import { createSoundEngine, SoundProvider } from "../viewkit/sound";
 import { FakeServer, settle, Store } from "./account-doubles";
 import { makeEnv, MemoryStorage } from "./audio-doubles";
+import legacySave from "./fixtures/saves/v1-meio-da-semana.json";
 
 afterEach(() => {
   cleanup();
@@ -108,11 +109,49 @@ describe("menu inicial", () => {
     expect(document.querySelector("dl")?.textContent).toContain("Semana");
   });
 
+  it("continua um save antigo do meio da partida", async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(legacySave));
+    const user = openMenu({ saves: createSaveStore(() => storage) });
+    expect(screen.getByText(/Semana 3 de 12/)).toBeTruthy();
+    await click(user, "Continuar partida");
+    expect(screen.getByLabelText("Mão: $99")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /Resumo da semana/ })).toBeNull();
+  });
+
+  it("recusa um resumo de pet corrompido ao continuar e permite iniciar outra partida", async () => {
+    let { session } = startSession(setupSession(soloSeats(), 5));
+    for (let moves = 0; moves < 3 && !session.game!.lastSummary; moves++) {
+      const legal = legalActions(session.game!);
+      session = act(session, legal.find((action) => action.type === "EndWeek") ?? legal[0]).session;
+    }
+    expect(session.game!.lastSummary).not.toBeNull();
+    const storage = new MemoryStorage();
+    const save = encodeSave(session, 0)!;
+    storage.setItem(SAVE_STORAGE_KEY, save);
+    const user = openMenu({ saves: createSaveStore(() => storage) });
+
+    const damaged = JSON.parse(save);
+    damaged.session.game.lastSummary.players[0].pet = {
+      id: "gato", moodBefore: 3, mood: 3, cared: true, points: 2, left: false, leaveStress: 0, perk: null,
+    };
+    storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(damaged));
+    await click(user, "Continuar partida");
+    expect(screen.getByText("Esse jogo salvo está danificado e não pode ser continuado.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Continuar partida" })).toBeNull();
+    await click(user, "Começar a partida");
+    await click(user, "Substituir e começar");
+    expect(document.querySelector("dl")?.textContent).toContain("Semana");
+  });
+
   it("“Como jogar” abre “Como se ganha”; Esc fecha e devolve o foco", async () => {
     const user = openMenu();
     await click(user, "Como jogar");
     const dialog = screen.getByRole("dialog", { name: "Como jogar" });
     expect(within(dialog).getByRole("heading", { name: "Como se ganha" })).toBeTruthy();
+    expect(within(dialog).getByText("20 pontos por cumprir seu objetivo secreto.")).toBeTruthy();
+    expect(dialog.textContent).not.toMatch(/miss(?:ão|ões) globa/i);
+    expect(within(dialog).getByText(/Only Patinhas \(na Loja de móveis\)/)).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Como jogar" }));
@@ -121,9 +160,9 @@ describe("menu inicial", () => {
   it("“Som” liga e desliga o som (a mesma preferência do jogo)", async () => {
     const user = openMenu({ sound: true });
     const sound = screen.getByRole("button", { name: "Som" });
-    expect(sound.getAttribute("aria-pressed")).toBe("false");
+    expect(sound.getAttribute("aria-pressed")).toBe("true");
     await user.click(sound);
-    expect(screen.getByRole("button", { name: "Som" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Som" }).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("os lugares de cada modo: bots com nomes sorteados pela semente, mantidos ao trocar de modo", () => {

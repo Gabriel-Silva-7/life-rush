@@ -206,7 +206,7 @@
       "actionId": "buy_car",
       "tags": ["shop"],
       "label": "Carro simples",
-      "blurb": "Hatch usado, sem luxo e sem custo para rodar (sem gastos com combustível nem manutenção). Todas as suas viagens ficam bem mais curtas, de graça.",
+      "blurb": "Hatch usado, sem gastos com combustível nem manutenção. Encurta as viagens longas, de graça; nas curtas, não poupa tempo.",
       "hours": 1,
       "price": 240,
       "effects": {},

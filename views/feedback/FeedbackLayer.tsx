@@ -1,11 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { findOffer, prankById, prankInsurance } from "../../rules";
 import type { GameEvent } from "../../rules";
 import { feedbackFor, feedbackMs, feedbackTiming, MAX_FEEDBACK_MS, staggerFor } from "../../viewkit/feedback";
 import type { Feedback, FeedbackTarget, WalletBefore } from "../../viewkit/feedback";
 import type { SoundEngine } from "../../viewkit/sound";
 import { prefersReducedMotion } from "../../viewkit/walk";
 import { FeedbackGlyphArt } from "./glyphs";
+import { OfferArt } from "../town/OfferArt";
 import "./feedback.css";
 
 // Camada de retorno das ações: o desenho estoura no ponto da ação e os números andam até o contador do HUD que mudou.
@@ -86,18 +88,14 @@ function centerOf(element: Element): Point {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
 
-/** Ao lado direito do contador (movimento reduzido: o número aparece ali, parado). */
-function besideOf(element: Element): Point {
-  const rect = element.getBoundingClientRect();
-  return { x: rect.right + 6, y: rect.top + rect.height / 2 };
-}
-
 /**
  * O contador que o jogador está vendo: o último da página (um diálogo aberto, como o menu do lugar, vem depois do HUD
  * e fica por cima dele, com a sua própria cópia de mão, banco e dívida).
  */
-function visibleTarget(selector: string): Element | null {
-  const all = document.querySelectorAll(selector);
+function visibleTarget(key: FeedbackTarget): Element | null {
+  const local = document.querySelector(`.place-menu [data-feedback-target="${key}"]`);
+  if (local) return local;
+  const all = document.querySelectorAll(TARGETS[key]);
   return all.length > 0 ? all[all.length - 1] : null;
 }
 
@@ -151,8 +149,8 @@ export function useFeedbackHost(sound: SoundEngine): { api: FeedbackApi; layer: 
       const reduced = prefersReducedMotion();
       const made = list.map((feedback): Shot => {
         const landings = feedback.deltas.map((delta) => {
-          const target = visibleTarget(TARGETS[delta.target]);
-          if (target) return { ...(reduced ? besideOf(target) : centerOf(target)), found: true };
+          const target = visibleTarget(delta.target);
+          if (target) return { ...centerOf(target), found: true };
           return { x: origin.x, y: origin.y - RISE_PX, found: false };
         });
         const ms = Math.min(MAX_FEEDBACK_MS, reduced ? feedbackTiming.staticMs : feedbackMs(feedback.deltas.length));
@@ -186,17 +184,33 @@ export function useFeedbackHost(sound: SoundEngine): { api: FeedbackApi; layer: 
 
 function ShotView({ shot }: { shot: Shot }) {
   const { feedback, origin, landings, reduced } = shot;
-  // Movimento reduzido: sem desenho nem voo, só o número parado ao lado do contador. A recusa não mostra nada.
+  const trigger = feedback.trigger;
+  const item = (feedback.kind === "buy" || feedback.kind === "move") && trigger.type === "ActionDone"
+    ? findOffer(trigger.placeId, trigger.actionId, trigger.jobId)
+    : undefined;
+  const clusterX = Math.min(window.innerWidth - 80, Math.max(80, origin.x));
+  const laneGap = window.innerWidth > 760 ? 36 : 29;
+  const clusterY = Math.max(16 + (feedback.deltas.length - 1) * laneGap, origin.y - 42);
+  const itemStyle = { left: clusterX, top: origin.y, ["--burst" as string]: `${feedbackTiming.burstMs}ms` };
+  const product = item ?? (trigger.type === "InsuranceBought" ? prankInsurance
+    : trigger.type === "PrankSent" ? prankById(trigger.effect) : undefined);
+  const arrival = product && (
+    <span className="fx-item" style={itemStyle}>
+      {item ? <OfferArt offer={item} size={45} /> : <FeedbackGlyphArt glyph="bag" />}
+      <strong>{product.label}</strong>
+    </span>
+  );
   if (reduced) {
     return (
       <div className="fx-shot" data-kind={feedback.kind} data-reduced="true">
+        {arrival}
         {feedback.deltas.map((delta, index) => (
           <span
             key={delta.target}
             className="fx-delta is-static"
             data-target={delta.target}
             data-tone={delta.tone}
-            style={{ left: landings[index].x, top: landings[index].y }}
+            style={{ left: clusterX, top: clusterY - index * laneGap }}
           >
             {delta.text}
           </span>
@@ -207,7 +221,8 @@ function ShotView({ shot }: { shot: Shot }) {
   const glyphStyle = { left: origin.x, top: origin.y, ["--burst" as string]: `${feedbackTiming.burstMs}ms` } as CSSProperties;
   return (
     <div className="fx-shot" data-kind={feedback.kind} data-ms={shot.ms}>
-      {feedback.glyph !== "shake" && (
+      {arrival}
+      {!product && feedback.glyph !== "shake" && (
         <span className="fx-glyph" data-glyph={feedback.glyph} style={glyphStyle}>
           <FeedbackGlyphArt glyph={feedback.glyph} text={feedback.text} />
         </span>
@@ -220,6 +235,8 @@ function ShotView({ shot }: { shot: Shot }) {
           ["--dx" as string]: `${land.x - origin.x}px`,
           ["--dy" as string]: `${land.y - origin.y}px`,
           ["--fly" as string]: `${feedbackTiming.flyMs}ms`,
+          ["--lift-x" as string]: `${clusterX - origin.x}px`,
+          ["--lift-y" as string]: `${clusterY - origin.y - index * laneGap}px`,
           ["--delay" as string]: `${index * staggerFor(feedback.deltas.length)}ms`,
         } as CSSProperties;
         return (

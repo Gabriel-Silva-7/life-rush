@@ -11,7 +11,7 @@ import type { GameState } from "../rules";
 import { App } from "../src/App";
 import { chanceLines, finalWeekBanner } from "../viewkit/lastChance";
 import { endWeek, fresh } from "./helpers";
-import { closeRentNotice, endWeek as endWeekUi } from "./ui";
+import { closeRentNotice, endWeek as endWeekUi, findEventDialog, passWeekEffects } from "./ui";
 
 afterEach(cleanup);
 vi.setConfig({ testTimeout: 60_000 });
@@ -27,6 +27,7 @@ const lastChanceDialog = () => screen.queryByRole("dialog", { name: "Última cha
 
 /** Retomar uma partida mostra antes o resumo da semana anterior ainda não visto: fecha-o. */
 async function skipSummary(user: ReturnType<typeof userEvent.setup>, week: number) {
+  await passWeekEffects(user);
   const summary = await screen.findByRole("dialog", { name: `Resumo da semana ${week}` });
   expect(lastChanceDialog()).toBeNull();
   await user.click(within(summary).getByRole("button", { name: "Continuar" }));
@@ -88,7 +89,7 @@ describe("aviso “ÚLTIMA SEMANA!” e tela “Última chance”", () => {
     const dialog = await screen.findByRole("dialog", { name: "Última chance" });
     expect(screen.queryByRole("dialog", { name: /O que vai ser/ })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
-    expect(await screen.findByRole("dialog", { name: /O que vai ser/ })).toBeTruthy();
+    expect(await findEventDialog(user)).toBeTruthy();
   });
 
   it("na semana 12 o placar do botão Placar também mostra a “Última chance”", async () => {
@@ -109,7 +110,8 @@ describe("aviso “ÚLTIMA SEMANA!” e tela “Última chance”", () => {
     render(<App search="" seed={1} initialState={soloAt(balance.weeks - 1)} animate={false} />);
     await skipSummary(user, balance.weeks - 2);
     await endWeekUi(user);
-    const summary = await screen.findByRole("dialog", { name: `Resumo da semana ${balance.weeks - 1}` });
+    await passWeekEffects(user);
+  const summary = await screen.findByRole("dialog", { name: `Resumo da semana ${balance.weeks - 1}` });
     expect(lastChanceDialog()).toBeNull();
     await user.click(within(summary).getByRole("button", { name: "Continuar" }));
     expect(await screen.findByRole("dialog", { name: "Última chance" })).toBeTruthy();

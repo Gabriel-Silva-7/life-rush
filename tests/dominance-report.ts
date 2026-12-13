@@ -1,8 +1,8 @@
 // Harness de dominância: partidas só de bots (4 lugares) e relatório em Markdown. Só para medir; não faz parte do jogo.
 // Tudo aqui é determinístico: a mesma semente, o mesmo número de partidas e o mesmo limite geram o mesmo texto.
 import balance from "../content/balance.json";
-import { moneyOf, rankPlayers, scoreCategories } from "../rules";
-import type { BotOptions, GameState, PrankHit, PrankLoss, ScoreBreakdown, ScoreCategoryId, StepResult } from "../rules";
+import { moneyOf, objectiveDefs, rankPlayers, scoreCategories } from "../rules";
+import type { BotOptions, GameState, ObjectiveId, PlayerState, PrankHit, PrankLoss, RoleId, ScoreBreakdown, ScoreCategoryId, StepResult } from "../rules";
 import { drawBelow, nextRandom } from "../rules/rng";
 import { AVAILABLE, UNAVAILABLE, chooseFor } from "./bot-strategies";
 import type { AvailableStrategy } from "./bot-strategies";
@@ -10,6 +10,7 @@ import { freeRoles } from "./role-assign";
 import { PlaytestTracker } from "./playtest-report";
 import type { PlaytestSeat } from "./playtest-report";
 import { simulate } from "./sim";
+import type { TravelStats } from "./sim";
 
 /** Limiares dos alertas automáticos. */
 export const THRESHOLDS = {
@@ -48,6 +49,10 @@ export interface PlayerRecord {
   readonly rank: number;
   readonly breakdown: ScoreBreakdown;
   readonly objectiveDone: boolean;
+  /** O objetivo secreto e o valor final do atributo dele (Dinheiro em $: mão + banco − dívida). */
+  readonly objective: { readonly id: ObjectiveId; readonly value: number };
+  readonly finalDebt: number;
+  readonly role: RoleId | null;
   readonly hospital: boolean;
   readonly burnout: boolean;
   readonly stuck: readonly StuckEpisode[];
@@ -59,6 +64,8 @@ export interface PlayerRecord {
   readonly playtest: PlaytestSeat;
   /** Respostas aos eventos da semana, na ordem: o evento, a opção e, numa opção com sorteio, se deu certo. */
   readonly choices: readonly EventPick[];
+  /** Viagens e compras de transporte e moradia na partida. */
+  readonly travel: TravelStats;
 }
 
 export interface EventPick {
@@ -127,6 +134,13 @@ export class StuckTracker {
   }
 }
 
+/** O objetivo secreto do jogador e o valor final do atributo que ele mede. */
+function objectiveOf(player: PlayerState): PlayerRecord["objective"] {
+  const { id } = player.objective;
+  const attribute = objectiveDefs[id].attribute;
+  return { id, value: attribute === "money" ? moneyOf(player) : player[attribute] };
+}
+
 /** Ordem do turno da semana do estado (sem o campo, a ordem dos lugares). */
 function orderOf(state: GameState): readonly number[] {
   const order = (state as { readonly order?: readonly number[] }).order;
@@ -185,6 +199,9 @@ export function playGame(
       rank: row.rank,
       breakdown: row.breakdown,
       objectiveDone: row.objectiveDone,
+      objective: objectiveOf(stats.final.players[row.player]),
+      finalDebt: stats.final.players[row.player].debt,
+      role: stats.final.players[row.player].role.id,
       hospital: stats.final.players[row.player].hospitalCount > 0,
       burnout: burnout[row.player],
       stuck: episodes[row.player],
@@ -198,6 +215,7 @@ export function playGame(
       })(),
       playtest: measured[row.player],
       choices: choices[row.player],
+      travel: stats.travel[row.player],
     }))
     .sort((a, b) => a.seat - b.seat);
   return { seed, players, winnerSeat: stats.winner, margin: ranking[0].score - ranking[1].score, leaderWeek6, finalOrder, finalStandings, news };

@@ -10,6 +10,7 @@ import { placeLabel } from "../../viewkit/describe";
 import type { LabelResolver } from "../../viewkit/describe";
 import { replayTiming, stepDurations, stepText, travelKind, turnLines } from "../../viewkit/replay";
 import type { ReplayTiming } from "../../viewkit/replay";
+import { useReplaySpeed } from "../../viewkit/replayPreferences";
 import { bankOpText } from "../../viewkit/venues";
 import type { WalkAnim } from "../../viewkit/walk";
 import { Modal } from "../flow/Flow";
@@ -39,6 +40,7 @@ export interface ReplayProps {
   /** Título curto do que está sendo visto (“Vez dos outros”, “Última vez”). */
   readonly kicker: string;
   readonly onDone: () => void;
+  readonly onSkipAll?: () => void;
   readonly timing?: ReplayTiming;
 }
 
@@ -54,10 +56,10 @@ function placeBefore(turn: TurnRecord, index: number): string {
 
 const kindLabel = (turn: TurnRecord) => (turn.kind === "bot" ? "bot" : "humano");
 
-export function Replay({ turns, Stage, stageView, reduced, labelOf, kicker, onDone, timing = replayTiming }: ReplayProps) {
+export function Replay({ turns, Stage, stageView, reduced, labelOf, kicker, onDone, onSkipAll, timing = replayTiming }: ReplayProps) {
   // Sem mapa ou com movimento reduzido: direto para a lista de todas as vezes.
   if (reduced || !Stage) return <ReplayList turns={turns} labelOf={labelOf} kicker={kicker} onDone={onDone} />;
-  return <ReplayWatch turns={turns} Stage={Stage} stageView={stageView} labelOf={labelOf} kicker={kicker} onDone={onDone} timing={timing} />;
+  return <ReplayWatch turns={turns} Stage={Stage} stageView={stageView} labelOf={labelOf} kicker={kicker} onDone={onDone} onSkipAll={onSkipAll} timing={timing} />;
 }
 
 /** Lista do que cada um fez (movimento reduzido, sem mapa). Uma tela só, um botão. */
@@ -84,10 +86,10 @@ function TurnList({ turn, labelOf, heading }: { turn: TurnRecord; labelOf?: Labe
   );
 }
 
-function ReplayWatch({ turns, Stage, stageView, labelOf, kicker, onDone, timing }: Omit<ReplayProps, "reduced" | "Stage" | "timing"> & { Stage: ComponentType<StageProps>; timing: ReplayTiming }) {
+function ReplayWatch({ turns, Stage, stageView, labelOf, kicker, onDone, onSkipAll, timing }: Omit<ReplayProps, "reduced" | "Stage" | "timing"> & { Stage: ComponentType<StageProps>; timing: ReplayTiming }) {
   const [index, setIndex] = useState(0);
   const [stepIndex, setStepIndex] = useState(0);
-  const [speed, setSpeed] = useState(timing.speeds[0] ?? 1);
+  const [speed, setSpeed] = useReplaySpeed(timing.speeds);
   const [summary, setSummary] = useState(false);
   const [walk, setWalk] = useState<WalkAnim | null>(null);
   const speedRef = useRef(speed);
@@ -181,7 +183,7 @@ function ReplayWatch({ turns, Stage, stageView, labelOf, kicker, onDone, timing 
           onEscape={next}
           footer={
             <>
-              {remaining > 0 && <button type="button" className="rp-skip-all" onClick={onDone}>Pular todos</button>}
+              {remaining > 0 && <button type="button" className="rp-skip-all" onClick={onSkipAll ?? onDone}>Pular todos</button>}
               <button type="button" className="pm-back rp-done" onClick={next}>{remaining > 0 ? `Próximo: ${turns[index + 1].name}` : "Continuar"}</button>
             </>
           }
@@ -293,7 +295,7 @@ export interface LiveReplayProps {
  * da partida). Quem fica mais de N passos atrás assiste em 2x até alcançar; "Pular" vai direto ao que já chegou.
  */
 export function LiveReplay({ turns, step: stepIndex, behind, Stage, stageView, labelOf, waiting, portraitOf, kicker, onAdvance, onSkip, children, timing = replayTiming }: LiveReplayProps) {
-  const [chosen, setChosen] = useState(timing.speeds[0] ?? 1);
+  const [chosen, setChosen] = useReplaySpeed(timing.speeds);
   const [walk, setWalk] = useState<WalkAnim | null>(null);
   const walkId = useRef(0);
   const card = useRef<HTMLElement>(null);

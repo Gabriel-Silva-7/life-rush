@@ -3,7 +3,7 @@
 import { perkActive, petBuy, petBuyNotice, petById, petMoodMax, petPerkMinMood, petPoints, petPointsMax, petText, weeklyPetPoints } from "../rules";
 import type { Offer, PetDef, PetId, PetState, PetWeekReport, PlayerState } from "../rules";
 
-/** Nome do balcão de pets dentro do Shopping. */
+/** Nome do balcão de pets dentro da Loja de móveis. */
 export const petCounter = petBuy.counter;
 
 /** Aviso da compra (os números que valem hoje). */
@@ -73,7 +73,7 @@ export function petCard(player: Pick<PlayerState, "pet">, week: number): PetCard
       title: "Sem pet",
       mood: null,
       lines: [
-        open ? `Adote um no ${petCounter}, no Shopping, até a semana ${petBuy.lastWeek}. ${buyNotice()}` : `As adoções do ${petCounter} acabaram na semana ${petBuy.lastWeek}.`,
+        open ? `Adote um no ${petCounter}, na Loja de móveis, até a semana ${petBuy.lastWeek}. ${buyNotice()}` : `As adoções do ${petCounter} acabaram na semana ${petBuy.lastWeek}.`,
         ...(gone ? [gone] : []),
         total,
       ],

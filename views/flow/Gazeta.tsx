@@ -29,13 +29,15 @@ function Masthead({ edition }: { edition: string }) {
 }
 
 /** Cartão da manchete no começo da semana: nome do jornal, manchete, texto curto e o que muda para todos. */
-export function NewsCard({ news, week }: { news: string | null; week: number }) {
+export function NewsCard({ news, week, compact = false }: { news: string | null; week: number; compact?: boolean }) {
   const headline = headlineById(news);
   if (!headline) return null;
   return (
-    <article className="gz-card" data-news={headline.id} aria-labelledby={`gz-title-${headline.id}`}>
-      <Masthead edition={`Edição da semana ${week} · leitura grátis`} />
-      <h4 id={`gz-title-${headline.id}`} className="gz-headline">{headline.headline}</h4>
+    <article className="gz-card" data-news={headline.id} aria-label={compact ? headline.headline : undefined} aria-labelledby={compact ? undefined : `gz-title-${headline.id}`}>
+      {!compact && <>
+        <Masthead edition={`Edição da semana ${week} · leitura grátis`} />
+        <h4 id={`gz-title-${headline.id}`} className="gz-headline">{headline.headline}</h4>
+      </>}
       <p className="gz-text">{headline.text}</p>
       <p className="gz-effect"><strong>Vale para todos:</strong> {effectTextOf(headline)}</p>
     </article>

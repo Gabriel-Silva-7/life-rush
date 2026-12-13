@@ -281,9 +281,9 @@ export function createSoundEngine(deps: SoundDeps): SoundEngine {
 
 function readPreference(deps: SoundDeps): boolean {
   try {
-    return deps.storage()?.getItem(SOUND_STORAGE_KEY) === "on";
+    return deps.storage()?.getItem(SOUND_STORAGE_KEY) !== "off";
   } catch {
-    return false;
+    return true;
   }
 }
 

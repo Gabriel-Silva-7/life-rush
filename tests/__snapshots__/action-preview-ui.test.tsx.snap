@@ -21,30 +21,91 @@ exports[`componente ActionPreview (snapshot) > ação com requisito em falta (�
       class="week-clock"
       data-preview="action"
     >
-      <span
-        aria-label="A semana está começando. Prévia de Estudar: leva um tempo (caminhada e ação)."
-        class="wc-bar"
+      <svg
+        aria-label="A semana está começando. Prévia de Estudar: longo (caminhada e ação)."
+        focusable="false"
         role="img"
+        viewBox="0 0 100 100"
       >
-        <span
+        <defs>
+          <pattern
+            height="12"
+            id="_r_0_-blocked"
+            patternTransform="rotate(45)"
+            patternUnits="userSpaceOnUse"
+            width="12"
+          >
+            <rect
+              fill="#8a7a66"
+              height="12"
+              width="12"
+            />
+            <path
+              d="M0 0V12"
+              stroke="#5f5040"
+              stroke-width="8"
+            />
+          </pattern>
+          <pattern
+            height="12"
+            id="_r_0_-walk"
+            patternTransform="rotate(45)"
+            patternUnits="userSpaceOnUse"
+            width="12"
+          >
+            <rect
+              fill="#f6c84c"
+              height="12"
+              width="12"
+            />
+            <path
+              d="M0 0V12"
+              stroke="#c98a1c"
+              stroke-width="8"
+            />
+          </pattern>
+        </defs>
+        <circle
+          class="wc-rim"
+          cx="50"
+          cy="50"
+          r="47"
+        />
+        <path
           class="wc-slice"
+          d="M50 50L50 9A41 41 0 0 1 66.68 12.54Z"
           data-hours="2"
           data-slice="walk"
-          style="width: 6.666666666666667%;"
+          fill="url(#_r_0_-walk)"
         />
-        <span
+        <path
           class="wc-slice"
+          d="M50 50L66.68 12.54A41 41 0 0 1 85.51 29.5Z"
           data-hours="3"
           data-slice="action"
-          style="width: 10%;"
         />
-        <span
+        <path
           class="wc-slice"
+          d="M50 50L85.51 29.5A41 41 0 1 1 50 9Z"
           data-hours="25"
           data-slice="left"
-          style="width: 83.33333333333334%;"
         />
-      </span>
+        <path
+          class="wc-marks"
+          d="M50 12v6M88 50h-6M50 88v-6M12 50h6"
+        />
+        <path
+          class="wc-hand"
+          d="M50 56V24"
+          transform="rotate(0 50 50)"
+        />
+        <circle
+          class="wc-pin"
+          cx="50"
+          cy="50"
+          r="4"
+        />
+      </svg>
     </span>
     <dl
       class="ap-numbers"
@@ -56,7 +117,7 @@ exports[`componente ActionPreview (snapshot) > ação com requisito em falta (�
           Tempo
         </dt>
         <dd>
-          leva um tempo · caminhada + ação
+          longo · caminhada + ação
         </dd>
       </div>
       <div
@@ -152,24 +213,84 @@ exports[`componente ActionPreview (snapshot) > vaga sem exigência, tudo cumprid
       class="week-clock"
       data-preview="action"
     >
-      <span
-        aria-label="A semana está começando. Prévia de Atendente: leva um tempo."
-        class="wc-bar"
+      <svg
+        aria-label="A semana está começando. Prévia de Atendente: rápido."
+        focusable="false"
         role="img"
+        viewBox="0 0 100 100"
       >
-        <span
+        <defs>
+          <pattern
+            height="12"
+            id="_r_1_-blocked"
+            patternTransform="rotate(45)"
+            patternUnits="userSpaceOnUse"
+            width="12"
+          >
+            <rect
+              fill="#8a7a66"
+              height="12"
+              width="12"
+            />
+            <path
+              d="M0 0V12"
+              stroke="#5f5040"
+              stroke-width="8"
+            />
+          </pattern>
+          <pattern
+            height="12"
+            id="_r_1_-walk"
+            patternTransform="rotate(45)"
+            patternUnits="userSpaceOnUse"
+            width="12"
+          >
+            <rect
+              fill="#f6c84c"
+              height="12"
+              width="12"
+            />
+            <path
+              d="M0 0V12"
+              stroke="#c98a1c"
+              stroke-width="8"
+            />
+          </pattern>
+        </defs>
+        <circle
+          class="wc-rim"
+          cx="50"
+          cy="50"
+          r="47"
+        />
+        <path
           class="wc-slice"
+          d="M50 50L50 9A41 41 0 0 1 58.52 9.9Z"
           data-hours="1"
           data-slice="action"
-          style="width: 3.3333333333333335%;"
         />
-        <span
+        <path
           class="wc-slice"
+          d="M50 50L58.52 9.9A41 41 0 1 1 50 9Z"
           data-hours="29"
           data-slice="left"
-          style="width: 96.66666666666667%;"
         />
-      </span>
+        <path
+          class="wc-marks"
+          d="M50 12v6M88 50h-6M50 88v-6M12 50h6"
+        />
+        <path
+          class="wc-hand"
+          d="M50 56V24"
+          transform="rotate(0 50 50)"
+        />
+        <circle
+          class="wc-pin"
+          cx="50"
+          cy="50"
+          r="4"
+        />
+      </svg>
     </span>
     <dl
       class="ap-numbers"
@@ -181,7 +302,7 @@ exports[`componente ActionPreview (snapshot) > vaga sem exigência, tudo cumprid
           Tempo
         </dt>
         <dd>
-          leva um tempo
+          rápido
         </dd>
       </div>
       <div

@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
+import { renderTown } from "./town-ui";
 import { jobs, newGame, seatsOfKinds, viewFor } from "../rules";
 import { jobStatus } from "../viewkit/hud";
 import type { GameState, PlayerState } from "../rules";
@@ -159,12 +160,13 @@ describe("barra de baixo e mapa", () => {
   });
 
   it("cada destino tem um pino da categoria com nome e categoria no rótulo; o nome só aparece no pino ativo", async () => {
-    render(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
-    const mercado = await screen.findByRole("button", { name: /^Mercado, comida, caminhar/ }, { timeout: 10_000 });
+    await renderTown(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
+    const map = within(screen.getByLabelText("Mapa", { selector: "section" }));
+    const mercado = map.getByRole("button", { name: /^Mercado, comida, caminhar/ });
     const pins = [...document.querySelectorAll("[data-pin]")];
     expect(pins).toHaveLength(21);
     for (const name of ["Apartamento, moradia", "Cobertura, moradia", "Lanchonete, comida", "Agência de empregos, trabalho", "Praça, lazer"]) {
-      expect(screen.getByRole("button", { name: new RegExp(`^${name}, `) })).toBeTruthy();
+      expect(map.getByRole("button", { name: new RegExp(`^${name}, `) })).toBeTruthy();
     }
     // lugar atual: anel no pino, sem chip de nome
     expect(document.querySelector('[data-pin="home"]')?.getAttribute("data-current")).toBe("true");

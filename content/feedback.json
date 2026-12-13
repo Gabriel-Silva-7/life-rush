@@ -4,7 +4,7 @@
   "timing": {
     "flyMs": 900,
     "burstMs": 750,
-    "staggerMs": 70,
+    "staggerMs": 35,
     "shakeMs": 320,
     "staticMs": 1100
   },

@@ -4,6 +4,7 @@ import { accountsFromEnv } from "../viewkit/account";
 import { browserLiveDeps, liveFromEnv, searchWithRoom } from "../viewkit/live";
 import { browserSaveStorage, createSaveStore } from "../viewkit/save";
 import { browserSoundDeps, createSoundEngine, SoundProvider } from "../viewkit/sound";
+import { probeAvif } from "../viewkit/preload";
 import { App } from "./App";
 import "./style.css";
 
@@ -14,7 +15,10 @@ function initialSeed(search: string): number {
   return crypto.getRandomValues(new Uint32Array(1))[0];
 }
 
-// Som desligado por padrão; a escolha do jogador fica no navegador (vj26.sound). Nada toca antes de um gesto na aba.
+// Formato da arte solta da cidade (AVIF ou WebP): a sondagem leva milissegundos e termina bem antes do mapa abrir.
+void probeAvif();
+
+// Som ligado por padrão; a escolha do jogador fica no navegador (vj26.sound). Nada toca antes de um gesto na aba.
 const sound = createSoundEngine(browserSoundDeps());
 
 // Salvamento local da partida (uma só, neste aparelho): chave vj26.save, separada da preferência de som.

@@ -12,7 +12,7 @@ import { createSaveStore, SAVE_STORAGE_KEY } from "../viewkit/save";
 import { MemoryStorage } from "./audio-doubles";
 import { withChosenRoles } from "./helpers";
 import { fresh, patch } from "./helpers";
-import { acceptPass, chooseFirstEvent, weekLeft } from "./ui";
+import { acceptPass, chooseFirstEvent, passWeekEffects, weekLeft } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -39,6 +39,7 @@ async function rest(user: UserEvent) {
 
 /** Dispensa o resumo da semana e responde o evento da semana seguinte (partida solo). */
 async function nextWeek(user: UserEvent) {
+  await passWeekEffects(user);
   await user.click(await screen.findByRole("button", { name: "Continuar" }));
   await chooseFirstEvent(user);
 }
@@ -132,6 +133,7 @@ describe("pergunta das horas sobrando (solo)", () => {
     expect(skipBox()).toBeNull();
     expect(within(dialog).getByText(/Você comeu 0 de/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Encerrar mesmo assim" }));
+    await passWeekEffects(user);
     expect(await screen.findByRole("dialog", { name: /Resumo da semana 2/ })).toBeTruthy();
   });
 

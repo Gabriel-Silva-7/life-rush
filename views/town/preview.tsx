@@ -50,9 +50,12 @@ export function useHoursTarget(source: string, target: HoursTarget | null, api?:
  */
 export function useTouchArm() {
   const [armed, setArmed] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const pointer = useRef("mouse");
   return {
     armed,
+    info,
+    setInfo,
     onPointerDown: (event: PointerEvent) => {
       pointer.current = event.pointerType || "mouse";
     },

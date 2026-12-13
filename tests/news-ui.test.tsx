@@ -8,7 +8,7 @@ import { effectTextOf, headlineById, newGame, viewFor } from "../rules";
 import { TownHud } from "../views/town/TownHud";
 import { SummaryPanel } from "../views/flow/Flow";
 import { at, endWeek as closeWeek, fresh } from "./helpers";
-import { chooseFirstEvent, chooseFirstRole, endWeek, weekLeft } from "./ui";
+import { chooseFirstEvent, chooseFirstRole, endWeek, findEventDialog, weekLeft } from "./ui";
 
 afterEach(cleanup);
 vi.setConfig({ testTimeout: 60_000 });
@@ -20,25 +20,28 @@ const seedWithNews = (() => {
 })();
 
 describe("A Gazeta do Corre na interface", () => {
-  it("o cartão do jornal abre a semana, junto do evento, antes de qualquer ação e sem gastar horas", async () => {
+  it("a manchete vira primeiro e dá lugar à escolha pessoal sem gastar tempo", async () => {
     const user = userEvent.setup();
     const news = newGame(seedWithNews).news!;
     const headline = headlineById(news)!;
     render(<App search="" seed={seedWithNews} animate={false} />);
     // no começo da partida a escolha do papel vem antes; o jornal abre a semana logo depois, ainda antes de qualquer ação
     await chooseFirstRole(user);
-    const dialog = await screen.findByRole("dialog", { name: /O que vai ser/ });
+    const dialog = await screen.findByRole("dialog", { name: headline.headline });
     const card = within(dialog).getByRole("article", { name: headline.headline });
-    expect(card.textContent).toContain("A Gazeta do Corre");
+    expect(dialog.textContent).toContain("A Gazeta do Corre");
     expect(card.textContent).toContain(headline.text);
     expect(card.textContent).toContain(effectTextOf(headline));
-    // o cartão vem antes das escolhas do evento
-    const choices = dialog.querySelector(".fl-choices")!;
-    expect(card.compareDocumentPosition(choices) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(dialog.querySelector(".week-card-art picture")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Escolhas" })).toBeNull();
     expect(weekLeft()).toBe("30 h");
     // o selo do HUD acompanha a semana
     expect(document.querySelector(`.ts-news [data-news="${news}"]`)).not.toBeNull();
 
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Continuar" }));
+    await user.keyboard("{Enter}");
+    expect(await findEventDialog(user)).not.toBe(dialog);
+    expect(weekLeft()).toBe("30 h");
     await chooseFirstEvent(user);
     expect(screen.queryByRole("article", { name: headline.headline })).toBeNull();
     expect(document.querySelector(`.ts-news [data-news="${news}"]`)).not.toBeNull();
@@ -46,6 +49,7 @@ describe("A Gazeta do Corre na interface", () => {
     // fim da semana: o resumo avisa que voltou ao normal
     await endWeek(user);
     const summary = await screen.findByRole("dialog", { name: /Resumo da semana 1/ });
+    await user.click(within(summary).getByText("Registro completo"));
     const normal = within(summary).getByLabelText(/voltou ao normal/);
     expect(normal.textContent).toContain(headline.headline);
     expect(normal.textContent).toContain("Voltou ao normal");

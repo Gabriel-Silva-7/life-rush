@@ -1,10 +1,10 @@
-import { lazy, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import balance from "../content/balance.json";
 import { previewWeekEnd } from "../rules";
 import type { Action, CatchUp, GameEvent, GameView, TurnRecord } from "../rules";
 import { SEMANA_CHEIA } from "../viewkit/time";
 import { destinationsFor, selectView } from "../viewkit";
-import type { PresenceOf } from "../viewkit";
+import type { BotReplayPreference, PresenceOf } from "../viewkit";
 import type { SaveWrite } from "../viewkit/save";
 import { useSound } from "../viewkit/sound";
 import { REDUCED_MOTION_MS, walkDurationFor } from "../viewkit/routes";
@@ -18,17 +18,12 @@ import { SlotsDialog } from "../views/save/Saves";
 import type { SlotsPanelProps } from "../views/save/Saves";
 import { Prototype } from "./Prototype";
 import type { StageComponent } from "./Prototype";
+import { stages } from "./screens";
+
+export { stages };
 
 // A partida de um jogador na tela: a vista escolhida, o HUD e os diálogos do fluxo, tudo sobre a projeção `view`. Serve
 // à partida local (solo e hot-seat, com a sessão no App) e à online (com a `view` que o servidor manda).
-
-// A cidade aprovada é a vista padrão (URL sem ?view). As outras só entram no bundle quando escolhidas:
-// ?view=a, ?view=c; ?view=null (ou nome desconhecido) abre a vista de lista.
-export const stages = new Map<string, StageComponent>([
-  ["cidade", lazy(() => import("../views/town/TownView"))],
-  ["a", lazy(() => import("../views/a/AView"))],
-  ["c", lazy(() => import("../views/c/CView"))],
-]);
 
 /** Fator da duração da caminhada quando o bônus da cama luxuosa se aplica (só animação, não muda horas). */
 export const FAST_WALK_FACTOR = 0.6;
@@ -78,6 +73,7 @@ export interface PlayProps {
   /** Últimas vezes dos outros (versão pública), para o placar. */
   readonly turns: readonly TurnRecord[];
   readonly onWatch: (player: number) => void;
+  readonly botReplay?: BotReplayPreference;
   /** Resumo do que mudou desde a última vez deste jogador (hot-seat). */
   readonly catchUp?: { readonly data: CatchUp; readonly onClose: () => void };
   /** Pergunta das horas sobrando ao encerrar a semana (preferência deste jogador). */
@@ -96,13 +92,14 @@ export interface PlayProps {
 }
 
 /** A partida de quem está com o aparelho: a vista escolhida, o HUD e os diálogos do fluxo, tudo sobre `view`. */
-export function Play({ view, humans, events, animate, location, outfit, seenWeek, saveWarning, saves, onAct, onAckSummary, onNewGame, onLocation, onOutfit, turns, onWatch, catchUp, leftover, score, arrived, ownTurn = false, presence }: PlayProps) {
+export function Play({ view, humans, events, animate, location, outfit, seenWeek, saveWarning, saves, onAct, onAckSummary, onNewGame, onLocation, onOutfit, turns, onWatch, botReplay, catchUp, leftover, score, arrived, ownTurn = false, presence }: PlayProps) {
   const [scoreboardOpen, setScoreboardOpen] = useState(false);
   const [walk, setWalk] = useState<WalkAnim | null>(null);
   const walkRef = useRef<WalkAnim | null>(null);
   const walkId = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [notice, setNotice] = useState("");
+  const [promotion, setPromotion] = useState<Extract<GameEvent, { type: "ActionDone" }> | null>(null);
   // Menu do lugar (só estado de interface): abre sozinho ao chegar e pode ser fechado/reaberto no local atual.
   const [menuOpen, setMenuOpen] = useState(false);
   // Destino selecionado no mapa ou na lista, aguardando a confirmação. Só estado de tela: selecionar e trocar o modo
@@ -114,7 +111,6 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
   // jogador (a `Play` é dele) e só estado de tela: as regras não o conhecem, e os bots jogam por dentro de `onAct`, sem
   // passar por aqui. `hours`: esta abertura do aviso pergunta das horas sobrando.
   const [confirmingEnd, setConfirmingEnd] = useState<{ readonly hours: boolean } | null>(null);
-  const endButton = useRef<HTMLElement | null>(null);
 
   const params = new URLSearchParams(location);
   const viewName = params.get("view") ?? "cidade";
@@ -142,6 +138,8 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
   useEffect(() => () => clearTimeout(timer.current), []);
 
   function endWalk() {
+    if (!walkRef.current) return;
+    clearTimeout(timer.current);
     walkRef.current = null;
     setWalk(null);
     // A caminhada que encerrou a semana (semana cheia) deixa o aviso e não abre o menu.
@@ -157,7 +155,6 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
     if (action.type === "EndWeek" && !walkRef.current && view.canAct) {
       const hours = leftover.ask && view.hours > 0;
       if (hours || previewWeekEnd(view.player).pending) {
-        endButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setConfirmingEnd({ hours });
         if (hours) leftover.onAsked();
         return;
@@ -189,6 +186,8 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
     // A semana deste jogador encerrou sozinha (semana cheia): o aviso fica na tela até a próxima jogada.
     const full = events.some((event) => event.type === "TurnEnded" && event.auto === true && event.player === view.viewer);
     fullRef.current = full;
+    const promoted = events.find((event) => event.type === "ActionDone" && event.promoted && event.player === view.viewer);
+    if (isTown && !ownTurn && promoted?.type === "ActionDone") setPromotion(promoted);
     setNotice(full ? SEMANA_CHEIA : "");
 
     // Só a caminhada deste jogador anima (os bots jogam depois dele nos mesmos eventos).
@@ -197,16 +196,16 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
       setMenuOpen(false);
       setSelectedId(null);
     }
-    if (walked?.type === "Walked" && animate && Stage) {
+    const reduced = walked ? prefersReducedMotion() : false;
+    if (walked?.type === "Walked" && animate && Stage && (!reduced || isTown)) {
       // Cama luxuosa na cobertura: quando o desconto vale, a caminhada anima mais rápido (as horas vêm das regras).
       // Ônibus e carro também aceleram a animação (só visual; o tempo vem das regras).
       const kind = walkKindOf(walked);
-      const reduced = prefersReducedMotion();
       const modeFactor = walked.mode ? balance.transport.animation[walked.mode as "bus" | "car"] : 1;
       const rawMs = Math.round(walkDurationFor(viewName, walked.from, walked.to, kind) * (walked.fast ? FAST_WALK_FACTOR : 1) * modeFactor);
       // Movimento reduzido: nada desliza. Na cidade o peão salta para o destino (e o veículo e o elevador só aparecem),
-      // por pouco tempo; nas outras vistas, a pé segue como sempre.
-      const durationMs = reduced && (kind !== "foot" || isTown) ? Math.min(rawMs, REDUCED_MOTION_MS) : rawMs;
+      // por pouco tempo. Nas outras vistas, o peão aparece diretamente no destino.
+      const durationMs = reduced ? Math.min(rawMs, REDUCED_MOTION_MS) : rawMs;
       const anim: WalkAnim = {
         id: ++walkId.current,
         from: walked.from,
@@ -236,7 +235,6 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
 
   function stayAndPlan() {
     setConfirmingEnd(null);
-    endButton.current?.focus();
   }
 
   function endWeekAnyway() {
@@ -259,6 +257,7 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
   }
 
   const flow = {
+    promotion: promotion ? { event: promotion, onClose: () => setPromotion(null) } : undefined,
     summaryDue,
     onAckSummary,
     onNewGame,
@@ -281,31 +280,29 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
     onAckLastChance: () => setLastChanceSeen(true),
     turns,
     onWatch,
+    botReplay,
     catchUp,
     score,
     presence,
   };
 
   // Aviso de salvamento (falha ao gravar ou outra aba mais recente): fora das vistas, só enquanto o jogo está na tela.
-  const warning = (
-    <>
-      {saveWarning && <p className="save-warning" role="status" data-notice={saveWarning}>{saveWarnings[saveWarning]}</p>}
-      {saves && savesOpen && (
-        <SlotsDialog
-          week={view.week}
-          weeks={view.weeks}
-          entries={saves.entries}
-          canSave
-          loadReplaces
-          notice={saves.notice}
-          onSave={saves.onSave}
-          onLoad={(slot) => { setSavesOpen(false); saves.onLoad(slot); }}
-          onDelete={saves.onDelete}
-          onDownload={saves.onDownload}
-          onClose={() => setSavesOpen(false)}
-        />
-      )}
-    </>
+  const warning = saveWarning && <p className="save-warning" role="status" data-notice={saveWarning}>{saveWarnings[saveWarning]}</p>;
+  // Jogos salvos: na cidade e nas vistas A e C, dentro da raiz da partida (os estilos dos diálogos valem só lá).
+  const slots = saves && savesOpen && (
+    <SlotsDialog
+      week={view.week}
+      weeks={view.weeks}
+      entries={saves.entries}
+      canSave
+      loadReplaces
+      notice={saves.notice}
+      onSave={saves.onSave}
+      onLoad={(slot) => { setSavesOpen(false); saves.onLoad(slot); }}
+      onDelete={saves.onDelete}
+      onDownload={saves.onDownload}
+      onClose={() => setSavesOpen(false)}
+    />
   );
 
   if (!Stage) {
@@ -313,6 +310,7 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
       <>
         <NullView state={view} events={events} destinations={destinationsFor(view)} dispatch={dispatch} flow={flow} />
         {warning}
+        {slots}
       </>
     );
   }
@@ -340,6 +338,8 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
       menuOpen={isTown && menuOpen}
       onOpenMenu={() => !walkRef.current && setMenuOpen(true)}
       onCloseMenu={() => setMenuOpen(false)}
+      onSkipWalk={endWalk}
+      overlay={slots}
     />
     {warning}
     </>

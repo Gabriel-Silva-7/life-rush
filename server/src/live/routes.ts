@@ -67,10 +67,10 @@ export async function liveRoutes(app: FastifyInstance, ctx: Ctx, hub: LiveHub): 
     if (limited(request, reply, "create", live.createPerHour, 60 * 60_000)) return reply;
     const body = parseNameRequest(request.body);
     if (!body.ok) return refuse(reply, body.error === "bad_message" ? "bad_name" : body.error);
-    const created = hub.create(body.name, request.clientIp);
+    const created = await hub.create(body.name, request.clientIp);
     if (!created.ok) return refuse(reply, created.refusal);
-    setSeatCookie(reply, created.code, created.token);
-    return reply.code(201).send({ code: created.code, room: roomInfo(hub.peek(created.code)!) });
+    setSeatCookie(reply, created.room.code, created.token);
+    return reply.code(201).send({ code: created.room.code, room: roomInfo(created.room) });
   });
 
   app.get<{ Params: CodeParams }>("/api/rooms/:code", async (request, reply) => {
@@ -88,10 +88,10 @@ export async function liveRoutes(app: FastifyInstance, ctx: Ctx, hub: LiveHub): 
     if (hub.memberOf(code, request.cookies[cookie])) return { code, room: roomInfo(hub.peek(code)!) };
     const body = parseNameRequest(request.body);
     if (!body.ok) return refuse(reply, body.error === "bad_message" ? "bad_name" : body.error);
-    const joined = hub.join(code, body.name);
+    const joined = await hub.join(code, body.name);
     if (!joined.ok) return refuse(reply, joined.refusal);
     setSeatCookie(reply, code, joined.token);
-    return { code, room: roomInfo(hub.peek(code)!) };
+    return { code, room: roomInfo(joined.room) };
   });
 
   app.get<{ Params: CodeParams }>(

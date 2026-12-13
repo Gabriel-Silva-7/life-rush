@@ -10,13 +10,21 @@ beforeEach(async () => {
 afterAll(async () => h?.close());
 
 describe("cadastro, login e logout", () => {
+  it("retorna conta nula para um convidado e exige sessão para exportar dados", async () => {
+    const c = new Client(h);
+    const me = await c.get("/api/auth/me");
+    expect(me.status).toBe(200);
+    expect(me.json).toEqual({ account: null });
+    expect((await c.get("/api/account/export")).status).toBe(401);
+  });
+
   it("cadastra, entra, lê a conta e sai", async () => {
     const c = new Client(h);
     const reg = await c.register("Pessoa@Exemplo.com");
     expect(reg.status).toBe(202);
     expect(reg.json.ok).toBe(true);
     // O cadastro não abre sessão: entrar é um passo à parte.
-    expect((await c.get("/api/auth/me")).status).toBe(401);
+    expect(await c.get("/api/auth/me")).toMatchObject({ status: 200, json: { account: null } });
 
     const login = await c.login("pessoa@exemplo.com");
     expect(login.status).toBe(200);
@@ -30,7 +38,7 @@ describe("cadastro, login e logout", () => {
     expect(me.json.account.displayName).toBe("Jogador");
 
     expect((await c.post("/api/auth/logout")).status).toBe(200);
-    expect((await c.get("/api/auth/me")).status).toBe(401);
+    expect(await c.get("/api/auth/me")).toMatchObject({ status: 200, json: { account: null } });
   });
 
   it("o cookie é httpOnly, Secure, SameSite=Lax, path / e dura 30 dias", async () => {
@@ -59,7 +67,7 @@ describe("cadastro, login e logout", () => {
     expect(account.rows[0].password_hash).not.toContain(GOOD_PASSWORD);
   });
 
-  it("a expiração é deslizante: uso renova, vencida recusa", async () => {
+  it("a expiração é deslizante: uso renova e sessão vencida fica como convidada", async () => {
     const c = new Client(h);
     await c.signUp("slide@teste.com");
     // Última renovação há 1 h e vencimento em 1 dia: ao usar, volta a ~30 dias.
@@ -69,9 +77,8 @@ describe("cadastro, login e logout", () => {
     expect(renewed.cookies["__Secure-lr_sid"]).toBeDefined(); // cookie reemitido
     const row = await h.db.query("select extract(epoch from (expires_at - now())) as left from sessions");
     expect(Number(row.rows[0].left)).toBeGreaterThan(29 * 86400);
-    // Vencida: recusada.
     await h.db.query("update sessions set expires_at = now() - interval '1 second'");
-    expect((await c.get("/api/auth/me")).status).toBe(401);
+    expect(await c.get("/api/auth/me")).toMatchObject({ status: 200, json: { account: null } });
   });
 
   it("o login faz rotação: a sessão antiga deixa de valer", async () => {
@@ -83,7 +90,7 @@ describe("cadastro, login e logout", () => {
     expect(second).not.toBe(first);
     const old = new Client(h);
     old.cookies.set("__Secure-lr_sid", first);
-    expect((await old.get("/api/auth/me")).status).toBe(401);
+    expect(await old.get("/api/auth/me")).toMatchObject({ status: 200, json: { account: null } });
     expect((await c.get("/api/auth/me")).status).toBe(200);
   });
 
@@ -96,11 +103,11 @@ describe("cadastro, login e logout", () => {
     const other = new Client(h);
     expect((await other.get("/api/auth/me", { bearer: login.json.token })).status).toBe(200);
     expect((await other.post("/api/auth/logout", {}, { bearer: login.json.token })).status).toBe(200);
-    expect((await other.get("/api/auth/me", { bearer: login.json.token })).status).toBe(401);
+    expect(await other.get("/api/auth/me", { bearer: login.json.token })).toMatchObject({ status: 200, json: { account: null } });
     // Um token de seat não vale como cookie, nem o contrário.
     const mixed = new Client(h);
     mixed.cookies.set("__Secure-lr_sid", login.json.token);
-    expect((await mixed.get("/api/auth/me")).status).toBe(401);
+    expect(await mixed.get("/api/auth/me")).toMatchObject({ status: 200, json: { account: null } });
   });
 });
 

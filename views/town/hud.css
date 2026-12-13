@@ -338,8 +338,8 @@
 .ts-effect[data-effect="hospital"] { background: #dff1f4; }
 .ts-effect[data-effect="debt"] { background: #ffd2c8; }
 
-/* Aviso que fica até o jogador fechar: texto e botão “Fechar” lado a lado. */
-.proto[data-view="cidade"] .town-toast[data-sticky] {
+/* Texto do aviso e botão “Fechar” lado a lado. */
+.proto[data-view="cidade"] .town-toast[data-notice] {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -347,13 +347,13 @@
   pointer-events: auto;
 }
 
-.town-toast[data-sticky] p {
+.town-toast[data-notice] p {
   margin: 0;
 }
 
 .proto .town-toast-close {
   flex: none;
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 10px;
   border: 2px solid var(--ink);
   border-radius: 10px;

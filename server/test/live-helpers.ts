@@ -18,8 +18,8 @@ export interface LiveHarness extends Harness {
   base: string;
 }
 
-export async function startLive(env: Record<string, string> = {}, live?: HubHooks): Promise<LiveHarness> {
-  const h = await startHarness({ ...LIVE_ENV, ...env }, live ? { live } : {});
+export async function startLive(env: Record<string, string> = {}, live?: HubHooks, resetDb = true): Promise<LiveHarness> {
+  const h = await startHarness({ ...LIVE_ENV, ...env }, { live, resetDb });
   await h.app.listen({ host: "127.0.0.1", port: 0 });
   const address = h.app.server.address();
   if (!address || typeof address === "string") throw new Error("sem porta");

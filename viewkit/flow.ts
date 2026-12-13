@@ -1,7 +1,7 @@
 // Texto de apresentação do fluxo da partida (clima, resumo da semana, objetivo, resultado). TS puro, testado.
 // As regras só emitem dados; aqui os dados viram frases.
 import balance from "../content/balance.json";
-import { objectiveDefs } from "../rules";
+import { moneyOf, objectiveDefs, weekChecklist } from "../rules";
 import type { GameView, MaintenanceReport, ObjectiveId, Stats, WeatherId, WeekCheck, WeekEndPreview } from "../rules";
 
 export const weatherNames: Readonly<Record<WeatherId, string>> = { normal: "Dia normal", rain: "Chuva" };
@@ -39,26 +39,44 @@ export function money(key: StatKey, value: number): string {
   return value < 0 ? `−$${Math.abs(value)}` : `$${value}`;
 }
 
+export function hungerLine(m: MaintenanceReport): string | null {
+  return m.mealsMissing > 0
+    ? `Fome: faltaram ${m.mealsMissing} ${m.mealsMissing === 1 ? "refeição" : "refeições"} (Saúde ${signed(m.hungerHealth)}, Estresse ${signed(m.hungerStress)}).`
+    : null;
+}
+
+export function rentLine(m: MaintenanceReport): string | null {
+  if (m.rentLate) {
+    const paid = m.rentPaid > 0 ? `−$${m.rentPaid} do banco e da mão; ` : "";
+    return `Aluguel atrasado: ${paid}o que faltou virou dívida com multa de $${m.rentFine} (dívida +$${m.rentToDebt}).`;
+  }
+  return m.rentPaid > 0 ? `Aluguel pago: −$${m.rentPaid} (sai do banco primeiro, depois da mão).` : null;
+}
+
+export function hospitalLine(m: MaintenanceReport): string | null {
+  return m.hospital ? `Internação: −$${m.hospitalCost}; a próxima semana será mais curta.` : null;
+}
+
 /** O que o fim da semana cobrou de um jogador, na ordem das regras (fome, lazer, estresse, desgaste, juros, aluguel, hospital). */
 export function maintenanceLines(m: MaintenanceReport): string[] {
   const lines: string[] = [];
   if (m.restStress < 0) lines.push(`Descanso do tempo que sobrou: Estresse ${signed(m.restStress)}.`);
-  if (m.mealsMissing > 0) lines.push(`Fome: faltaram ${m.mealsMissing} ${m.mealsMissing === 1 ? "refeição" : "refeições"} (Saúde ${signed(m.hungerHealth)}, Estresse ${signed(m.hungerStress)}).`);
+  const hunger = hungerLine(m);
+  if (hunger) lines.push(hunger);
   if (m.leisureHappiness < 0) lines.push(`Sem lazer: Felicidade ${signed(m.leisureHappiness)}.`);
   if (m.stressHealth < 0 || m.stressHappiness < 0) lines.push(`Estresse alto: Saúde ${signed(m.stressHealth)}, Felicidade ${signed(m.stressHappiness)}.`);
   if (m.burnout) lines.push("Esgotamento: a próxima semana será mais curta.");
   lines.push(`Pressão da cidade: Estresse ${signed(m.cityStress)}.`);
   lines.push(`Desgaste: Saúde ${signed(m.wearHealth)}, Felicidade ${signed(m.wearHappiness)}.`);
   if (m.interest > 0) lines.push(`Juros da dívida: +$${m.interest}.`);
-  if (m.rentLate) {
-    const paid = m.rentPaid > 0 ? `−$${m.rentPaid} do banco e da mão; ` : "";
-    lines.push(`Aluguel atrasado: ${paid}o que faltou virou dívida com multa de $${m.rentFine} (dívida +$${m.rentToDebt}).`);
-  } else if (m.rentPaid > 0) lines.push(`Aluguel pago: −$${m.rentPaid} (sai do banco primeiro, depois da mão).`);
+  const rent = rentLine(m);
+  if (rent) lines.push(rent);
   if (m.evictionNotice) lines.push("Aviso de despejo: quite o aluguel atrasado no banco (ou renegocie a dívida) até o fim da próxima semana.");
   if (m.evicted) lines.push(m.homelessNow ? "Despejo: você ficou sem-teto até quitar o aluguel atrasado." : "Despejo: você voltou para o Quarto; os itens de casa ficam bloqueados até quitar.");
   if (m.homelessHealth < 0) lines.push(`Sem-teto: Saúde ${signed(m.homelessHealth)}.`);
   if (m.interestFrozen) lines.push("Juros congelados pela renegociação.");
-  if (m.hospital) lines.push(`Internação: −$${m.hospitalCost}; a próxima semana será mais curta.`);
+  const hospital = hospitalLine(m);
+  if (hospital) lines.push(hospital);
   // Fim das cargas da semana (depois dos seis passos do contrato): o bônus de sono acaba e o passe envelhece.
   if (m.sleepExpired) lines.push("O bônus de sono acabou com a semana.");
   if (m.passExpired) lines.push("O passe de ônibus venceu: a tarifa volta a valer.");
@@ -142,4 +160,28 @@ export function resultHeadline(view: GameView): string {
   const winner = view.players[result.winner];
   // Tela compartilhada (hot-seat): "você" não é ninguém em particular.
   return !view.shared && result.winner === view.viewer ? "Você venceu!" : `${winner.name} venceu.`;
+}
+
+export function objectiveProgress(view: GameView) {
+  if (view.shared || !view.objective) return null;
+  const { label, attribute, threshold } = objectiveDefs[view.objective.id];
+  const current = attribute === "money" ? moneyOf(view.player) : view.player[attribute];
+  return { label, attribute, current, threshold };
+}
+
+export function nextObjective(view: GameView): string {
+  if (view.roleChoice) return "Escolha seu papel";
+  if (view.pendingEvent) return "Resolva o evento da semana";
+  const checks = weekChecklist(view.player);
+  if (checks.some((check) => check.id === "rent")) return "Pague o aluguel em casa";
+  const meals = checks.find((check) => check.id === "meals");
+  if (meals?.id === "meals") return meals.missing === 1 ? "Faça mais 1 refeição" : `Faça mais ${meals.missing} refeições`;
+  if (checks.some((check) => check.id === "leisure")) return "Reserve um tempo para lazer";
+  const progress = objectiveProgress(view);
+  if (!progress) return "Avance no seu papel e no placar";
+  const { attribute, threshold, current } = progress;
+  const remaining = threshold - current;
+  if (remaining <= 0) return `Mantenha a meta de ${statNames[attribute]}`;
+  if (attribute === "money") return `Poupe mais $${remaining}`;
+  return `Ganhe ${remaining} de ${statNames[attribute]}`;
 }

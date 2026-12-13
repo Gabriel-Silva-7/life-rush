@@ -7,6 +7,7 @@ import { App } from "../src/App";
 import { newGame, roleById, seatsOfKinds } from "../rules";
 import type { RoleId } from "../rules";
 import { fresh, patch } from "./helpers";
+import { chooseFirstEvent, findEventDialog } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -34,7 +35,7 @@ describe("papéis na interface", () => {
 
     const chosen = offer[1];
     await user.click(within(dialog).getByRole("button", { name: `Escolher ${roleById(chosen)!.label}` }));
-    expect(await screen.findByRole("dialog", { name: /O que vai ser/ })).toBeTruthy();
+    expect(await findEventDialog()).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Escolha seu papel" })).toBeNull();
   });
 
@@ -61,7 +62,7 @@ describe("papéis na interface", () => {
 
   it("as opções sociais do evento levam o 🎉", async () => {
     render(<App search="" seed={1} animate={false} initialState={patch(fresh(1), { pendingEvent: "convite_festa", cash: 100 })} />);
-    const dialog = await screen.findByRole("dialog", { name: /O que vai ser/ });
+    const dialog = await findEventDialog();
     const [go, refuse] = dialog.querySelectorAll<HTMLElement>(".fl-choice");
     expect(within(go).getByRole("img", { name: "opção social" }).textContent).toBe("🎉");
     expect(within(refuse).queryByRole("img", { name: "opção social" })).toBeNull();
@@ -77,7 +78,7 @@ describe("papéis na interface", () => {
     expect([...first.querySelectorAll<HTMLElement>(".rl-option")].map((card) => card.dataset.role)).toEqual(game.players[0].role.offer);
     await user.click(first.querySelector<HTMLElement>(".rl-pick")!);
     // Responde o evento e encerra a vez: a passagem vai para o Jogador 3, sem nada dele na tela.
-    await user.click(document.querySelector<HTMLElement>('.fl-choice:not([aria-disabled="true"])')!);
+    await chooseFirstEvent(user);
     await user.click(screen.getByRole("button", { name: /^Encerrar semana$/ }));
     const confirm = screen.queryByRole("button", { name: "Encerrar mesmo assim" });
     if (confirm) await user.click(confirm);

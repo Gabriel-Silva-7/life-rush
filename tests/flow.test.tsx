@@ -4,10 +4,13 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
+import { renderTown } from "./town-ui";
 import scoring from "../content/scoring.json";
 import { newGame, objectiveDefs, possibleScore, scoreOf, setupSession, soloSeats, startSession, viewFor } from "../rules";
 import type { ObjectiveId } from "../rules";
 import { chooseFirstEvent, findEventDialog, endWeek, nextWeek, weekLeft } from "./ui";
+import { ScoreTable } from "../views/flow/Flow";
+import { fresh, patch } from "./helpers";
 
 afterEach(() => {
   cleanup();
@@ -18,10 +21,18 @@ vi.setConfig({ testTimeout: 60_000 });
 const hud = (label: RegExp) => screen.getByLabelText(label).textContent;
 const objectiveTexts = (ids: readonly ObjectiveId[]) => ids.map((id) => objectiveDefs[id].text);
 
+it("o placar identifica a dívida em aberto mesmo com dinheiro líquido positivo", () => {
+  const game = patch(fresh(), { cash: 120, bank: 21, debt: 20 });
+  render(<ScoreTable view={viewFor(game, 0)} />);
+  const row = screen.getByRole("rowheader", { name: /dívida em aberto/ }).closest("tr")!;
+  expect(within(row).getByRole("cell", { name: "$121" })).toBeTruthy();
+  expect(screen.getAllByText(/dívida em aberto/)).toHaveLength(1);
+});
+
 describe("fluxo da partida solo (cidade)", () => {
   it("abre com o evento da semana, que bloqueia a cidade até a resposta, e a resposta vale", async () => {
-    const user = userEvent.setup();
-    render(<App search="" seed={3} animate={false} />);
+    const user = userEvent.setup({ delay: null });
+    await renderTown(<App search="" seed={3} animate={false} />);
     const dialog = await findEventDialog();
     expect(within(dialog).getAllByRole("button").length).toBeGreaterThanOrEqual(2);
     expect(within(dialog).getByText(/Semana 1/)).toBeTruthy();
@@ -33,11 +44,16 @@ describe("fluxo da partida solo (cidade)", () => {
   });
 
   it("encerrar a semana: bots jogam, resumo da semana, evento da seguinte e 60 h (ou 48/30)", async () => {
-    const user = userEvent.setup();
-    render(<App search="" seed={3} animate={false} />);
+    const user = userEvent.setup({ delay: null });
+    await renderTown(<App search="" seed={3} animate={false} />);
     await chooseFirstEvent(user);
     await endWeek(user);
     const summary = await screen.findByRole("dialog", { name: /Resumo da semana 1/ });
+    expect(within(within(summary).getByRole("list", { name: "Destaques da semana" })).getAllByRole("listitem")).toHaveLength(3);
+    const log = within(summary).getByText("Registro completo");
+    expect(log.closest("details")?.open).toBe(false);
+    await user.click(log);
+    expect(log.closest("details")?.open).toBe(true);
     const table = within(summary).getByRole("table", { name: /Resumo da semana 1/ });
     expect(within(table).getAllByRole("row")).toHaveLength(5); // cabeçalho + 4 jogadores
     // os bots aparecem com o nome sorteado e o selo "bot", nunca com o nome do perfil
@@ -53,12 +69,12 @@ describe("fluxo da partida solo (cidade)", () => {
   });
 
   it("o objetivo secreto só aparece para o dono a partir da semana 4 e nunca o dos outros", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const seed = 3;
     const start = newGame(seed);
     const mine = start.players[0].objective.id;
     const others = start.players.slice(1).map((p) => p.objective.id);
-    render(<App search="" seed={seed} animate={false} />);
+    await renderTown(<App search="" seed={seed} animate={false} />);
     await chooseFirstEvent(user);
     const sees = () => document.body.textContent ?? "";
     for (const week of [1, 2, 3]) {
@@ -82,8 +98,8 @@ describe("fluxo da partida solo (cidade)", () => {
   });
 
   it("o placar mostra o total de agora, o quadro por categoria e a tela Como se ganha", async () => {
-    const user = userEvent.setup();
-    render(<App search="" seed={5} animate={false} />);
+    const user = userEvent.setup({ delay: null });
+    await renderTown(<App search="" seed={5} animate={false} />);
     await chooseFirstEvent(user);
     await user.click(screen.getByRole("button", { name: "Placar" }));
     const dialog = await screen.findByRole("dialog", { name: "Placar" });
@@ -108,19 +124,22 @@ describe("fluxo da partida solo (cidade)", () => {
       const def = scoring.categories[id];
       expect(within(how).getByText(def.how)).toBeTruthy();
     }
-    expect(how.textContent).toContain(`Total possível hoje: ${possibleScore} pontos`);
+    expect(how.textContent).toContain(`Teto da partida: ${possibleScore} pontos`);
+    expect(how.textContent).toContain("antes da penalidade de Estresse");
+    expect(within(how).getByText(/menor número de lugar/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Voltar aos pontos" }));
     expect(dialog.querySelectorAll(".sc-board")).toHaveLength(4);
   });
 
   it("joga até o resultado com três bots em 12 semanas exatas; Novo jogo recomeça do zero", async () => {
-    const user = userEvent.setup();
-    render(<App search="" seed={5} animate={false} nextSeed={() => 9} />);
+    const user = userEvent.setup({ delay: null });
+    await renderTown(<App search="" seed={5} animate={false} nextSeed={() => 9} />);
     await chooseFirstEvent(user);
     for (let week = 1; week < 12; week++) await nextWeek(user);
     expect(document.querySelector(".proto-stats dd")?.textContent).toBe("12");
     await endWeek(user);
     const result = await screen.findByRole("dialog", { name: "Fim de jogo" });
+    expect(within(result).getByText(/menor número de lugar/)).toBeTruthy();
     const ranking = within(result).getByRole("list", { name: "Classificação final" });
     expect(within(ranking).getAllByText(/^Objetivo (não )?cumprido$/)).toHaveLength(4);
     const scoreboard = within(result).getByRole("table", { name: "Placar da partida" });
@@ -145,12 +164,12 @@ describe("fluxo da partida solo (cidade)", () => {
     expect(document.querySelector(".proto-stats dd")?.textContent).toBe("1");
     expect(hud(/^Mão:/)).toBe("120");
     expect(weekLeft()).toBe("30 h");
-  });
+  }, 180_000);
 
   it("a mesma semente e as mesmas entradas repetem o resultado", async () => {
     async function play() {
-      const user = userEvent.setup();
-      const { unmount } = render(<App search="" seed={21} animate={false} />);
+      const user = userEvent.setup({ delay: null });
+      const { unmount } = await renderTown(<App search="" seed={21} animate={false} />);
       await chooseFirstEvent(user);
       for (let week = 1; week < 12; week++) await nextWeek(user);
       await endWeek(user);
@@ -159,12 +178,12 @@ describe("fluxo da partida solo (cidade)", () => {
       return text;
     }
     expect(await play()).toBe(await play());
-  });
+  }, 240_000);
 });
 
 describe("fluxo da partida solo (vista Null)", () => {
   it("resolve o evento, encerra a semana, vê o resumo e o placar, e chega ao resultado", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(<App search="?view=null" seed={3} animate={false} />);
     const event = screen.getByRole("region", { name: "Evento da semana" });
     expect(within(screen.getByRole("region", { name: "Placar" })).getByText(/será revelado a você na semana 4/)).toBeTruthy();

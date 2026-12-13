@@ -2,6 +2,8 @@
 // jogada e quais números andam até o HUD. TS puro, sem DOM: o mapeamento vem de content/feedback.json e os números são
 // sempre os que as regras devolveram (nunca um valor fixo).
 import data from "../content/feedback.json";
+import { clampAttribute } from "../rules/core";
+import { prankCounter } from "../rules";
 import type { BankOp, GameEvent, PlayerState } from "../rules";
 import { hudStatLabels, walletLabels } from "./hud";
 import type { Cue } from "./sound/cues";
@@ -138,7 +140,7 @@ function make(name: string, trigger: GameEvent, deltas: readonly FeedbackDelta[]
 }
 
 /** Mão, banco e dívida antes da jogada: com eles a operação do banco mostra a variação exata. */
-export type WalletBefore = Pick<PlayerState, "cash" | "bank" | "debt">;
+export type WalletBefore = Pick<PlayerState, "cash" | "bank" | "debt"> & Partial<Pick<PlayerState, "stress">>;
 
 /**
  * O retorno de UM evento para o jogador `actor`, ou `null` se o evento não pede efeito (outro jogador, deslocamento,
@@ -169,6 +171,18 @@ export function feedbackForEvent(event: GameEvent, actor: number, before?: Walle
       if (m.rentLate) return make(feedback.rentLate, event, deltasOf({ cash: -m.rentPaid, debt: m.rentToDebt }));
       return m.rentPaid > 0 ? make(feedback.rent, event, deltasOf({ cash: -m.rentPaid })) : null;
     }
+    case "PrankSent": {
+      if (event.player !== actor) return null;
+      const stress = before?.stress;
+      return make("buy", event, deltasOf({
+        cash: -event.price,
+        stress: stress === undefined ? undefined : clampAttribute(stress + prankCounter.buyerStress) - stress,
+      }));
+    }
+    case "InsuranceBought":
+      return event.player === actor ? make("buy", event, deltasOf({ cash: -event.price })) : null;
+    case "PrankRejected":
+    case "InsuranceRejected":
     case "ActionRejected":
     case "BankRejected":
       return event.player === actor ? make(feedback.refused, event, [], true) : null;

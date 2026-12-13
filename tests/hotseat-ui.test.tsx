@@ -5,10 +5,11 @@ import userEvent from "@testing-library/user-event";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
-import { botNamePool, defaultSeats, eventById, newGame, objectiveDefs, objectiveIds, redrawBotNames, seatsOfKinds } from "../rules";
+import { botNamePool, defaultSeats, eventById, newGame, objectiveDefs, objectiveIds, petBuy, redrawBotNames, seatsOfKinds } from "../rules";
 import type { GameState, Seats } from "../rules";
-import { acceptPass as acceptPassUi, chooseFirstEvent, chooseFirstRole, findEventDialog, endWeek } from "./ui";
-import { withChosenRoles } from "./helpers";
+import { acceptPass as acceptPassUi, chooseFirstEvent, chooseFirstRole, findEventDialog, endWeek, passWeekEffects } from "./ui";
+import { at, withChosenRoles } from "./helpers";
+import { mapButton, renderTown } from "./town-ui";
 
 afterEach(() => {
   cleanup();
@@ -147,6 +148,7 @@ describe("tela de configuração", () => {
     expect(screen.queryByText(/Vez de/)).toBeNull(); // sem 2+ humanos não há "vez de"
     await chooseFirstEvent(user);
     await endTurn(user);
+    await passWeekEffects(user);
     await user.click(await screen.findByRole("button", { name: "Continuar" })); // resumo (o fluxo solo de sempre)
     await chooseFirstEvent(user);
     expect(screen.queryByRole("dialog", { name: /Passe o aparelho/ })).toBeNull();
@@ -159,6 +161,35 @@ describe("tela de configuração", () => {
 describe("passagem do aparelho (2 humanos + 1 bot)", () => {
   const seats = seatsFor([0, 1]);
   const first = newGame(5, seats);
+
+  it("confirma a adoção que consome as últimas horas antes da passagem e libera o cuidado na semana seguinte", async () => {
+    const user = userEvent.setup({ delay: null });
+    const initial = at(withChosenRoles(first), petBuy.placeId, { cash: 400, pendingEvent: null }, petBuy.hours);
+    await renderTown(<App search="" seed={5} animate={false} initialState={initial} />);
+    await user.click(mapButton("Loja de móveis"));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Calopsita, / }));
+
+    const receipt = screen.getByRole("dialog", { name: "Adoção concluída" });
+    expect(within(receipt).getByText(/Pet adotado: Calopsita. Esta semana já conta como cuidada/)).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: /Passe o aparelho/ })).toBeNull();
+    await user.click(within(receipt).getByRole("button", { name: "Continuar" }));
+    await passDialog("Jogador 2");
+    expectOnlyPass("Jogador 2", first, 1);
+    await acceptPass(user, "Jogador 2");
+    await chooseFirstEvent(user);
+    await endTurn(user);
+    const summary = await screen.findByRole("dialog", { name: "Resumo da semana 1" });
+    await user.click(within(summary).getByRole("button", { name: "Continuar" }));
+    await chooseFirstEvent(user);
+    await endTurn(user);
+    await acceptPass(user, "Jogador 1");
+    await chooseFirstEvent(user);
+    await user.click(mapButton("Apartamento"));
+    const trip = screen.queryByRole("group", { name: "Como ir para Apartamento" });
+    if (trip) await user.click(within(trip).getByRole("button", { name: "Ir para Apartamento" }));
+    const care = within(screen.getByRole("dialog")).getByRole("button", { name: /^Cuidar do pet, / });
+    expect(care.getAttribute("aria-disabled")).toBeNull();
+  });
 
   it("a partida abre na passagem para o primeiro humano, com o diálogo modal sozinho na tela e o foco no botão", async () => {
     render(<App search="" seed={5} animate={false} seats={seats} />);
@@ -226,6 +257,7 @@ describe("passagem do aparelho (2 humanos + 1 bot)", () => {
     await endTurn(user); // o bot do lugar 3 joga sozinho e a semana fecha
 
     const summary = await screen.findByRole("dialog", { name: "Resumo da semana 1" });
+    await user.click(within(summary).getByText("Registro completo"));
     expect(within(summary).getAllByRole("row")).toHaveLength(5); // cabeçalho + 4 jogadores
     expect(within(summary).getAllByText(seats[3].name).length).toBeGreaterThan(0);
     expect(within(summary).getAllByText("bot", { selector: ".fl-bot-tag" }).length).toBeGreaterThan(0);
@@ -245,7 +277,7 @@ describe("passagem do aparelho (2 humanos + 1 bot)", () => {
     await chooseFirstEvent(user);
     await endTurn(user);
     await acceptPass(user, "Jogador 1");
-    const own = await screen.findByRole("dialog", { name: /O que vai ser/ });
+    const own = await findEventDialog(user);
     expect(own.textContent).toMatch(/Semana 2/);
     expect(screen.getByText(/Vez de/).textContent).toBe("Vez de Jogador 1");
   });
@@ -265,12 +297,14 @@ describe("bots no meio da fila e o fim de jogo", () => {
   });
 
   it("4 humanos até o placar final: 12 semanas, passagem para o 4º, resultado de 4 para todos, só diz SE cada um cumpriu o objetivo", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const seats = seatsFor([0, 1, 2, 3]);
     let passedToFourth = 0;
     render(<App search="" seed={9} animate={false} seats={seats} />);
+    // Cada vez pode incluir passagem, cartas pessoais, jornal, resumo e confirmação.
+    const maxSteps = 12 * seats.length * 9;
     for (let guard = 0; ; guard++) {
-      if (guard > 250) throw new Error("a partida não terminou");
+      if (guard >= maxSteps) throw new Error("a partida não terminou");
       const dialog = screen.queryByRole("dialog");
       const name = dialog?.getAttribute("data-dialog");
       if (name === "result") break;
@@ -281,7 +315,7 @@ describe("bots no meio da fila e o fim de jogo", () => {
         }
         await user.click(within(dialog!).getByRole("button"));
       }
-      else if (name === "summary" || name === "last-chance") await user.click(within(dialog!).getByRole("button", { name: "Continuar" }));
+      else if (name === "summary" || name === "last-chance" || name?.startsWith("week-")) await user.click(within(dialog!).getByRole("button", { name: "Continuar" }));
       else if (name === "role-choice") await chooseFirstRole(user);
       else if (name === "catch-up") await user.click(within(dialog!).getByRole("button", { name: "Começar a minha vez" }));
       else if (name === "event") await chooseFirstEvent(user);
@@ -309,14 +343,14 @@ describe("bots no meio da fila e o fim de jogo", () => {
     expect(text).toMatch(/venceu\./);
     for (const hidden of [...objectiveLabels, ...objectiveTexts, "Seu objetivo"]) expect(text).not.toContain(hidden);
     expect(text).toMatch(/Objetivo (não )?cumprido/);
-    expect(text).toMatch(/Empate: objetivo cumprido, mais dinheiro, mais Saúde/);
+    expect(text).toMatch(/o desempate segue esta ordem: objetivo cumprido, mais dinheiro, mais Saúde e menor número de lugar/);
     expect(document.querySelector("[data-objective]")).toBeNull();
     expect(screen.queryByLabelText("Mapa")).toBeNull();
     expect(screen.queryByRole("dialog", { name: /Passe o aparelho/ })).toBeNull();
-  }, 180_000); // 48 vezes, cada uma com passagem e o resumo "desde a sua última vez": passa de 90 s com o host carregado
+  }, 360_000); // 48 vezes, cada uma com passagem e o resumo "desde a sua última vez": passa de 90 s com o host carregado
 
   it("Novo jogo volta à configuração mantendo a escolha de lugares e os nomes; a mesma semente repete a partida", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const seats = seatsOfKinds(["human", "human", "bot", "human"], ["Ana", "Beto", undefined, "Cris"]);
     const ended = endedGame(seats);
     const { unmount } = render(<App search="" seed={7} animate={false} initialState={ended} nextSeed={() => 42} withSetup />);

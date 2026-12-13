@@ -3,7 +3,7 @@ import type { CSSProperties, RefObject } from "react";
 import type { PetId } from "../../rules";
 import { artFallback, artSrcSet } from "../../viewkit/art";
 import type { ArtSet } from "../../viewkit/art";
-import { fittedRect, petIconArt, petRect } from "../../viewkit/petArt";
+import { fittedRect, petIconArt, petPose, petPoseArt, petRect } from "../../viewkit/petArt";
 import type { ObjectFit, PetScene, Rect } from "../../viewkit/petArt";
 import { townArt } from "./ArtPicture";
 
@@ -41,6 +41,14 @@ export function PetIcon({ id, size, alt }: { id: PetId; size: number; alt?: stri
   const art = townArt.get(petIconArt(id));
   if (!art) return null;
   return <DensityPicture art={art} className="pet-icon" alt={alt ?? ""} size={size} data={{ "data-pet": id }} />;
+}
+
+/** Silhueta do pet junto ao peão. O nome acessível fica no próprio peão. */
+export function PawnPet({ id, mood }: { id: PetId; mood: number }) {
+  const pose = petPose({ id, mood });
+  const art = townArt.get(petPoseArt(id, pose));
+  if (!art) return null;
+  return <DensityPicture art={art} className="actor-pawn-pet" alt="" size={42} data={{ "data-pet": id, "data-pose": pose }} />;
 }
 
 /**

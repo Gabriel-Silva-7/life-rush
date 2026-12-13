@@ -22,7 +22,7 @@ function open(server: FakeServer, options: { accounts?: boolean; storage?: Store
   const storage = options.storage ?? new Store();
   const controller: AccountController = createAccountController({ api: server.api(), storage: () => storage, newId: () => "00000000-0000-4000-8000-000000000001", toastMs: 60_000 });
   const view = render(<App search="?view=null" seed={7} animate={false} withSetup nextSeed={() => 99} accounts={options.accounts === false ? undefined : controller} />);
-  return { user: userEvent.setup(), controller, storage, view };
+  return { user: userEvent.setup({ delay: null }), controller, storage, view };
 }
 
 const click = (user: UserEvent, name: string | RegExp) => user.click(screen.getByRole("button", { name }));

@@ -3,6 +3,7 @@ import balance from "../content/balance.json";
 import { findOffer, step, viewFor } from "../rules";
 import type { GameState, GameView, RestBonus, TravelMode } from "../rules";
 import { actionCost, costBreakdown, hoursMissing, hoursPreview, previewNoteText, tripCost, walkQuote, weekHours, weekSpoken } from "../viewkit/hours";
+import { takesTime } from "../viewkit/time";
 import { tripOptions } from "../viewkit/travel";
 import { places } from "../rules";
 import { at, fresh, me } from "./helpers";
@@ -182,9 +183,13 @@ describe("tempo: textos da barra, sem número", () => {
     expect(weekSpoken(10, null, { hospitalNext: true, burnoutNext: false })).toMatch(/Semana mais curta: internação\.$/);
   });
 
-  it("com prévia diz que leva um tempo (e se inclui a caminhada), nunca se cabe", () => {
+  it.each([[0, "sem gastar tempo"], [1, "rápido"], [2, "médio"], [3, "médio"], [4, "longo"]])("categoriza a duração de %s", (hours, label) => {
+    expect(takesTime(hours)).toBe(label);
+  });
+
+  it("com prévia diz a duração (e se inclui a caminhada), nunca se cabe", () => {
     const preview = hoursPreview(state(20), { kind: "action", placeId: "universidade", actionId: "study" })!;
-    expect(weekSpoken(20, preview)).toBe(`Ainda há bastante tempo nesta semana. Prévia de ${offer("universidade", "study").label}: leva um tempo (caminhada e ação).`);
+    expect(weekSpoken(20, preview)).toBe(`Ainda há bastante tempo nesta semana. Prévia de ${offer("universidade", "study").label}: longo (caminhada e ação).`);
     const short = hoursPreview(state(3), { kind: "action", placeId: "universidade", actionId: "study" })!;
     expect(short.fits).toBe(false);
     expect(weekSpoken(3, short)).not.toMatch(/cabe|falta|\d/);
@@ -194,8 +199,8 @@ describe("tempo: textos da barra, sem número", () => {
     expect(costBreakdown({ walk: 1, action: 2, mode: "foot" })).toBe("caminhada + ação");
     expect(costBreakdown({ walk: 3, action: 0, mode: "foot" })).toBe("só a caminhada");
     expect(costBreakdown({ walk: 2, action: 0, mode: "bus" })).toBe("só a viagem");
-    expect(costBreakdown({ walk: 0, action: 4, mode: "foot" })).toBe("leva um tempo");
+    expect(costBreakdown({ walk: 0, action: 4, mode: "foot" })).toBe("longo");
     const preview = hoursPreview(state(20), { kind: "action", placeId: "universidade", actionId: "study" })!;
-    expect(previewNoteText(preview)).toBe("leva um tempo · caminhada + ação");
+    expect(previewNoteText(preview)).toBe("longo · caminhada + ação");
   });
 });

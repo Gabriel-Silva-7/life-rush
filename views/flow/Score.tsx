@@ -75,12 +75,16 @@ export function CategoryBoards({ view }: { view: GameView }) {
   );
 }
 
-/** Tela "Como se ganha": o texto de cada categoria e o teto que vale hoje. */
+export function FinalTieBreakNote() {
+  return <p className="fl-small">No resultado final, o desempate segue esta ordem: objetivo cumprido, mais dinheiro, mais Saúde e menor número de lugar.</p>;
+}
+
+/** Tela "Como se ganha": o texto de cada categoria e o teto da partida. */
 export function HowToScore() {
   return (
     <section className="sc-how" aria-labelledby="sc-how-title">
       <h4 id="sc-how-title">Como se ganha</h4>
-      <p className="fl-small">Total possível hoje: {possibleScore} pontos. Todo ponto é inteiro e arredondado para baixo.</p>
+      <p className="fl-small">Teto da partida: {possibleScore} pontos, somando os máximos das categorias que já valem pontos, antes da penalidade de Estresse. Todo ponto é inteiro e arredondado para baixo.</p>
       <dl className="sc-how-list">
         {scoreCategories.map((category) => (
           <div key={category.id} className={`sc-how-item${category.active ? "" : " is-soon"}`} data-category={category.id}>
@@ -92,7 +96,7 @@ export function HowToScore() {
           </div>
         ))}
       </dl>
-      <p className="fl-small">Empate: objetivo cumprido, mais dinheiro, mais Saúde, quem joga primeiro.</p>
+      <FinalTieBreakNote />
     </section>
   );
 }

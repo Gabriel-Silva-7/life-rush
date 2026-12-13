@@ -110,22 +110,22 @@ export function hoursPreview(state: GameView, target: HoursTarget, labelOf?: Lab
 
 const walkWord = (mode: TravelMode) => (mode === "foot" ? "caminhada" : "viagem");
 
-/** Como o custo se divide, em palavras e sem número: “caminhada + ação”, “só a caminhada”, “leva um tempo”. */
+/** Como o custo se divide, em palavras e sem número: “caminhada + ação”, “só a caminhada”, “rápido”. */
 export function costBreakdown(cost: Pick<HoursCost, "walk" | "action" | "mode">): string {
   if (cost.walk > 0 && cost.action > 0) return `${walkWord(cost.mode)} + ação`;
   if (cost.walk > 0) return `só a ${walkWord(cost.mode)}`;
   return takesTime(cost.action);
 }
 
-/** Etiqueta curta da prévia ao lado da barra, sem número: “leva um tempo”, “leva um tempo · caminhada + ação”. */
+/** Etiqueta curta da prévia ao lado da barra, sem número: “rápido”, “longo · caminhada + ação”. */
 export function previewNoteText(preview: HoursPreview): string {
   if (preview.kind === "bank" && preview.total === 0) return "grátis nesta visita";
-  if (preview.total === 0) return "sem gastar tempo";
-  return preview.walk > 0 && preview.action > 0 ? `leva um tempo · ${costBreakdown(preview)}` : "leva um tempo";
+  const duration = takesTime(preview.total);
+  return preview.walk > 0 && preview.action > 0 ? `${duration} · ${costBreakdown(preview)}` : duration;
 }
 
 /**
- * Texto alternativo da barra da semana: em que ponto da semana o jogador está e, havendo prévia, que ela leva um tempo.
+ * Texto alternativo da barra da semana: em que ponto da semana o jogador está e a duração da prévia.
  * Nunca diz horas nem se a prévia cabe (o jogador descobre o limite tentando).
  */
 export function weekSpoken(left: number, preview: HoursPreview | null, player?: Pick<PlayerState, "hospitalNext" | "burnoutNext">, total: number = weekHours): string {

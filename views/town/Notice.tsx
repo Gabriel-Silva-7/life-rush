@@ -1,47 +1,57 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-/**
- * Último aviso informativo, guardado até o jogador fechar. Cada jogada nova (`stamp` diferente) com texto troca o
- * aviso; uma jogada sem texto (`quiet`, ex.: a caminhada, que já aparece no relógio) não apaga o que estava aberto.
- */
-export function useStickyNotice(text: string, stamp: unknown, quiet: boolean): { readonly text: string; readonly close: () => void } {
+const NOTICE_MS = 4000;
+
+/** Uma jogada sem aviso visual (como a caminhada) preserva o aviso anterior até ele expirar. */
+export function useNotice(text: string, stamp: unknown, quiet: boolean, persistent: boolean) {
   const [seen, setSeen] = useState(stamp);
-  const [shown, setShown] = useState(quiet ? "" : text);
+  const [shown, setShown] = useState(() => quiet || !text ? null : { text, persistent, visible: true });
+  const [focused, setFocused] = useState(false);
   if (seen !== stamp) {
     setSeen(stamp);
-    if (text && !quiet) setShown(text);
+    if (text && !quiet) setShown({ text, persistent, visible: true });
   }
-  return { text: shown, close: () => setShown("") };
+  const close = useCallback(() => {
+    setFocused(false);
+    setShown(null);
+  }, []);
+  useEffect(() => {
+    if (!shown?.visible || shown.persistent || focused) return;
+    const timer = window.setTimeout(() => setShown({ ...shown, visible: false }), NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [shown, focused]);
+  return { text: shown?.text ?? "", visible: shown?.visible ?? false, close, setFocused };
 }
 
-/** Há um diálogo ou a escolha de viagem aberta: o Esc é deles, não do aviso. */
+/** Há um diálogo ou uma escolha de viagem aberta e o Esc fecha essa tela primeiro. */
 function escapeTaken(): boolean {
   return document.querySelector('[role="dialog"], [aria-modal="true"], .town-trip') !== null;
 }
 
-/**
- * O aviso na tela: fica até o jogador fechar, pelo botão “Fechar” ou pela tecla Esc. O texto também vai para leitores de
- * tela (`role="status"`), mesmo quando o aviso visível está escondido.
- */
-export function StickyNotice({ text, onClose, hidden = false }: { text: string; onClose: () => void; hidden?: boolean }) {
-  const open = text !== "" && !hidden;
+export function TownNotice({ text, visible, close, setFocused, hidden = false }: ReturnType<typeof useNotice> & { hidden?: boolean }) {
+  const open = visible && !hidden;
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setFocused(false);
+      return;
+    }
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || escapeTaken()) return;
-      onClose();
+      close();
     };
-    // Na captura: o diálogo que o mesmo Esc fecha ainda está na tela quando o aviso decide.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, onClose]);
-  if (!open) return <p className="sr-only" role="status">{hidden ? "" : text}</p>;
+  }, [open, close, setFocused]);
+
   return (
-    <div className="town-toast" data-sticky="true">
-      <p role="status">{text}</p>
-      <button type="button" className="town-toast-close" aria-label="Fechar aviso" onClick={onClose}>
-        Fechar
-      </button>
+    <div className={open ? "town-toast" : undefined} data-notice={open ? "" : undefined}>
+      <p className={open ? undefined : "sr-only"} role="status" aria-atomic="true">{text}</p>
+      {open && (
+        <button type="button" className="town-toast-close" aria-label="Fechar aviso"
+          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onClick={close}>
+          Fechar
+        </button>
+      )}
     </div>
   );
 }

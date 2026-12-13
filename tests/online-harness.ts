@@ -1,11 +1,11 @@
 import { expect } from "vitest";
 import { botChoose, legalActions, publicStep, viewFor } from "../rules";
 import type { Action, TurnStep } from "../rules";
-import { PROTOCOL_VERSION, roomCodeFrom, roomReduce } from "../rules/online";
+import { clockView, PROTOCOL_VERSION, roomCodeFrom, roomReduce } from "../rules/online";
 import type { Outgoing, Room, RoomInput, ServerMessage } from "../rules/online";
 import { drawBelow } from "../rules/rng";
 
-// Harness da sala online sem rede (PR L1): 4 clientes falsos (bots do lado do cliente que escolhem uma ação legal na
+// Harness da sala online sem rede: 4 clientes falsos (bots do lado do cliente que escolhem uma ação legal na
 // própria vez), relógio falso e injeção de falhas (quedas, voltas, ações fora da vez, `id` repetido, mensagens
 // malformadas, tempo esgotado). Cada mensagem que sai é conferida contra o estado da sala logo depois da entrada.
 
@@ -128,6 +128,12 @@ export function simulate(options: SimOptions): SimResult {
   let stalledUntil = -1;
   for (let guard = 0; guard < 60_000 && room.phase === "playing"; guard++) {
     now += 1000;
+    const beforeTick = room.game!;
+    const expired = clockView(room, now)?.remainingMs === 0;
+    const connected = room.members.some((member) => member.seat === beforeTick.turn && member.connected);
+    feed({ type: "tick" });
+    if (expired && connected && room.game !== beforeTick) count("timeout");
+    if (room.game!.phase !== "playing") break;
     const game = room.game!;
     const active = room.members.find((member) => member.seat === game.turn);
     if (game.turn !== lastTurn) {
@@ -187,7 +193,6 @@ export function simulate(options: SimOptions): SimResult {
         count("duplicate");
       }
     }
-    feed({ type: "tick" });
   }
   // Fim: quem ainda está fora volta e vê o resultado.
   for (const member of room.members) if (!member.connected) feed({ type: "connect", member: member.id });

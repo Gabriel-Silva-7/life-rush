@@ -135,6 +135,7 @@ export type ServerMessage =
   | { readonly v: number; readonly type: "kicked" }
   /** Do transporte: o mesmo lugar abriu outra conexão (outra aba); esta fecha. */
   | { readonly v: number; readonly type: "replaced" }
+  | { readonly v: number; readonly type: "restarting" }
   | { readonly v: number; readonly type: "closed"; readonly reason: CloseReason };
 
 // ---------------------------------------------------------------------------------------------------------------------

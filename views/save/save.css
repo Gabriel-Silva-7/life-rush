@@ -76,11 +76,17 @@
   gap: 0.4rem;
 }
 
+/* Os botões ficam dentro de um `li`: anula o `li button` global (largura toda e texto no canto). */
 .proto .sv-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
   min-width: 0;
   min-height: 44px;
   padding: 0.3rem 0.8rem;
   font-size: 14px;
+  text-align: center;
 }
 
 .proto .sv-danger {

@@ -1,0 +1,23 @@
+{
+  "choices": {
+    "gripe": "ficou-doente",
+    "convite_festa": "convite-de-lazer",
+    "aniversario_amigo": "convite-de-lazer",
+    "pagode_terraco": "convite-de-lazer",
+    "bonus_surpresa": "ganhou-um-extra",
+    "bico_fim_de_semana": "ganhou-um-extra",
+    "dinheiro_devolvido": "ganhou-um-extra",
+    "sorteio_premiado": "ganhou-um-extra"
+  },
+  "news": {
+    "default": "noticia-do-jornal",
+    "mare_vento": "azar-no-transporte",
+    "chuva_orla": "azar-no-transporte"
+  },
+  "effects": {
+    "rent": "aluguel-cobrado",
+    "hunger": "esqueceu-de-comer",
+    "hospital": "ficou-doente",
+    "promotion": "promocao"
+  }
+}

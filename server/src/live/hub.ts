@@ -5,11 +5,12 @@ import { decodeClientMessage, nextDeadline, PROTOCOL_VERSION, roomCodeFrom, room
 import type { Outgoing, ReduceResult, Room, RoomInput, ServerMessage } from "../../../rules/online/index.js";
 import { hashToken, newToken } from "../crypto.js";
 import type { LiveConfig } from "./config.js";
+import type { RoomStore } from "./store.js";
 
-// Transporte da sala online: guarda as salas em memória (ainda sem persistência), entrega as entradas ao núcleo
-// puro (`roomReduce`, em rules/online/) uma de cada vez e repassa a caixa de saída. O hub NÃO monta mensagem de jogo:
+// Transporte da sala online: guarda as salas em memória, entrega as entradas ao núcleo
+// puro uma de cada vez e repassa a caixa de saída. O hub NÃO monta mensagem de jogo:
 // cada conexão só recebe as mensagens que o núcleo endereçou ao humano dela (a própria `viewFor`, os passos mascarados
-// dos outros e os dados da sala). As únicas mensagens próprias do transporte são `error rate_limited` e `replaced`.
+// dos outros e os dados da sala).
 // Uma conexão que recebe `outdated` (cliente de outra versão) é fechada logo depois: o cliente precisa atualizar a
 // página, e o lugar segue como "caiu" até lá.
 
@@ -17,6 +18,7 @@ import type { LiveConfig } from "./config.js";
 export const CLOSE = { normal: 1000, policy: 1008, tooBig: 1009, restart: 1012, replaced: 4001, outdated: 4002 } as const;
 
 const v = PROTOCOL_VERSION;
+const CLEANUP_MS = 60_000;
 
 /** Para os testes: trocar o relógio, o núcleo (plantar sentinelas) e observar o que o núcleo mandou. */
 export interface HubHooks {
@@ -39,11 +41,12 @@ interface Conn {
 
 interface Entry {
   room: Room;
-  readonly creatorIp: string;
+  readonly creatorIp: string | null;
   /** HMAC do token do lugar → `Member.id`. O token em si só existe no cookie do navegador. */
   readonly seats: Map<string, string>;
   readonly conns: Map<string, Conn>;
   timer: NodeJS.Timeout | null;
+  delivery?: Promise<void>;
 }
 
 export type CreateRefusal = "full" | "too_many_rooms" | "empty_name" | "name_too_long";
@@ -52,21 +55,63 @@ const joinRefusals: readonly string[] = ["no_room", "wrong_phase", "room_full", 
 
 export class LiveHub {
   private readonly rooms = new Map<string, Entry>();
+  private readonly incompatible = new Map<string, Entry>();
   private readonly perIp = new Map<string, number>();
   private readonly pinger: NodeJS.Timeout;
   private readonly now: () => number;
   private readonly reduce: NonNullable<HubHooks["reduce"]>;
+  private cleanup?: NodeJS.Timeout;
+  private maintenance?: Promise<void>;
+  private closing = false;
 
   constructor(
     private readonly config: LiveConfig,
     private readonly secret: string,
     private readonly log: FastifyBaseLogger,
     private readonly hooks: HubHooks = {},
+    private store?: RoomStore,
   ) {
     this.now = hooks.now ?? Date.now;
     this.reduce = hooks.reduce ?? roomReduce;
     this.pinger = setInterval(() => this.pingAll(), config.pingMs);
     this.pinger.unref();
+  }
+
+  async restore(): Promise<void> {
+    if (!this.store) return;
+    try {
+      for (const { room, seats } of await this.store.load(this.now())) {
+        const entry: Entry = { room, seats, creatorIp: null, conns: new Map(), timer: null };
+        if (room.phase === "closed") {
+          this.incompatible.set(room.code, entry);
+          continue;
+        }
+        this.rooms.set(room.code, entry);
+        for (const member of room.members) {
+          if (member.connected) this.apply(room.code, entry, { type: "disconnect", member: member.id });
+        }
+        this.tick(room.code);
+      }
+    } catch {
+      this.log.error("falha ao carregar salas do banco");
+      this.store = undefined;
+      return;
+    }
+    this.cleanup = setInterval(() => {
+      this.maintenance ??= this.sweep().finally(() => { this.maintenance = undefined; });
+    }, CLEANUP_MS);
+    this.cleanup.unref();
+  }
+
+  /** Tenta as gravações pendentes e apaga as salas fora da retenção. */
+  async sweep(): Promise<void> {
+    if (!this.store) return;
+    try {
+      await this.store.flush();
+      for (const code of await this.store.purge(this.now(), this.rooms.keys())) this.incompatible.delete(code);
+    } catch {
+      this.log.error("falha ao limpar salas antigas");
+    }
   }
 
   get openRooms(): number {
@@ -75,7 +120,7 @@ export class LiveHub {
 
   /** A sala crua (só para testes e para os dados públicos da rota). */
   peek(code: string): Room | null {
-    return this.rooms.get(code)?.room ?? null;
+    return this.rooms.get(code)?.room ?? this.incompatible.get(code)?.room ?? null;
   }
 
   private seatHash(code: string, token: string): string {
@@ -85,7 +130,7 @@ export class LiveHub {
 
   /** O `Member.id` dono do token nesta sala, ou `null`. */
   memberOf(code: string, token: string | undefined): string | null {
-    const entry = this.rooms.get(code);
+    const entry = this.rooms.get(code) ?? this.incompatible.get(code);
     if (!entry || !token) return null;
     const member = entry.seats.get(this.seatHash(code, token));
     return member && entry.room.members.some((candidate) => candidate.id === member) ? member : null;
@@ -94,42 +139,44 @@ export class LiveHub {
   private newCode(): string {
     for (let attempt = 0; attempt < 100; attempt++) {
       const code = roomCodeFrom(Array.from({ length: onlineConfig.codeLength }, () => randomInt(onlineConfig.codeAlphabet.length)));
-      if (!this.rooms.has(code)) return code;
+      if (!this.rooms.has(code) && !this.store?.has(code)) return code;
     }
     throw new Error("Não foi possível sortear um código de sala livre.");
   }
 
-  create(name: string, ip: string): { ok: true; code: string; token: string } | { ok: false; refusal: CreateRefusal } {
-    if (this.rooms.size >= this.config.maxRooms) return { ok: false, refusal: "full" };
+  async create(name: string, ip: string): Promise<{ ok: true; room: Room; token: string } | { ok: false; refusal: CreateRefusal }> {
+    if (this.closing || this.rooms.size >= this.config.maxRooms) return { ok: false, refusal: "full" };
     const mine = [...this.rooms.values()].filter((entry) => entry.creatorIp === ip).length;
     if (mine >= this.config.roomsPerIp) return { ok: false, refusal: "too_many_rooms" };
     const code = this.newCode();
     const member = randomUUID();
     const seed = this.config.testSeed ?? randomInt(2 ** 32);
     const input: RoomInput = { type: "create", member, name, code, seed };
-    const result = this.reduce(null, input, this.now());
+    const now = this.now();
+    const result = this.reduce(null, input, now);
     this.hooks.observe?.(code, input, result);
     if (!result.room) return { ok: false, refusal: result.refusal === "name_too_long" ? "name_too_long" : "empty_name" };
     const token = newToken();
     const entry: Entry = { room: result.room, creatorIp: ip, seats: new Map([[this.seatHash(code, token), member]]), conns: new Map(), timer: null };
     this.rooms.set(code, entry);
     this.schedule(code, entry);
+    await this.store?.save(entry.room, entry.seats, now, input);
     this.log.info({ room: code }, "sala criada");
-    return { ok: true, code, token };
+    return { ok: true, room: result.room, token };
   }
 
-  join(code: string, name: string): { ok: true; token: string } | { ok: false; refusal: JoinRefusal } {
+  async join(code: string, name: string): Promise<{ ok: true; room: Room; token: string } | { ok: false; refusal: JoinRefusal }> {
     const entry = this.rooms.get(code);
-    if (!entry) return { ok: false, refusal: "no_room" };
+    if (!entry || this.closing) return { ok: false, refusal: "no_room" };
     const member = randomUUID();
-    const result = this.apply(code, entry, { type: "join", member, name });
+    const token = newToken();
+    const result = this.apply(code, entry, { type: "join", member, name }, this.seatHash(code, token));
     if (result.refusal || !result.room?.members.some((candidate) => candidate.id === member)) {
       const refusal = result.refusal && joinRefusals.includes(result.refusal) ? (result.refusal as JoinRefusal) : "empty_name";
       return { ok: false, refusal };
     }
-    const token = newToken();
-    entry.seats.set(this.seatHash(code, token), member);
-    return { ok: true, token };
+    await entry.delivery;
+    return { ok: true, room: result.room, token };
   }
 
   /** Cabe mais uma conexão deste IP? */
@@ -139,6 +186,15 @@ export class LiveHub {
 
   /** Liga um socket já aberto ao humano `member` da sala `code`. */
   attach(code: string, member: string, socket: WebSocket, ip: string): void {
+    if (this.closing) {
+      socket.close(CLOSE.restart, "restart");
+      return;
+    }
+    if (this.incompatible.has(code)) {
+      this.sendRaw(socket, { v, type: "closed", reason: "content" });
+      socket.close(CLOSE.normal, "closed");
+      return;
+    }
     const entry = this.rooms.get(code);
     if (!entry) {
       socket.close(CLOSE.normal, "no_room");
@@ -166,7 +222,7 @@ export class LiveHub {
 
   private onMessage(code: string, conn: Conn, text: string | null): void {
     const entry = this.rooms.get(code);
-    if (!entry || entry.conns.get(conn.member) !== conn) return;
+    if (this.closing || !entry || entry.conns.get(conn.member) !== conn) return;
     // Taxa por conexão: balde de fichas (`messagesPerSecond`, rajada `messageBurst`).
     const now = this.now();
     conn.tokens = Math.min(this.config.messageBurst, conn.tokens + ((now - conn.refilledAt) / 1000) * this.config.messagesPerSecond);
@@ -201,12 +257,18 @@ export class LiveHub {
   }
 
   /** Uma entrada para a sala: o núcleo decide, o hub entrega e reagenda o próximo `tick`. Síncrono = serial por sala. */
-  private apply(code: string, entry: Entry, input: RoomInput): ReduceResult {
-    const result = this.reduce(entry.room, input, this.now());
+  private apply(code: string, entry: Entry, input: RoomInput, joinedHash?: string): ReduceResult {
+    const before = entry.room;
+    const now = this.now();
+    const result = this.reduce(before, input, now);
     this.hooks.observe?.(code, input, result);
     if (!result.room) return result;
     entry.room = result.room;
-    this.deliver(entry, result.outbox);
+    if (input.type === "join" && joinedHash && !result.refusal && result.room !== before) {
+      entry.seats.set(joinedHash, input.member);
+    }
+    const recipients = new Map(entry.conns);
+    const removed: Conn[] = [];
     // Quem não está mais na sala (tirado ou saiu do saguão) perde o lugar e a conexão.
     for (const [hash, member] of entry.seats) {
       if (entry.room.members.some((candidate) => candidate.id === member)) continue;
@@ -214,18 +276,33 @@ export class LiveHub {
       const conn = entry.conns.get(member);
       if (conn) {
         entry.conns.delete(member);
-        conn.socket.close(CLOSE.normal, "left");
+        removed.push(conn);
       }
     }
-    if (entry.room.phase === "closed") this.dispose(code, entry, CLOSE.normal, "closed");
-    else this.schedule(code, entry);
+    const saved = entry.room !== before ? this.store?.save(entry.room, entry.seats, now, input) : undefined;
+    const closed = entry.room.phase === "closed";
+    if (closed) this.remove(code, entry);
+    else if (!this.closing) this.schedule(code, entry);
+    const deliver = () => {
+      this.deliver(recipients, result.outbox);
+      for (const conn of removed) conn.socket.close(CLOSE.normal, "left");
+      if (closed) for (const conn of entry.conns.values()) conn.socket.close(CLOSE.normal, "closed");
+    };
+    if (entry.delivery || saved) {
+      const delivery = Promise.all([entry.delivery, saved]).then(deliver).finally(() => {
+        if (entry.delivery === delivery) entry.delivery = undefined;
+      });
+      entry.delivery = delivery;
+    } else {
+      deliver();
+    }
     return result;
   }
 
   /** Cada mensagem vai SÓ para a conexão do humano a quem o núcleo a endereçou. */
-  private deliver(entry: Entry, outbox: readonly Outgoing[]): void {
+  private deliver(recipients: ReadonlyMap<string, Conn>, outbox: readonly Outgoing[]): void {
     for (const { to, message } of outbox) {
-      const conn = entry.conns.get(to);
+      const conn = recipients.get(to);
       if (!conn) continue;
       this.sendRaw(conn.socket, message);
       if (message.type === "outdated") conn.socket.close(CLOSE.outdated, "outdated");
@@ -250,14 +327,12 @@ export class LiveHub {
   /** Passa o tempo numa sala (o timer chama; os testes também). */
   tick(code: string): void {
     const entry = this.rooms.get(code);
-    if (entry) this.apply(code, entry, { type: "tick" });
+    if (entry && !this.closing) this.apply(code, entry, { type: "tick" });
   }
 
-  private dispose(code: string, entry: Entry, closeCode: number, reason: string): void {
+  private remove(code: string, entry: Entry): void {
     if (entry.timer) clearTimeout(entry.timer);
     this.rooms.delete(code);
-    for (const conn of entry.conns.values()) conn.socket.close(closeCode, reason);
-    entry.conns.clear();
     this.log.info({ room: code }, "sala encerrada");
   }
 
@@ -278,9 +353,25 @@ export class LiveHub {
     }
   }
 
-  /** Desligar o servidor: fecha tudo com 1012 (o cliente reconecta; sem persistência, a partida em memória se perde). */
-  close(): void {
+  /** Avisa os clientes, registra as quedas e termina as gravações antes de fechar o banco. */
+  async close(): Promise<void> {
+    this.closing = true;
     clearInterval(this.pinger);
-    for (const [code, entry] of [...this.rooms]) this.dispose(code, entry, CLOSE.restart, "restart");
+    clearInterval(this.cleanup);
+    for (const [code, entry] of this.rooms) {
+      for (const conn of entry.conns.values()) {
+        this.sendRaw(conn.socket, { v, type: "restarting" });
+        conn.socket.close(CLOSE.restart, "restart");
+      }
+      this.remove(code, entry);
+      entry.conns.clear();
+      for (const member of entry.room.members) {
+        if (member.connected) this.apply(code, entry, { type: "disconnect", member: member.id });
+      }
+    }
+    await this.maintenance;
+    await this.store?.flush();
+    // Uma tentativa adicional para as entradas que ficaram na fila se a transação anterior falhou.
+    await this.store?.flush();
   }
 }

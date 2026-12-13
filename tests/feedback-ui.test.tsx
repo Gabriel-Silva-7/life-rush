@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { offers, runBots, step } from "../rules";
 import type { GameEvent, GameState } from "../rules";
@@ -15,8 +15,14 @@ import type { FeedbackApi } from "../views/feedback/FeedbackLayer";
 import { makeEnv, MemoryStorage } from "./audio-doubles";
 import { at, fresh } from "./helpers";
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  vi.stubGlobal("jest", vi);
+});
+
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
 });
@@ -34,14 +40,14 @@ function setup(state: GameState, options: { sound?: boolean; gesture?: boolean; 
   const env = makeEnv({ storage: options.storage });
   const engine = createSoundEngine(env.deps);
   if (options.gesture ?? true) engine.noteGesture();
-  if (options.sound) engine.setEnabled(true);
+  if (options.sound !== undefined) engine.setEnabled(options.sound);
   render(
     <SoundProvider engine={engine}>
       <App search="" seed={1} animate={false} initialState={state} />
     </SoundProvider>,
   );
   const oscillators = () => env.contexts.reduce((total, context) => total + context.oscillators.length, 0);
-  return { env, engine, user: userEvent.setup(), oscillators };
+  return { env, engine, user: userEvent.setup({ advanceTimers: vi.advanceTimersByTime }), oscillators };
 }
 
 async function openMenu(user: ReturnType<typeof userEvent.setup>) {
@@ -51,23 +57,24 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>) {
 const doButton = (actionId: string) => document.querySelector<HTMLElement>(`.pm-offer[data-action="${actionId}"] .pm-do`)!;
 const shots = (kind?: string) => [...document.querySelectorAll<HTMLElement>(`.fx-layer .fx-shot${kind ? `[data-kind="${kind}"]` : ""}`)];
 const deltas = (shot: HTMLElement) => [...shot.querySelectorAll<HTMLElement>(".fx-delta")].map((node) => [node.dataset.target, node.textContent]);
-const cash = () => Number(document.querySelector('[data-wallet="cash"] dd')!.textContent);
+const cash = () => Number(document.querySelector('.place-menu [data-wallet="cash"] dd .sr-only')!.textContent?.replace("$", ""));
 
 describe("efeito de cada ação, do botão ao HUD", () => {
-  it("comprar: sacola e o dinheiro que saiu voando até a mão no HUD; some sozinho em até 1,2 s", async () => {
+  it("comprar: o item chega e o dinheiro que saiu voando até a mão no HUD; some sozinho em até 1,2 s", async () => {
     const { user, oscillators } = setup(market(), { sound: true });
     await openMenu(user);
     const before = cash();
     await user.click(doButton("buy_food_small"));
     const [shot] = shots("buy");
     expect(shot).toBeDefined();
-    expect(shot.querySelector('.fx-glyph[data-glyph="bag"]')).not.toBeNull();
+    expect(shot.querySelector(".fx-item")?.textContent).toBe("Cesta pequena");
     // O número é a variação real (a regra cobrou o preço), e pousa no contador da mão.
     expect(deltas(shot)).toEqual([["cash", `−$${before - cash()}`], ["fridge", "+2 Geladeira"]]);
     expect(shot.querySelector('.fx-delta[data-target="cash"]')!.getAttribute("data-landed")).toBe("hud");
     expect(Number(shot.dataset.ms)).toBeLessThanOrEqual(MAX_FEEDBACK_MS);
     expect(oscillators()).toBe(recipes.bag.length);
-    await waitFor(() => expect(shots()).toHaveLength(0), { timeout: MAX_FEEDBACK_MS + 300 });
+    act(() => vi.advanceTimersByTime(MAX_FEEDBACK_MS));
+    expect(shots()).toHaveLength(0);
   });
 
   it("trabalhar: moedas e caixa registradora, com o salário que a regra pagou", async () => {
@@ -88,9 +95,13 @@ describe("efeito de cada ação, do botão ao HUD", () => {
     await openMenu(user);
     const before = cash();
     await user.click(doButton("buy_food_small"));
+    const firstPurchase = shots("buy");
+    expect(firstPurchase).toHaveLength(1);
     await user.click(doButton("buy_food_small"));
     expect(cash()).toBe(before - 32);
-    expect(shots("buy")).toHaveLength(2);
+    const bothPurchases = shots("buy");
+    expect(bothPurchases).toHaveLength(2);
+    expect(bothPurchases).toContain(firstPurchase[0]);
   });
 });
 
@@ -99,7 +110,7 @@ describe("ação recusada", () => {
     const { user, oscillators } = setup(market({ cash: 0 }), { sound: true });
     await openMenu(user);
     const button = doButton("buy_food_small");
-    await user.click(button);
+    fireEvent.click(button);
     const [shot] = shots("refused");
     expect(shot).toBeDefined();
     expect(shot.querySelector(".fx-glyph")).toBeNull();
@@ -113,7 +124,7 @@ describe("ação recusada", () => {
     const { user, oscillators } = setup(market({ hours: 0 }), { sound: true });
     await openMenu(user);
     const button = doButton("buy_food_small");
-    await user.click(button);
+    fireEvent.click(button);
     expect(shots("refused")).toHaveLength(1);
     expect(button.classList.contains("fx-shake")).toBe(true);
     expect(oscillators()).toBe(recipes.refuse.length);
@@ -121,7 +132,7 @@ describe("ação recusada", () => {
 });
 
 describe("acessibilidade e som", () => {
-  it("prefers-reduced-motion: sem desenho, sem voo e sem tremor; só o número parado ao lado do contador", async () => {
+  it("prefers-reduced-motion: item e números parados, sem voo nem tremor", async () => {
     reduceMotion();
     const { user } = setup(market());
     await openMenu(user);
@@ -132,6 +143,8 @@ describe("acessibilidade e som", () => {
     const number = shot.querySelector<HTMLElement>('.fx-delta[data-target="cash"]')!;
     expect(number.classList.contains("is-static")).toBe(true);
     expect(number.style.getPropertyValue("--dx")).toBe("");
+    expect(shot.querySelector(".fx-item")?.textContent).toBe("Cesta pequena");
+    expect(document.querySelector('.place-menu [data-wallet="cash"] .pm-count')?.textContent).toBe("$104");
     cleanup();
 
     const refused = setup(market({ cash: 0 }));

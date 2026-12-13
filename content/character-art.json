@@ -1,0 +1,38 @@
+{
+  "01": {
+    "cansado": "retrato-01--cansado",
+    "feliz": "retrato-01--feliz",
+    "neutro": "retrato-01--neutro",
+    "preocupado": "retrato-01--preocupado"
+  },
+  "03": {
+    "cansado": "retrato-03--cansado",
+    "feliz": "retrato-03--feliz",
+    "neutro": "retrato-03--neutro",
+    "preocupado": "retrato-03--preocupado"
+  },
+  "04": {
+    "cansado": "retrato-04--cansado",
+    "feliz": "retrato-04--feliz",
+    "neutro": "retrato-04--neutro",
+    "preocupado": "retrato-04--preocupado"
+  },
+  "05": {
+    "cansado": "retrato-05--cansado",
+    "feliz": "retrato-05--feliz",
+    "neutro": "retrato-05--neutro",
+    "preocupado": "retrato-05--preocupado"
+  },
+  "06": {
+    "cansado": "retrato-06--cansado",
+    "feliz": "retrato-06--feliz",
+    "neutro": "retrato-06--neutro",
+    "preocupado": "retrato-06--preocupado"
+  },
+  "10": {
+    "cansado": "retrato-10--cansado",
+    "feliz": "retrato-10--feliz",
+    "neutro": "retrato-10--neutro",
+    "preocupado": "retrato-10--preocupado"
+  }
+}

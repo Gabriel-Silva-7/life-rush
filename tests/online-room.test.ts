@@ -67,7 +67,7 @@ describe("saguão", () => {
     expect(room.members.map((member) => member.id)).toEqual([memberId(0), memberId(1)]);
     expect(result.outbox[0]).toEqual({ to: memberId(2), message: { v: PROTOCOL_VERSION, type: "kicked" } });
     const lobby = lastTo(result.outbox, guest);
-    expect(lobby).toMatchObject({ type: "lobby", lobby: { you: 1, host: 0, members: [{ name: "Ana", connected: true }, { name: "Beto", connected: true }] } });
+    expect(lobby).toMatchObject({ type: "lobby", lobby: { you: 1, host: 0, clock: "fast", members: [{ name: "Ana", connected: true }, { name: "Beto", connected: true }] } });
     // Quem foi tirado pode entrar de novo enquanto a sala está no saguão.
     expect(roomReduce(room, { type: "join", member: memberId(2), name: "Caio" }, 0).refusal).toBeUndefined();
   });
@@ -179,13 +179,69 @@ describe("vez, automático e relógio", () => {
     // Só aquela vez: o lugar não fica no automático.
     expect(autoSeats(result.room!, deadline)).toEqual([]);
     expect(lastTo(result.outbox, active.id)).toMatchObject({ type: "game", clock: { player: game.turn, limitMs: 90 * SEC, running: false } });
-    // Sem ready, o relógio começa 20 s depois do início da vez.
     const next = result.room!;
-    expect(nextDeadline(next, deadline + 1)).toBe(deadline + 20 * SEC + 90 * SEC);
+    expect(nextDeadline(next, deadline + 1)).toBe(deadline + 20 * SEC);
+    const grace = roomReduce(next, { type: "tick" }, deadline + 20 * SEC);
+    for (const member of next.members) {
+      expect(lastTo(grace.outbox, member.id)).toMatchObject({ type: "game", clock: { player: game.turn, remainingMs: 90 * SEC, running: true } });
+    }
+    expect(nextDeadline(grace.room!, deadline + 20 * SEC)).toBe(deadline + 110 * SEC);
+    const lateReady = roomReduce(grace.room!, msg(activeMember(next).id, { type: "ready" }), deadline + 25 * SEC);
+    expect(lastTo(lateReady.outbox, active.id)).toMatchObject({ type: "game", clock: { remainingMs: 85 * SEC } });
+    const back = roomReduce(lateReady.room!, { type: "tick" }, deadline + 110 * SEC).room!;
+    expect(back.game!.turn).toBe(active.seat);
+    expect(autoSeats(back, deadline + 110 * SEC)).toEqual([]);
+    expect(roomReduce(back, msg(active.id, { type: "ready" }), deadline + 111 * SEC).room!.turnClock?.readyAt).toBe(deadline + 111 * SEC);
+  });
+
+  it("o bot decide o evento e a Multa-surpresa pendentes ao acabar o tempo", () => {
+    let room = started(4, 23, "fast");
+    const active = activeMember(room);
+    const game = room.game!;
+    room = {
+      ...room,
+      game: {
+        ...game,
+        players: game.players.map((player, index) => index === active.seat
+          ? { ...player, pendingEvent: "assalto", prank: { ...player.prank, fineDue: true } }
+          : player),
+      },
+    };
+    room = roomReduce(room, msg(active.id, { type: "ready" }), SEC).room!;
+    const before = roomReduce(room, { type: "tick" }, 91 * SEC - 1);
+    expect(before.room).toBe(room);
+    const after = roomReduce(room, msg(active.id, { type: "act", id: "atrasada", action: { type: "EndWeek" } }), 91 * SEC);
+    expect(after.room!.game!.turn).not.toBe(active.seat);
+    expect(lastTo(after.outbox, active.id)).toMatchObject({ type: "rejected", id: "atrasada", reason: "not_your_turn" });
+    const recorded = inboxOf(after.outbox, active.id).find((message) => message.type === "steps" && message.auto);
+    expect(recorded).toMatchObject({ type: "steps", auto: true, done: true });
+    if (recorded?.type !== "steps") throw new Error("Faltam os passos da vez");
+    expect(recorded.steps).toContainEqual(expect.objectContaining({ kind: "event", event: expect.objectContaining({ type: "EventChosen" }) }));
+    expect(after.room!.game!.players[active.seat!].prank.fineDue).toBe(false);
+  });
+
+  it.each([
+    ["normal", 0, 5, 95],
+    ["fast", 0, 5, 90],
+    ["fast", null, 5, 95],
+  ] as const)("relógio %s com ready em %s e queda em %s: vence o primeiro prazo", (option, ready, drop, end) => {
+    let room = started(4, 23, option);
+    const active = activeMember(room);
+    if (ready !== null) room = roomReduce(room, msg(active.id, { type: "ready" }), ready * SEC).room!;
+    room = roomReduce(room, { type: "disconnect", member: active.id }, drop * SEC).room!;
+    if (ready === null) room = roomReduce(room, { type: "tick" }, 20 * SEC).room!;
+    expect(nextDeadline(room, drop * SEC)).toBe(end * SEC);
+    expect(roomReduce(room, { type: "tick" }, end * SEC - 1).room).toBe(room);
+    expect(roomReduce(room, { type: "tick" }, end * SEC).room!.game!.turn).not.toBe(active.seat);
+    const reconnected = roomReduce(room, { type: "connect", member: active.id }, end * SEC);
+    expect(reconnected.room!.game!.turn).not.toBe(active.seat);
+    expect(lastTo(reconnected.outbox, active.id)).toMatchObject({ type: "game", reason: "welcome" });
   });
 
   it("sem relógio, só a espera de queda vale", () => {
     const room = started(2, 24, "off");
+    expect(nextDeadline(room, 0)).toBe(onlineConfig.roomLifetimeMs);
+    expect(roomReduce(room, msg(memberId(0), { type: "options", clock: "fast" }), SEC).outbox[0].message).toMatchObject({ type: "error", code: "wrong_phase" });
     expect(roomReduce(room, { type: "tick" }, 3 * 3600 * SEC).room).toBe(room);
     expect(roomReduce(room, { type: "tick" }, 4 * 3600 * SEC).room!.phase).toBe("closed");
   });
@@ -254,6 +310,7 @@ describe("simulação de 4 clientes com partidas completas", () => {
     expect(result.counts.duplicate ?? 0).toBeGreaterThan(0);
     expect(result.counts.outOfTurn ?? 0).toBeGreaterThan(0);
     expect(result.counts.malformed ?? 0).toBeGreaterThan(0);
+    if (humans === 4 && clock === "fast") expect(result.counts.timeout ?? 0).toBeGreaterThan(0);
     // Fim: o resultado fica 1 h e a sala fecha.
     const closed = roomReduce(room, { type: "tick" }, room.endedAt! + 60 * 60 * SEC);
     expect(closed.room!.phase).toBe("closed");

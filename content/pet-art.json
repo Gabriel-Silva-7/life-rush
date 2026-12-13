@@ -4,22 +4,22 @@
   "pets": {
     "gato": {
       "scale": 0.112,
-      "at": { "home": [0.41, 0.78], "cobertura": [0.37, 0.84] },
+      "at": { "home": [0.41, 0.78], "cobertura": [0.41, 0.885] },
       "alt": { "feliz": "Gato rajado ergue a cauda.", "triste": "Gato rajado abaixa as orelhas e enrola a cauda." }
     },
     "cachorro": {
       "scale": 0.125,
-      "at": { "home": [0.45, 0.81], "cobertura": [0.36, 0.86] },
+      "at": { "home": [0.45, 0.81], "cobertura": [0.4, 0.89] },
       "alt": { "feliz": "Cachorro caramelo olha para cima, de boca aberta.", "triste": "Cachorro caramelo baixa o focinho e as orelhas." }
     },
     "calopsita": {
       "scale": 0.07,
-      "at": { "home": [0.35, 0.76], "cobertura": [0.36, 0.8] },
+      "at": { "home": [0.35, 0.76], "cobertura": [0.42, 0.87] },
       "alt": { "feliz": "Calopsita cinza de face amarela levanta a crista.", "triste": "Calopsita inclina a cabeça, com a crista para trás." }
     },
     "tartaruga": {
       "scale": 0.075,
-      "at": { "home": [0.39, 0.84], "cobertura": [0.32, 0.83] },
+      "at": { "home": [0.39, 0.84], "cobertura": [0.41, 0.885] },
       "alt": { "feliz": "Tartaruga estica o pescoço para cima.", "triste": "Tartaruga recolhe a cabeça sob o casco." }
     }
   }

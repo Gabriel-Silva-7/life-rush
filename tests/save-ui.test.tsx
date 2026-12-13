@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs";
 import { StrictMode } from "react";
 import { act as reactAct, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,7 +15,8 @@ import type { SaveStore } from "../viewkit/save";
 import { createSoundEngine, SOUND_STORAGE_KEY, SoundProvider } from "../viewkit/sound";
 import { makeEnv, MemoryStorage } from "./audio-doubles";
 import { withLegacyMoney } from "./helpers";
-import { endWeek, weekLeft } from "./ui";
+import { chooseFirstEvent, endWeek, weekLeft } from "./ui";
+import { renderTown } from "./town-ui";
 
 afterEach(() => {
   cleanup();
@@ -537,14 +539,14 @@ describe("dados separados do Som e sem regressão do 1+3", () => {
     await click(tab.user, "Começar a partida");
     sound.noteGesture();
     await click(tab.user, /^Som/);
-    expect(env.storage.getItem(SOUND_STORAGE_KEY)).toBe("on");
+    expect(env.storage.getItem(SOUND_STORAGE_KEY)).toBe("off");
     const saved = env.storage.getItem(SAVE_STORAGE_KEY)!;
     expect(saved).not.toBe("on");
     expect(JSON.parse(saved).saveVersion).toBe(SAVE_VERSION);
     await steps(tab.user, 4);
-    expect(env.storage.getItem(SOUND_STORAGE_KEY)).toBe("on"); // jogar não mexe na preferência
+    expect(env.storage.getItem(SOUND_STORAGE_KEY)).toBe("off"); // jogar não mexe na preferência
     await click(tab.user, /^Som/);
-    expect(env.storage.getItem(SOUND_STORAGE_KEY)).toBe("off");
+    expect(env.storage.getItem(SOUND_STORAGE_KEY)).toBe("on");
     expect(env.storage.getItem(SAVE_STORAGE_KEY)).not.toBe(saved); // …e mudar o Som não mexe no save
     expect(JSON.parse(env.storage.getItem(SAVE_STORAGE_KEY)!).session.game).toBeDefined();
     expect([...env.storage.data.keys()].sort()).toEqual(["vj26.save", "vj26.sound"]);
@@ -668,5 +670,27 @@ describe("salvamento durante a partida", () => {
     await click(tab.user, "Apagar");
     expect(storage.getItem(key)).toBeNull();
     expect(storage.getItem(SAVE_STORAGE_KEY)).not.toBeNull();
+  });
+
+  it("na cidade, Jogos salvos abre dentro da tela do jogo, com os estilos dela", async () => {
+    const store = createSaveStore(() => new MemoryStorage());
+    const user = userEvent.setup();
+    await renderTown(<App search="" seed={7} animate={false} withSetup saves={store} nextSeed={() => 99} />);
+    await user.click(startButton());
+    await chooseFirstEvent(user);
+    const open = screen.getAllByRole("button", { name: "Jogos salvos" })[0];
+    expect(open.closest(".proto")).not.toBeNull();
+    await user.click(open);
+    const dialog = await screen.findByRole("dialog", { name: "Jogos salvos" });
+    expect(dialog.closest(".proto")).toBe(open.closest(".proto"));
+    await user.click(within(dialog).getByRole("button", { name: "Voltar ao jogo" }));
+    expect(screen.queryByRole("dialog", { name: "Jogos salvos" })).toBeNull();
+  });
+
+  it("os botões dos espaços não herdam a largura toda e o texto no canto do `li button` global", () => {
+    const rule = readFileSync("views/save/save.css", "utf8").match(/\.proto \.sv-button \{([^}]*)\}/)?.[1] ?? "";
+    expect(rule).toMatch(/width:\s*auto/);
+    expect(rule).toMatch(/justify-content:\s*center/);
+    expect(rule).toMatch(/align-items:\s*center/);
   });
 });

@@ -220,6 +220,35 @@ describe("recusa (nunca lança)", () => {
     expect(edit((s) => { s.session.game.phase = "playing"; }, ended())).toBe("corrupt");
   });
 
+  it("recusa eventos pendentes sem uma resposta possível, inclusive na vez de um bot", () => {
+    for (const slot of [0, 1]) {
+      const save = good();
+      const player = save.session.game.players[slot];
+      Object.assign(player, { cash: 0, hours: 0, pendingEvent: "carteira_perdida" });
+      expect(refusal(save)).toBe("corrupt");
+    }
+  });
+
+  it("recusa refeições e lazer inválidos no resumo", () => {
+    for (const key of ["meals", "leisure"]) {
+      const save = JSON.parse(encodeSave(soloWithSummary(), 0)!);
+      save.session.game.lastSummary.players[0][key] = "muitas";
+      expect(refusal(save)).toBe("corrupt");
+    }
+  });
+
+  it("recusa manutenção com tipo trocado ou número infinito", () => {
+    const save = JSON.parse(encodeSave(soloWithSummary(), 0)!);
+    const maintenance = save.session.game.lastSummary.players[0].maintenance;
+    maintenance.nextHours = false;
+    expect(refusal(save)).toBe("corrupt");
+    maintenance.nextHours = "INFINITO";
+    expect(refusal(JSON.stringify(save).replace('"INFINITO"', "1e400"))).toBe("corrupt");
+    maintenance.nextHours = 30;
+    maintenance.hospital = 1;
+    expect(refusal(save)).toBe("corrupt");
+  });
+
   it("nenhuma mutação de um campo (até 3 níveis) faz o decodificador lançar", () => {
     const base = good();
     const junk: unknown[] = [undefined, null, 0, -1, 1e99, "x", "", true, [], {}, [null], { a: 1 }];

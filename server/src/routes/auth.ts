@@ -69,9 +69,8 @@ export async function authRoutes(app: FastifyInstance, ctx: Ctx): Promise<void> 
     emailVerification: ctx.mailer.enabled,
   }));
 
-  app.get("/api/auth/me", async (request, reply) => {
-    if (!requireAuth(request, reply)) return;
-    return { account: await publicAccount(db, request.auth.account) };
+  app.get("/api/auth/me", async (request) => {
+    return { account: request.auth ? await publicAccount(db, request.auth.account) : null };
   });
 
   app.post("/api/auth/register", async (request, reply) => {

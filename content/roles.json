@@ -29,7 +29,7 @@
       "unit": "semana tranquila",
       "units": "semanas tranquilas",
       "how": "3 pontos por semana que termina com Estresse até 20 e Felicidade 60 ou mais.",
-      "tip": "Parque e cultura toda semana.",
+      "tip": "Visite a Praça e o Centro cultural toda semana.",
       "bot": { "boost": 3, "weights": ["happiness"] }
     },
     {
@@ -57,7 +57,7 @@
       "unit": "ponto",
       "units": "pontos",
       "how": "1 ponto a cada $35 no banco no fim da partida.",
-      "tip": "Deposite cedo, porque o banco não sofre assalto.",
+      "tip": "Deposite cedo no Banco, onde o dinheiro fica protegido de assaltos.",
       "bot": { "boost": 3, "weights": ["money"] }
     },
     {

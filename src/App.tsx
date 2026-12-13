@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ackSummary, act, acceptHandoff, backToSetup, catchUpFor, configureSeats, humanSlots, lastTurnsFor, logTurns, newTurnLog, openingTurnLog,
-  publicTurn, screenOf, sessionFromGame, setupSession, soloSeats, startSession,
+  publicTurn, screenOf, sessionFromGame, setupSession, soloSeats, startSession, viewFor,
 } from "../rules";
 import { normalizeSaveName } from "../rules";
 import type { Action, CatchUp, GameEvent, GameState, Seats, Session, TurnLog, TurnRecord } from "../rules";
 import { stageViewAt } from "../viewkit/replay";
-import { Replay } from "../views/replay/Replay";
+import { describeEvent } from "../viewkit/describe";
+import { useSkipBotReplays } from "../viewkit/replayPreferences";
+import type { BotTurn } from "../views/replay/BotTurns";
 import { blockedReasons, downloadName, downloadText } from "../viewkit/save";
 import type { SaveLoad, SaveStore, SlotEntry } from "../viewkit/save";
 import type { AccountController } from "../viewkit/account";
@@ -14,7 +16,7 @@ import { townLabelOf } from "../viewkit/town";
 import { hudScoreFromView } from "../viewkit/scoreHud";
 import type { Outfit } from "../viewkit/scene";
 import { prefersReducedMotion } from "../viewkit/walk";
-import { EndScreen, PassScreen, SetupScreen, SummaryScreen } from "../views/hotseat/HotSeat";
+import { AdoptionScreen, EndScreen, PassScreen, SetupScreen, SummaryScreen } from "../views/hotseat/HotSeat";
 import type { SetupSave } from "../views/hotseat/HotSeat";
 import { AccountDock, MenuAccount, RewardToasts } from "../views/account/AccountPanel";
 import { MainMenu } from "../views/menu/MainMenu";
@@ -22,15 +24,13 @@ import { seatsForMode } from "../viewkit/menu";
 import type { MenuMode } from "../viewkit/menu";
 import { roomCodeFromSearch } from "../viewkit/live";
 import type { LiveClient } from "../viewkit/live";
-import { Online } from "../views/online/Online";
 import type { OnlineEntry } from "../views/online/Online";
 import type { OnlineStatus } from "../views/menu/MainMenu";
 import { FeedbackProvider, useFeedbackHost } from "../views/feedback/FeedbackLayer";
 import { useSound } from "../viewkit/sound";
-import { Play, stages } from "./Play";
+import { BotTurns, Online, Play, Replay, stages, warmCityArt, warmGameCode, warmOnline } from "./screens";
+import { LoadBoundary } from "../views/load/Load";
 import type { LeftoverProps, SaveNotice, SavesUi } from "./Play";
-
-export { FAST_WALK_FACTOR } from "./Play";
 
 interface AppProps {
   readonly search: string;
@@ -130,11 +130,9 @@ const freshLeftover: LeftoverAsk = { skip: [], asked: {} };
 
 
 /** Vezes de outros jogadores na fila do replay (já na versão pública) e o título do que se vê. */
-interface ReplayQueue {
-  readonly turns: readonly TurnRecord[];
-  readonly kicker: string;
-}
-
+type ReplayQueue =
+  | { readonly kind: "bots"; readonly bots: readonly BotTurn[] }
+  | { readonly kind: "manual"; readonly turns: readonly TurnRecord[] };
 
 /** O que a configuração mostra do salvamento: só semana e modo (sem a sessão, que tem os segredos). */
 const offerOf = (load: SaveLoad): SetupSave => {
@@ -171,8 +169,15 @@ export function App(props: AppProps) {
   // Replay da vez de outros jogadores (bots logo depois de jogar; qualquer um pelo “Ver turno de X”). Só tela: nada aqui
   // muda o jogo nem gasta horas.
   const [replay, setReplay] = useState<ReplayQueue | null>(null);
+  const closeReplay = useCallback(() => setReplay(null), []);
+  const [skipBots, setSkipBots] = useSkipBotReplays();
+  function skipAllReplays() {
+    setSkipBots(true);
+    closeReplay();
+  }
   // Hot-seat: o que aconteceu com quem acabou de receber o aparelho desde a última vez dele (só depois do “Sou eu”).
   const [catchUp, setCatchUp] = useState<CatchUp | null>(null);
+  const [adoptionNotice, setAdoptionNotice] = useState("");
   const [leftover, setLeftoverState] = useState<LeftoverAsk>(freshLeftover);
   const leftoverRef = useRef(leftover);
   // Online ao vivo: as telas da sala (no lugar do menu) e se o servidor responde. Um link `?sala=` abre direto a entrada.
@@ -200,8 +205,13 @@ export function App(props: AppProps) {
 
   /** Bots que acabaram de jogar: a vez deles passa na tela (se o replay automático vale aqui). */
   function watchFinished(finished: readonly TurnRecord[], holder: number | null) {
-    const others = finished.filter((turn) => turn.player !== holder && turn.kind === "bot");
-    if (watchBots && viewParam === "cidade" && others.length > 0) setReplay({ turns: others.map(publicTurn), kicker: "Vez dos bots" });
+    const game = storeRef.current.session.game;
+    if (!watchBots || skipBots || viewParam !== "cidade" || !game) return;
+    const bots = finished.filter((turn) => turn.player !== holder && turn.kind === "bot").map((turn) => ({
+      turn: publicTurn(turn),
+      portraitId: game.players[turn.player].portraitId,
+    }));
+    if (bots.length > 0) setReplay({ kind: "bots", bots });
   }
 
   function setLeftover(next: LeftoverAsk) {
@@ -323,6 +333,12 @@ export function App(props: AppProps) {
   function onAct(action: Action): readonly GameEvent[] {
     const before = storeRef.current.session;
     const result = act(before, action);
+    // O comprovante da adoção fica com quem acabou de jogar, antes das telas públicas.
+    if (before.game && (result.session.phase === "passing" || result.session.phase === "summary")) {
+      const { holder } = before;
+      const adoption = result.events.find((event) => event.type === "ActionDone" && event.player === holder && event.pet);
+      if (adoption && holder !== null) setAdoptionNotice(describeEvent(adoption, viewFor(before.game, holder)));
+    }
     const logged = storeRef.current.log && result.session !== before ? logTurns(storeRef.current.log, result.events, before.game) : null;
     commit(result.session, result.session.phase === "playing" ? result.events : [], logged?.log ?? storeRef.current.log);
     if (logged) watchFinished(logged.finished, before.holder);
@@ -335,7 +351,7 @@ export function App(props: AppProps) {
       feedback.api.fire({
         events: result.events,
         player: before.holder,
-        before: player ? { cash: player.cash, bank: player.bank, debt: player.debt } : null,
+        before: player ?? null,
         gameEnded: result.session.game?.phase === "ended",
       });
     }
@@ -416,13 +432,20 @@ export function App(props: AppProps) {
   function watchTurn(viewer: number, player: number) {
     const log = storeRef.current.log;
     const turn = log ? lastTurnsFor(log, viewer).find((entry) => entry.player === player) : undefined;
-    if (turn) setReplay({ turns: [turn], kicker: "Última vez" });
+    if (turn) setReplay({ kind: "manual", turns: [turn] });
   }
 
   const screen = screenOf(store.session);
   // Feed do placar: a versão pública da última vez de cada outro jogador (só muda quando a gravação ou o aparelho mudam).
   const feedViewer = screen.kind === "play" ? screen.view.viewer : -1;
   const feed = useMemo(() => (store.log && feedViewer >= 0 ? lastTurnsFor(store.log, feedViewer) : []), [store.log, feedViewer]);
+  // Com o menu na tela, o código da partida (e do online, quando existe) chega em segundo plano; na configuração, a
+  // primeira tela da cidade também. Assim "Começar" não espera a rede, e nada disso atrasa o próprio menu.
+  const choosing = screen.kind === "setup";
+  useEffect(() => (choosing ? warmGameCode(viewParam) : undefined), [choosing, viewParam]);
+  useEffect(() => (choosing && live ? warmOnline() : undefined), [choosing, live]);
+  const seating = choosing && !atMenu;
+  useEffect(() => (seating ? warmCityArt(viewParam) : undefined), [seating, viewParam]);
   const loadReplacesAutosave = saved?.kind === "ok"
     ? !saved.info.ended
     : saved?.kind === "unsupported" || saved?.kind === "corrupt" || saved?.kind === "not_solo";
@@ -439,7 +462,11 @@ export function App(props: AppProps) {
     : undefined;
   return (
     <FeedbackProvider api={feedback.api}>
-      {replay ? renderReplay(replay) : renderScreen()}
+      <LoadBoundary label={replay ? "Carregando a vez dos outros…" : "Carregando a partida…"}>
+        {adoptionNotice
+          ? <AdoptionScreen notice={adoptionNotice} onContinue={() => setAdoptionNotice("")} />
+          : replay ? renderReplay(replay) : renderScreen()}
+      </LoadBoundary>
       {accounts && <RewardToasts controller={accounts} />}
       {feedback.layer}
     </FeedbackProvider>
@@ -447,16 +474,30 @@ export function App(props: AppProps) {
 
   function renderReplay(queue: ReplayQueue) {
     const town = viewParam === "cidade";
+    const Stage = town ? stages.get("cidade") : undefined;
+    if (queue.kind === "bots") {
+      if (!Stage) return renderScreen();
+      return (
+        <BotTurns
+          bots={queue.bots}
+          Stage={Stage}
+          reduced={prefersReducedMotion()}
+          onDone={closeReplay}
+          onSkipAll={skipAllReplays}
+        />
+      );
+    }
     return (
       <Replay
         key={`${gameNo}:${queue.turns.map((turn) => `${turn.player}.${turn.week}`).join(",")}`}
         turns={queue.turns}
-        Stage={town ? (stages.get("cidade") ?? null) : null}
+        Stage={Stage ?? null}
         stageView={stageViewAt}
         reduced={prefersReducedMotion()}
         labelOf={town ? townLabelOf : undefined}
-        kicker={queue.kicker}
-        onDone={() => setReplay(null)}
+        kicker="Última vez"
+        onDone={closeReplay}
+        onSkipAll={skipAllReplays}
       />
     );
   }
@@ -524,6 +565,7 @@ export function App(props: AppProps) {
           onOutfit={setOutfit}
           turns={feed}
           onWatch={(player) => watchTurn(screen.view.viewer, player)}
+          botReplay={watchBots && viewParam === "cidade" ? { skip: skipBots, onChange: setSkipBots } : undefined}
           leftover={leftoverFor(screen.view.viewer, screen.view.week)}
           score={hudScoreFromView(screen.view)}
           catchUp={catchUp?.player === screen.view.viewer ? { data: catchUp, onClose: () => setCatchUp(null) } : undefined}

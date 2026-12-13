@@ -4,7 +4,7 @@ import map from "../content/map.json";
 import saveData from "../content/save.json";
 import { equipmentIds, sleepLevels } from "./catalog";
 import { clampCash, places } from "./core";
-import { eventById, eventHoursGain, eventsVersion, isOncePerGame, recentEventLimit } from "./events";
+import { eventById, eventHoursGain, eventsVersion, isOncePerGame, optionBlocker, recentEventLimit } from "./events";
 import { jobById, jobsVersion } from "./jobs";
 import { headlineById } from "./news";
 import { objectiveIds } from "./objectives";
@@ -14,7 +14,7 @@ import { petById, petMoodMax, petPointsMax } from "./pets";
 import { roleById, roleOfferSize } from "./roles";
 import { prankById } from "./sabotage";
 import type { Session } from "./hotseat";
-import type { GameState, PlayerState } from "./types";
+import type { GameState, MaintenanceReport, PlayerState } from "./types";
 
 // Conteúdo e jogo salvo (TS puro): o que fazer quando o conteúdo mudou depois de gravar a partida. Dois passos, nesta
 // ordem: (1) `adaptSession` troca os ids que saíram do conteúdo pelo equivalente definido em `content/save.json`
@@ -78,11 +78,13 @@ const within = (value: number, min: number, max: number) => value >= min && valu
 
 const limits = balance.limits;
 const statKeys = ["money", "health", "education", "happiness", "stress"] as const;
-/** Campos do relatório de manutenção que a tela do resumo lê (número ou verdadeiro/falso). */
-const maintenanceKeys = [
-  "restStress", "mealsMissing", "hungerHealth", "hungerStress", "leisureHappiness", "stressHealth", "stressHappiness", "burnout", "clothesWear", "wearHealth", "wearHappiness", "cityStress",
-  "rentPaid", "rentLate", "rentFine", "rentToDebt", "evictionNotice", "evicted", "homelessNow", "homelessHealth", "interestFrozen", "interest", "passWeeksLeft", "passExpired", "sleepExpired", "hospital", "hospitalCost", "nextHours",
-] as const;
+const maintenanceFields = {
+  restStress: isNum, mealsMissing: isNum, hungerHealth: isNum, hungerStress: isNum, leisureHappiness: isNum,
+  stressHealth: isNum, stressHappiness: isNum, burnout: isBool, clothesWear: isNum, wearHealth: isNum, wearHappiness: isNum,
+  cityStress: isNum, rentPaid: isNum, rentLate: isBool, rentFine: isNum, rentToDebt: isNum, evictionNotice: isBool,
+  evicted: isBool, homelessNow: isBool, homelessHealth: isNum, interestFrozen: isBool, interest: isNum,
+  passWeeksLeft: isNum, passExpired: isBool, sleepExpired: isBool, hospital: isBool, hospitalCost: isNum, nextHours: isNum,
+} satisfies { [Key in keyof MaintenanceReport]: (value: unknown) => value is MaintenanceReport[Key] };
 const tiers = Object.keys(balance.rent.byTier);
 const restLevels = Object.entries(sleepLevels).filter(([, level]) => level.saving).map(([id]) => id);
 
@@ -201,7 +203,14 @@ export function inspectSession(session: Rec): SaveProblem[] {
 
       if (player.pendingEvent !== null) {
         if (!isStr(player.pendingEvent)) bad("format", `${at}.pendingEvent`);
-        else if (!eventById(player.pendingEvent)) bad("event", `${at}.pendingEvent`, player.pendingEvent);
+        else {
+          const event = eventById(player.pendingEvent);
+          if (!event) bad("event", `${at}.pendingEvent`, player.pendingEvent);
+          else if (game.phase === "playing" && isInt(player.cash) && isInt(player.hours)) {
+            const actor = { cash: player.cash, hours: player.hours };
+            if (!event.options.some((option) => optionBlocker(actor, option) === null)) bad("range", `${at}.pendingEvent`, event.id);
+          }
+        }
       }
       const recent = player.recentEvents;
       if (!Array.isArray(recent) || !recent.every(isStr)) bad("format", `${at}.recentEvents`);
@@ -294,10 +303,23 @@ export function inspectSession(session: Rec): SaveProblem[] {
         if (!rec(row) || row.player !== slot || !isStr(row.name) || !rec(row.maintenance)) return bad("format", at);
         stats(row.start, `${at}.start`);
         stats(row.end, `${at}.end`);
-        for (const key of maintenanceKeys) {
+        for (const key of ["meals", "leisure"] as const) {
+          if (!isInt(row[key])) bad("format", `${at}.${key}`);
+          else if (row[key] < 0) bad("range", `${at}.${key}`);
+        }
+        for (const [key, valid] of Object.entries(maintenanceFields)) {
           const value = (row.maintenance as Rec)[key];
           if (value === undefined) bad("field", `${at}.maintenance.${key}`);
-          else if (typeof value !== "number" && typeof value !== "boolean") bad("format", `${at}.maintenance.${key}`);
+          else if (!valid(value)) bad("format", `${at}.maintenance.${key}`);
+        }
+        const { pet } = row;
+        if (pet !== undefined) {
+          if (!rec(pet) || !isStr(pet.id) || !isInt(pet.moodBefore) || !isInt(pet.mood) || !isBool(pet.cared) ||
+            !isInt(pet.points) || !isBool(pet.left) || !isNum(pet.leaveStress) || !rec(pet.perk) || !Object.values(pet.perk).every(isNum)) {
+            bad("format", `${at}.pet`);
+          } else if (!petById(pet.id)) {
+            bad("pet", `${at}.pet`, pet.id);
+          }
         }
       });
     }

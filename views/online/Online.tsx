@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { isRoomCode, normalizeName, onlineConfig, reconnectDelayMs } from "../../rules/online";
-import type { CloseReason, ErrorCode, LobbyView } from "../../rules/online";
+import online from "../../content/online.json";
+import { clockOptions, isRoomCode, normalizeName, onlineConfig, reconnectDelayMs } from "../../rules/online";
+import type { ClockOption, CloseReason, ErrorCode, LobbyView } from "../../rules/online";
 import { emptyMatch, failureText, matchReduce, normalizeRoomCode, roomLink } from "../../viewkit/live";
 import type { LiveClient, RoomInfo, RoomSocket } from "../../viewkit/live";
 import "../../src/prototype.css";
@@ -311,8 +312,10 @@ function RoomScreen({ live, code, search, animate, onOver, onLeft }: {
   const [lobby, setLobby] = useState<LobbyView | null>(null);
   // A partida: só o que o servidor mandou (a própria `view`, os passos dos outros, o resumo e o resultado).
   const [box, dispatchMatch] = useReducer(matchReduce, emptyMatch);
+  const [clockReceivedAt, setClockReceivedAt] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [link, setLink] = useState<Link>("open");
+  const [restarting, setRestarting] = useState(false);
   // Cada valor novo abre uma conexão nova.
   const [attempt, setAttempt] = useState(0);
   const socket = useRef<RoomSocket | null>(null);
@@ -391,6 +394,11 @@ function RoomScreen({ live, code, search, animate, onOver, onLeft }: {
     const connection = live.connect(code, {
       onMessage(message) {
         if (ended) return;
+        if (message.type === "restarting") {
+          setRestarting(true);
+          return;
+        }
+        setRestarting(false);
         reconnect.back();
         switch (message.type) {
           case "lobby":
@@ -405,7 +413,10 @@ function RoomScreen({ live, code, search, animate, onOver, onLeft }: {
           case "accepted":
           case "rejected":
             // Na volta (`welcome`), a tela é refeita só com o que o servidor manda: nada do que havia é reaproveitado.
-            if (message.type === "game") setNotice(null);
+            if (message.type === "game") {
+              setClockReceivedAt(performance.now());
+              setNotice(null);
+            }
             dispatchMatch({ kind: "message", message });
             return;
           case "error":
@@ -464,10 +475,10 @@ function RoomScreen({ live, code, search, animate, onOver, onLeft }: {
   }
 
   const connection =
-    link === "retrying" ? (
+    link !== "lost" && (link === "retrying" || restarting) ? (
       <p className="ol-reconnecting" role="status" aria-live="polite">
         <span className="ol-spinner" aria-hidden="true" />
-        Reconectando…
+        {restarting ? online.restarting : "Reconectando…"}
       </p>
     ) : link === "lost" ? (
       <div className="ol-lost" role="alert">
@@ -481,6 +492,7 @@ function RoomScreen({ live, code, search, animate, onOver, onLeft }: {
       <OnlineGame
         code={code}
         match={box.match}
+        clockReceivedAt={clockReceivedAt}
         dispatch={dispatchMatch}
         send={(message) => {
           const ok = socket.current?.send(message) ?? false;
@@ -502,6 +514,7 @@ function RoomScreen({ live, code, search, animate, onOver, onLeft }: {
       lobby={lobby}
       notice={notice}
       connection={connection}
+      onClock={(clock) => send({ type: "options", clock })}
       onKick={(member) => send({ type: "kick", member })}
       onStart={() => send({ type: "start" })}
       onLeave={leave}
@@ -509,12 +522,13 @@ function RoomScreen({ live, code, search, animate, onOver, onLeft }: {
   );
 }
 
-function LobbyScreen({ live, code, lobby, notice, connection, onKick, onStart, onLeave }: {
+function LobbyScreen({ live, code, lobby, notice, connection, onClock, onKick, onStart, onLeave }: {
   live: LiveClient;
   code: string;
   lobby: LobbyView | null;
   notice: string | null;
   connection: ReactNode;
+  onClock: (clock: ClockOption) => void;
   onKick: (member: number) => void;
   onStart: () => void;
   onLeave: () => void;
@@ -594,6 +608,20 @@ function LobbyScreen({ live, code, lobby, notice, connection, onKick, onStart, o
           </ol>
         )}
       </section>
+
+      {lobby && (isHost ? (
+        <label className="ol-field">
+          <span className="ol-label">{online.clockText.label}</span>
+          <select className="ol-input" value={lobby.clock} onChange={(event) => {
+            const clock = clockOptions.find((option) => option === event.currentTarget.value);
+            if (clock) onClock(clock);
+          }}>
+            {clockOptions.map((option) => <option key={option} value={option}>{online.clockText.options[option]}</option>)}
+          </select>
+        </label>
+      ) : (
+        <p className="ol-text">{online.clockText.label} · {online.clockText.options[lobby.clock]}</p>
+      ))}
 
       {connection}
       {notice && <p className="ol-alert" role="alert">{notice}</p>}

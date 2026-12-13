@@ -1,7 +1,7 @@
 // Simulação em lote da partida solo (só para medir; não faz parte do jogo). Os jogadores são todos automáticos.
 import balance from "../content/balance.json";
 import { botChoose, moneyOf, newGame, step } from "../rules";
-import type { BotChoice, GameEvent, GameState, StepResult } from "../rules";
+import type { BotChoice, GameEvent, GameState, Seat, StepResult } from "../rules";
 import { nextRandom } from "../rules/rng";
 
 export const PROFILES = ["bot_grana", "bot_estudo", "bot_zen"] as const;
@@ -53,6 +53,8 @@ export interface GameStats {
 
 /** Pontos de extensão opcionais da simulação (sem eles, cada jogador joga com o perfil dado). */
 export interface SimHooks {
+  /** Elenco inicial opcional para controlar o sorteio dos papéis. */
+  readonly seats?: readonly Seat[];
   /** Decide o turno atual no lugar de `botChoose(state)`. */
   readonly choose?: (state: GameState) => BotChoice;
   /** Chamado depois de cada passo, com o estado de antes e o resultado. */
@@ -61,10 +63,20 @@ export interface SimHooks {
   readonly setup?: (state: GameState) => GameState;
 }
 
+/**
+ * Os lugares do solo, todos automáticos e com os perfis dados. A partida começa como uma partida só de bots: cada lugar,
+ * o 0 inclusive, já sai com o papel que o seu perfil escolhe entre os oferecidos.
+ */
+export function botSeats(profiles: readonly string[]): readonly Seat[] {
+  return (balance.solo.players as readonly Seat[]).map((seat, i) => ({ ...seat, kind: "bot", profile: profiles[i] }));
+}
+
 /** Joga uma partida inteira com os perfis dados (um por jogador). */
 export function simulate(seed: number, profiles: readonly string[], hooks: SimHooks = {}): GameStats {
-  let state = newGame(seed);
-  state = { ...state, players: state.players.map((p, i) => ({ ...p, kind: "bot", profile: profiles[i] })) };
+  let state = newGame(seed, hooks.seats ?? botSeats(profiles));
+  if (hooks.seats) {
+    state = { ...state, players: state.players.map((player, i) => ({ ...player, kind: "bot", profile: profiles[i] })) };
+  }
   if (hooks.setup) state = hooks.setup(state);
   const decisions: number[] = Array.from({ length: balance.weeks }, () => 0);
   const actions: number[] = Array.from({ length: balance.weeks }, () => 0);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +9,9 @@ import { legalActions, objectiveDefs } from "../rules";
 import type { Action, GameState, ObjectiveId, PlayerState } from "../rules";
 import type { Room, ServerMessage } from "../rules/online";
 import type { LiveClient } from "../viewkit/live";
+import { createSoundEngine, recipes, SoundProvider } from "../viewkit/sound";
+import type { SoundEngine } from "../viewkit/sound";
+import { makeEnv } from "./audio-doubles";
 import { devText } from "./dev-text";
 import { FakeLiveServer } from "./live-doubles";
 import { chooseFirstRole, closeRentNotice, endWeek, skipLastChance } from "./ui";
@@ -29,8 +32,9 @@ vi.setConfig({ testTimeout: 240_000 });
 const reduceMotion = () =>
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: /reduce/.test(query), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }));
 
-function openApp(live: LiveClient) {
-  render(<App search="" seed={7} animate={false} withSetup withMenu nextSeed={() => 99} live={live} />);
+function openApp(live: LiveClient, sound?: SoundEngine) {
+  const app = <App search="" seed={7} animate={false} withSetup withMenu nextSeed={() => 99} live={live} />;
+  render(sound ? <SoundProvider engine={sound}>{app}</SoundProvider> : app);
   return userEvent.setup();
 }
 
@@ -39,9 +43,9 @@ const seatOf = (server: FakeLiveServer, member: string) => server.room!.members.
 const gameOf = (server: FakeLiveServer) => server.room!.game!;
 
 /** Ana cria a sala pelo navegador, Bia entra por outro aparelho e Ana começa a partida. */
-async function startMatch(server: FakeLiveServer) {
+async function startMatch(server: FakeLiveServer, sound?: SoundEngine) {
   reduceMotion();
-  const user = openApp(server.client());
+  const user = openApp(server.client(), sound);
   await waitFor(() => expect(onlineButton().disabled).toBe(false));
   await user.click(onlineButton());
   const field = screen.getByLabelText("Seu nome");
@@ -406,8 +410,41 @@ describe("partida online: quem assiste", () => {
   });
 });
 
+describe("relógio por vez", () => {
+  it.each([true, false])("quem assiste recebe o relógio, conta e avisa uma vez com som ligado=%s", async (enabled) => {
+    const server = new FakeLiveServer();
+    const env = makeEnv();
+    const sound = createSoundEngine(env.deps);
+    sound.setEnabled(enabled);
+    sound.noteGesture();
+    const { bia } = await startMatch(server, sound);
+    const timer = screen.getByRole("timer", { name: "Tempo restante da vez" });
+    expect(timer.textContent).toContain("3:00");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    await server.message(bia, { type: "ready" });
+    act(() => vi.advanceTimersByTime(149_000));
+    expect(timer.textContent).toContain("0:31");
+    expect(timer.dataset.warning).toBe("false");
+    const heard = () => env.contexts[0]?.oscillators.length ?? 0;
+    const before = heard();
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(timer.textContent).toContain("0:30");
+    expect(timer.dataset.warning).toBe("true");
+    expect(heard() - before).toBe(enabled ? recipes.clockWarning.length : 0);
+
+    server.now += 149_500;
+    await server.input({ type: "connect", member: bia });
+    expect(timer.textContent).toContain("0:31");
+    act(() => vi.advanceTimersByTime(500));
+    expect(timer.textContent).toContain("0:30");
+    expect(heard() - before).toBe(enabled ? recipes.clockWarning.length : 0);
+    act(() => vi.advanceTimersByTime(40_000));
+    expect(timer.textContent).toContain("0:00");
+  });
+});
+
 describe("partida online: fim da semana", () => {
-  it("o resumo aparece para todos ao mesmo tempo; quem abre a semana manda `ready` ao fechar; depois, “desde a sua última vez”", async () => {
+  it("o resumo aparece para todos; quem abre a semana manda `ready` depois de ver o que os outros fizeram", async () => {
     const server = new FakeLiveServer();
     const { user, ana, bia } = await startMatch(server);
     await guestTurn(server, bia, 2);
@@ -422,14 +459,8 @@ describe("partida online: fim da semana", () => {
     expect(game.turn).toBe(first);
     const readyBefore = server.browserSocket!.sent.filter((message) => message.type === "ready").length;
     await closeSummary(user);
-    const readyAfter = server.browserSocket!.sent.filter((message) => message.type === "ready").length;
-    if (first === seatOf(server, ana)) {
-      expect(readyAfter).toBe(readyBefore + 1);
-      expect(server.room!.turnClock?.readyAt).not.toBeNull();
-    } else {
-      expect(readyAfter).toBe(readyBefore);
-      await guestTurn(server, bia, 0);
-    }
+    expect(server.browserSocket!.sent.filter((message) => message.type === "ready")).toHaveLength(readyBefore);
+    if (first !== seatOf(server, ana)) await guestTurn(server, bia, 0);
     // A vez de Ana começa com o que mudou para ela e o que os outros fizeram (na versão pública).
     const catchUp = await screen.findByRole("dialog", { name: "Desde a sua última vez" });
     expect(catchUp.textContent).toMatch(/Os outros jogaram/);
@@ -437,6 +468,9 @@ describe("partida online: fim da semana", () => {
     expect(catchUp.textContent).toMatch(/Virada da semana 1/);
     await user.click(within(catchUp).getByRole("button", { name: "Começar a minha vez" }));
     expect(screen.queryByRole("dialog", { name: "Desde a sua última vez" })).toBeNull();
+    expect(server.browserSocket!.sent.filter((message) => message.type === "ready")).toHaveLength(readyBefore + 1);
+    expect(server.room!.turnClock?.readyAt).not.toBeNull();
+    expect(screen.getByRole("timer", { name: "Tempo restante da vez" }).textContent).toContain("3:00");
   });
 });
 

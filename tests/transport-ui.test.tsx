@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
+import { mapButton, renderTown } from "./town-ui";
 import { places, viewFor } from "../rules";
 import type { GameView, PlayerState } from "../rules";
 import { at, fresh } from "./helpers";
@@ -23,9 +24,8 @@ vi.setConfig({ testTimeout: 30_000 });
 const hud = (label: RegExp) => screen.getByLabelText(label).textContent;
 const hours = () => weekLeft();
 const money = () => hud(/^Mão:/);
-const mapButton = (label: string) => screen.findByRole("button", { name: new RegExp(`^${label}, (?:[^,]+, )?(caminhar|local atual)`) }, { timeout: 10_000 });
 const chooser = () => screen.queryByRole("group", { name: /^Como ir para/ });
-const open = () => render(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
+const open = () => renderTown(<App search="" seed={1} initialState={fresh(1)} animate={false} />);
 const place = (id: string) => places.find((p) => p.id === id)!;
 
 /** Projeção do humano (`viewFor`) com o jogador num lugar, com campos e horas opcionais. */
@@ -35,19 +35,19 @@ function game(placeId: string, patch: Partial<PlayerState> = {}, hoursLeft?: num
 
 describe("escolha de viagem na cidade padrão", () => {
   it("começa a pé: Padaria (1 h) e Mercado (2 h) seguem o atalho direto, sem escolha nem custo extra", async () => {
-    const user = userEvent.setup();
-    open();
+    const user = userEvent.setup({ delay: null });
+    await open();
     expect(money()).toBe("120");
-    await user.click(await mapButton("Mercado"));
+    await user.click(mapButton("Mercado"));
     expect(chooser()).toBeNull();
     expect(hours()).toBe("29 h");
     expect(money()).toBe("120");
   });
 
   it("trecho longo: selecionar e trocar de modo nunca cobram; mostra modo, tempo e tarifa antes da confirmação", async () => {
-    const user = userEvent.setup();
-    open();
-    await user.click(await mapButton("Terminal"));
+    const user = userEvent.setup({ delay: null });
+    await open();
+    await user.click(mapButton("Terminal"));
     const box = chooser()!;
     expect(box).toBeTruthy();
     // nada foi cobrado só por selecionar
@@ -90,9 +90,9 @@ describe("escolha de viagem na cidade padrão", () => {
   });
 
   it("cancelar (botão ou Escape) não cobra e devolve o foco ao destino", async () => {
-    const user = userEvent.setup();
-    open();
-    const hit = await mapButton("Terminal");
+    const user = userEvent.setup({ delay: null });
+    await open();
+    const hit = mapButton("Terminal");
     await user.click(hit);
     await user.click(within(chooser()!).getByRole("button", { name: "Cancelar" }));
     expect(chooser()).toBeNull();
@@ -109,9 +109,9 @@ describe("escolha de viagem na cidade padrão", () => {
   });
 
   it("teclado: Enter no destino abre a escolha com o foco na confirmação; Enter de novo vai a pé (padrão)", async () => {
-    const user = userEvent.setup();
-    open();
-    const hit = await mapButton("Terminal");
+    const user = userEvent.setup({ delay: null });
+    await open();
+    const hit = mapButton("Terminal");
     act(() => hit.focus());
     await user.keyboard("{Enter}");
     const go = within(chooser()!).getByRole("button", { name: "Ir para Terminal" });
@@ -123,8 +123,8 @@ describe("escolha de viagem na cidade padrão", () => {
   });
 
   it("toque: o primeiro toque seleciona e abre a escolha; nada é cobrado até confirmar", async () => {
-    open();
-    const hit = await mapButton("Terminal");
+    await open();
+    const hit = mapButton("Terminal");
     fireEvent.pointerDown(hit, { pointerType: "touch" });
     fireEvent.click(hit);
     expect(chooser()).toBeTruthy();
@@ -141,9 +141,9 @@ describe("escolha de viagem na cidade padrão", () => {
   });
 
   it("lista de Destinos: trecho longo seleciona o destino no mapa (sem cobrar); trecho curto caminha direto", async () => {
-    const user = userEvent.setup();
-    open();
-    await mapButton("Apartamento");
+    const user = userEvent.setup({ delay: null });
+    await open();
+    mapButton("Apartamento");
     await user.click(screen.getByRole("button", { name: "Destinos" }));
     await user.click(within(screen.getByRole("dialog", { name: "Destinos" })).getByRole("button", { name: /^Terminal/ }));
     expect(screen.queryByRole("dialog", { name: "Destinos" })).toBeNull();
@@ -158,10 +158,24 @@ describe("escolha de viagem na cidade padrão", () => {
     expect(hours()).toBe("29 h");
   });
 
+  it.each([
+    ["rain", null, "evita a demora da chuva a pé"],
+    ["normal", "mare_vento", "evita o atraso a pé anunciado na Gazeta"],
+  ] as const)("explica por que o carro aparece no trecho curto (%s, %s)", async (weather, news, reason) => {
+    const user = userEvent.setup({ delay: null });
+    const game = at({ ...fresh(1), weather, news }, "home", { transport: { car: true, ticket: false, pass: 0 } });
+    await renderTown(<App search="" seed={1} initialState={game} animate={false} />);
+    await user.click(mapButton("Mercado"));
+    const car = within(chooser()!).getByRole<HTMLInputElement>("radio", { name: /^Carro/ });
+    expect(car.disabled).toBe(false);
+    expect(document.getElementById(car.getAttribute("aria-describedby")!)?.textContent)
+      .toBe(`Trecho curto. O carro não encurta o caminho, mas ${reason}.`);
+  });
+
   it("comprar o bilhete no Terminal (mesmo valor), usá-lo uma vez e depois pagar ao confirmar", async () => {
-    const user = userEvent.setup();
-    open();
-    await user.click(await mapButton("Terminal"));
+    const user = userEvent.setup({ delay: null });
+    await open();
+    await user.click(mapButton("Terminal"));
     await user.click(within(chooser()!).getByRole("button", { name: "Ir para Terminal" })); // a pé: 3 h
     const dialog = screen.getByRole("dialog");
     const buy = within(dialog).getByRole("button", { name: "Bilhete unitário de ônibus, $8" });
@@ -174,7 +188,7 @@ describe("escolha de viagem na cidade padrão", () => {
     expect(money()).toBe("112");
     await user.click(within(dialog).getByRole("button", { name: "Voltar ao mapa" }));
 
-    await user.click(await mapButton("Apartamento")); // 2 h a pé; com o bilhete o ônibus custa 1 h e nada de dinheiro
+    await user.click(mapButton("Apartamento")); // 2 h a pé; com o bilhete o ônibus custa 1 h e nada de dinheiro
     const box = chooser()!;
     expect(within(box).getByText("encurta o caminho · bilhete pré-pago")).toBeTruthy();
     await user.click(within(box).getByRole("radio", { name: /Ônibus/ }));
@@ -187,7 +201,7 @@ describe("escolha de viagem na cidade padrão", () => {
 
     // sem bilhete, a próxima viagem longa paga a tarifa ao confirmar
     await user.keyboard("{Escape}");
-    await user.click(await mapButton("Terminal"));
+    await user.click(mapButton("Terminal"));
     expect(within(chooser()!).getByText("encurta o caminho · $8")).toBeTruthy();
   });
 });
@@ -225,7 +239,7 @@ describe("escolha de viagem: motivos em texto e vantagem", () => {
     const state = game("home", { transport: { car: true, ticket: false, pass: 0 } });
     const padaria = tripOptions(state, from, place("padaria"));
     expect(padaria.alternatives).toBe(false);
-    expect(padaria.options.find((o) => o.mode === "car")).toMatchObject({ actionable: false, reason: "Sem vantagem sobre ir a pé." });
+    expect(padaria.options.find((o) => o.mode === "car")).toMatchObject({ actionable: false, reason: "Trecho curto. O carro não poupa tempo aqui." });
     const mercado = tripOptions(state, from, place("mercado"));
     expect(mercado.options.find((o) => o.mode === "bus")).toMatchObject({ actionable: false, reason: "O ônibus não serve este trecho." });
     expect(mercado.options.find((o) => o.mode === "car")).toMatchObject({ actionable: false });
@@ -277,10 +291,26 @@ describe("Terminal, Revenda e HUD", () => {
   it("a Revenda libera a compra com saldo e mostra o carro como já comprado depois", () => {
     const rich = render(<PlaceMenu state={game("revenda", { cash: 300 })} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Carro simples, $240" }).getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Prévia: Carro simples" }));
+    expect(screen.getByText(/Encurta as viagens longas, de graça; nas curtas, não poupa tempo/)).toBeTruthy();
+    const about = document.querySelector(".pm-about")?.textContent ?? "";
+    expect(about).toMatch(/encurta as viagens longas/);
+    expect(about).not.toMatch(/todas as suas viagens/);
     rich.unmount();
     render(<PlaceMenu state={game("revenda", { cash: 300, transport: { car: true, ticket: false, pass: 0 } })} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole("button", { name: /Carro simples.*já comprado/ }).getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText("O carro é seu: ele encurta os caminhos, de graça.")).toBeTruthy();
+    expect(screen.getByText("O carro é seu. Encurta as viagens longas, de graça. Nas curtas, não poupa tempo.")).toBeTruthy();
+  });
+
+  it("o retorno visível da compra explica o que o carro faz nos trechos longos e curtos", async () => {
+    const user = userEvent.setup({ delay: null });
+    const initial = at(fresh(1), "revenda", { cash: 300 });
+    await renderTown(<App search="" seed={1} initialState={initial} animate={false} />);
+    await user.click(mapButton("Revenda de carros"));
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Carro simples, $240" }));
+    const feedback = within(dialog).getByText(/Você comprou o carro simples. Encurta as viagens longas, de graça. Nas curtas, não poupa tempo./);
+    expect(feedback.classList.contains("sr-only")).toBe(false);
   });
 
   it("o HUD só mostra carro e bilhete quando o jogador os tem", () => {
@@ -289,7 +319,8 @@ describe("Terminal, Revenda e HUD", () => {
     expect(screen.queryByLabelText(/Bilhete de ônibus guardado/)).toBeNull();
     none.unmount();
     render(<TownHud state={game("home", { transport: { car: true, ticket: true, pass: 0 } })} outfit="a" cost={null} />);
-    expect(screen.getByLabelText(/Você tem um carro/)).toBeTruthy();
+    expect(screen.getByLabelText("Você tem um carro. Encurta as viagens longas, de graça. Nas curtas, não poupa tempo.")).toBeTruthy();
+    expect(screen.getByText("Carro · encurta só viagens longas")).toBeTruthy();
     expect(screen.getByLabelText(/Bilhete de ônibus guardado/)).toBeTruthy();
   });
 });

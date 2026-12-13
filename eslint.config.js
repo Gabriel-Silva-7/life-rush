@@ -1,8 +1,7 @@
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  // Saídas de build: a do jogo e o pacote do servidor (esbuild).
-  { ignores: ["dist/", "server/dist/"] },
+  { ignores: ["dist/", "server/dist/", "test-results/"] },
   ...tseslint.configs.recommended,
   {
     files: ["rules/**/*.{js,mjs,cjs,ts,tsx,mts,cts}"],

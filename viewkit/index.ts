@@ -40,8 +40,15 @@ export interface EndWeekPrompt {
   readonly onConfirm: () => void;
 }
 
+export interface BotReplayPreference {
+  readonly skip: boolean;
+  readonly onChange: (skip: boolean) => void;
+}
+
 /** Fluxo da partida controlado pelo App (resumo da semana, placar, novo jogo); só estado de interface. */
 export interface FlowProps {
+  readonly botReplay?: BotReplayPreference;
+  readonly promotion?: { readonly event: Extract<GameEvent, { type: "ActionDone" }>; readonly onClose: () => void };
   /** Há resumo de semana encerrada ainda não visto. */
   readonly summaryDue: boolean;
   readonly onAckSummary: () => void;
@@ -80,6 +87,9 @@ export type PresenceOf = (player: number) => Presence | null;
 export interface StageProps extends ViewProps {
   readonly walk: WalkAnim | null;
   readonly outfit: Outfit;
+  /** Identidade pública do peão exibido durante a vez de um bot. */
+  readonly replayPawn?: { readonly index: number; readonly name: string; readonly portraitId: string };
+
   /** Cidade: destino selecionado (aguardando confirmação) e a troca dele. Selecionar nunca cobra nada. */
   readonly selectedId?: string | null;
   readonly onSelect?: (placeId: string | null) => void;

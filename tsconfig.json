@@ -6,5 +6,6 @@
     "types": ["vite/client"],
     "skipLibCheck": true
   },
-  "include": ["src", "viewkit", "views", "tests"]
+  "include": ["src", "viewkit", "views", "tests"],
+  "exclude": ["tests/e2e"]
 }

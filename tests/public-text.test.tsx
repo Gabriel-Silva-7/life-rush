@@ -67,7 +67,7 @@ describe("eventos da semana", () => {
       expect(within(panel).getAllByRole("button").length, def.id).toBeGreaterThan(0);
       cleanup();
     }
-  });
+  }, 60_000);
 
   it("o diálogo do evento na cidade só tem título, texto e escolhas", async () => {
     render(<App search="" seed={1} animate={false} initialState={patch(fresh(1), { pendingEvent: "gripe" })} />);

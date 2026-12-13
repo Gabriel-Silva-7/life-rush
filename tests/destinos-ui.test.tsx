@@ -52,6 +52,19 @@ describe("lista de Destinos", () => {
     expect(list.textContent).not.toMatch(devText);
   });
 
+  it("avisa que o segundo toque no destino confirma a viagem", async () => {
+    const { user, list } = await openList();
+    const mercado = within(list).getByRole("button", { name: /^Mercado/ });
+    const touch = () => user.pointer([{ keys: "[TouchA>]", target: mercado }, { keys: "[/TouchA]", target: mercado }]);
+
+    await touch();
+    expect(within(mercado).getByText("Toque de novo")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Mercado" })).toBeNull();
+
+    await touch();
+    expect(await screen.findByRole("dialog", { name: "Mercado" })).toBeTruthy();
+  });
+
   it("um lugar vazio continua levando até lá e abre um menu com o motivo", async () => {
     const { user, list } = await openList();
     await user.click(list.querySelector('button[data-place="padaria"]')!);

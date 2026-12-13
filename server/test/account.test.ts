@@ -38,7 +38,7 @@ describe("LGPD: exportar e excluir", () => {
     expect((await c.get("/api/auth/me")).status).toBe(200);
     const done = await c.del("/api/account", { confirm: "EXCLUIR", password: GOOD_PASSWORD });
     expect(done.status).toBe(200);
-    expect((await c.get("/api/auth/me")).status).toBe(401);
+    expect(await c.get("/api/auth/me")).toMatchObject({ status: 200, json: { account: null } });
     for (const table of ["accounts", "sessions", "xp_events", "account_achievements", "game_claims", "email_tokens"]) {
       expect([table, (await h.db.query(`select count(*)::int as n from ${table}`)).rows[0].n]).toEqual([table, 0]);
     }
@@ -68,7 +68,7 @@ describe("recuperação de senha e verificação de e-mail", () => {
     // Uso único.
     expect((await other.post("/api/auth/password/reset", { token, password: nova + "x" })).json.error).toBe("link_invalido");
     // Sessão antiga caiu; senha antiga não vale; a nova sim.
-    expect((await c.get("/api/auth/me")).status).toBe(401);
+    expect(await c.get("/api/auth/me")).toMatchObject({ status: 200, json: { account: null } });
     expect((await other.login("reset@teste.com")).status).toBe(401);
     expect((await other.login("reset@teste.com", nova)).status).toBe(200);
   });

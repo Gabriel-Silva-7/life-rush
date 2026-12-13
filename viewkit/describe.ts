@@ -1,6 +1,7 @@
 import { prankCounter, busFare, debtCap, eventById, findOffer, headlineById, jobById, newsClosed, newsGains, offerCost, offerPrice, optionHours, optionPreview, previewOption, petBuy, petById, passWeeks, places, rentEveryWeeks, roleById, sameBuilding, shiftPay, shiftsToPromotion, sleepLevels, travelQuote } from "../rules";
 import { blockedForAttacker, prankBlockerText, prankName } from "./sabotage";
 import { SEMANA_CHEIA, TIME_UP, timeUpText } from "./time";
+import { carTravelBenefit } from "./travel";
 import type { ActionRejection, BankOp, BankRejection, CashLoss, Deltas, EquipmentId, EventOption, EventOutcome, GameEvent, GameView, JobState, Offer, PlayerView, PreviewActor, SleepLevel, WalkRejection } from "../rules";
 
 /** Resolve o nome mostrado na cena (a vista pode renomear lugares, ex.: “Apartamento”). */
@@ -302,7 +303,7 @@ export function blockerText(reason: ActionRejection, offer: Offer, state: GameVi
     case "education_required":
       return `Precisa de Educação ${jobById(offer.job ?? "")?.minEducation ?? 0}; a sua é ${state.player.education}.`;
     case "no_pet":
-      return "Você ainda não tem pet. Adote um no balcão Only Patinhas, no Shopping.";
+      return "Você ainda não tem pet. Adote um no balcão Only Patinhas, na Loja de móveis.";
     case "pet_cared":
       return "O pet já foi cuidado nesta semana.";
     case "pet_closed":
@@ -400,13 +401,13 @@ export function describeEvent(event: GameEvent | undefined, state: GameView, cus
       const bought = event.unlocked
         ? ` Comprado: ${equipmentNames[event.unlocked]}.`
         : event.vehicle
-          ? " Você comprou o carro simples: ele encurta os caminhos, de graça."
+          ? ` Você comprou o carro simples. ${carTravelBenefit}`
           : event.ticket
             ? " Bilhete guardado para a sua próxima viagem de ônibus."
             : event.pass
               ? ` Passe de ônibus válido por ${event.pass} semanas: tarifa $0 no ônibus.`
               : event.pet
-                ? ` Pet adotado: ${petById(event.pet)?.label ?? event.pet}. Esta semana já conta como cuidada; cuide em casa a partir da próxima.`
+                ? ` Pet adotado: ${petById(event.pet)?.label ?? event.pet}. Esta semana já conta como cuidada. A partir da próxima, use “Cuidar do pet” em casa ou na praça se estiver sem moradia.`
                 : event.petCared
                   ? " Pet cuidado nesta semana: o humor volta ao máximo na virada."
                   : "";

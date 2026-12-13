@@ -15,8 +15,10 @@ import { Play, stages } from "../../src/Play";
 import { Modal, ResultPanel, ScoreTable, TurnFeed } from "../flow/Flow";
 import { ScorePanel } from "../flow/Score";
 import { useFeedback } from "../feedback/FeedbackLayer";
+import { useSound } from "../../viewkit/sound";
 import { SummaryScreen } from "../hotseat/HotSeat";
 import { LiveReplay, LiveReplayList, Replay } from "../replay/Replay";
+import { TurnClockHud } from "./TurnClockHud";
 import "./online.css";
 
 // A partida online na tela de um jogador. Tudo vem do estado da partida no cliente (só o que o servidor mandou): na
@@ -26,6 +28,7 @@ import "./online.css";
 export interface OnlineGameProps {
   readonly code: string;
   readonly match: MatchState;
+  readonly clockReceivedAt: number;
   readonly dispatch: (input: MatchInput) => void;
   /** Manda uma mensagem pela conexão da sala; `false` se ela não está aberta. */
   readonly send: (message: Outbound) => boolean;
@@ -41,7 +44,7 @@ export interface OnlineGameProps {
   readonly animate?: boolean;
 }
 
-export function OnlineGame({ code, match, dispatch, send, onExit, connection, notice, search, animate = true }: OnlineGameProps) {
+export function OnlineGame({ code, match, clockReceivedAt, dispatch, send, onExit, connection, notice, search, animate = true }: OnlineGameProps) {
   const feedback = useFeedback();
   const [location, setLocation] = useState(search);
   const [outfit, setOutfit] = useState<Outfit>("a");
@@ -64,6 +67,30 @@ export function OnlineGame({ code, match, dispatch, send, onExit, connection, no
   const mine = isMyTurn(match);
   const presence = (player: number) => presenceOf(match.seats[player]);
   const behind = stepsBehind(match);
+  const summary = summaryDue(match);
+  const clock = match.clock;
+  const turnKey = `${view.week}:${view.turn}`;
+  const warnedTurn = useRef<string | null>(null);
+  const sound = useSound();
+  const timer = clock?.remainingMs != null && (
+    <TurnClockHud
+      remainingMs={clock.remainingMs}
+      running={clock.running}
+      receivedAt={clockReceivedAt}
+      onWarning={() => {
+        if (warnedTurn.current === turnKey) return;
+        warnedTurn.current = turnKey;
+        sound.play("clockWarning");
+      }}
+    />
+  );
+
+  useEffect(() => {
+    if (mine && !match.seats[you]?.left && !watch && !summary && !match.catchUp && (reduced || behind === 0)
+      && clock?.remainingMs != null && !clock.running) {
+      send({ type: "ready" });
+    }
+  }, [mine, match.seats, you, watch, summary, match.catchUp, reduced, behind, clock, send]);
 
   // Retorno (som e números voando) da própria jogada, quando o resultado chega; e o "não" de uma recusa.
   const firedOwn = useRef(match.own?.n ?? 0);
@@ -71,7 +98,7 @@ export function OnlineGame({ code, match, dispatch, send, onExit, connection, no
     const own = match.own;
     if (!own || own.n === firedOwn.current) return;
     firedOwn.current = own.n;
-    feedback.fire({ events: own.events, player: you, before: { cash: own.before.cash, bank: own.before.bank, debt: own.before.debt } });
+    feedback.fire({ events: own.events, player: you, before: own.before });
   }, [match.own, feedback, you]);
   const firedRefusal = useRef(match.refusal?.n ?? 0);
   useEffect(() => {
@@ -117,11 +144,7 @@ export function OnlineGame({ code, match, dispatch, send, onExit, connection, no
 
   function closeSummary(week: number) {
     dispatch({ kind: "seen", week });
-    // Quem abre a semana avisa que está pronto (o relógio da vez dele começa aqui) e vai direto ao jogo.
-    if (mine) {
-      send({ type: "ready" });
-      dispatch({ kind: "skip" });
-    }
+    if (mine) dispatch({ kind: "skip" });
   }
 
   const playing = view.phase === "playing";
@@ -154,6 +177,7 @@ export function OnlineGame({ code, match, dispatch, send, onExit, connection, no
       : null;
   const status = (
     <>
+      {timer}
       {connection}
       <PresenceLine seats={match.seats} you={you} />
       {notice && <p className="ol-alert ol-game-alert" role="alert">{notice}</p>}
@@ -168,16 +192,19 @@ export function OnlineGame({ code, match, dispatch, send, onExit, connection, no
 
   if (watch) {
     return (
-      <Replay
-        key={`${watch.player}.${watch.week}`}
-        turns={[watch]}
-        Stage={Stage}
-        stageView={stageViewAt}
-        reduced={reduced}
-        labelOf={labelOf}
-        kicker="Última vez"
-        onDone={() => setWatch(null)}
-      />
+      <>
+        <Replay
+          key={`${watch.player}.${watch.week}`}
+          turns={[watch]}
+          Stage={Stage}
+          stageView={stageViewAt}
+          reduced={reduced}
+          labelOf={labelOf}
+          kicker="Última vez"
+          onDone={() => setWatch(null)}
+        />
+        <div className="ol-game-status">{timer}</div>
+      </>
     );
   }
 
@@ -186,7 +213,7 @@ export function OnlineGame({ code, match, dispatch, send, onExit, connection, no
   }
 
   const last = view.lastSummary;
-  if (summaryDue(match) && last) {
+  if (summary && last) {
     return (
       <>
         <SummaryScreen week={last.week} weeks={view.weeks} summary={last} bots={botSeats(match.seats)} onContinue={() => closeSummary(last.week)} />

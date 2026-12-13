@@ -25,7 +25,8 @@ import { useHoursTarget } from "./preview";
 import { TripChooser } from "./TripChooser";
 import { LiftCabin } from "./Vehicle";
 import { ArtPicture, townArt, useArtLevel } from "./ArtPicture";
-import { artFallback, artSources } from "../../viewkit/art";
+import { artSources } from "../../viewkit/art";
+import { pageUsesAvif, pickArtUrl } from "../../viewkit/preload";
 import { visibleSprites } from "../../viewkit/mapStage";
 import { MapStage, useMapRuntime } from "./MapStage";
 import type { MapStageHandle, SpriteLevel } from "./MapStage";
@@ -37,7 +38,7 @@ import "./town.css";
 
 // Cidade litoral: a arte pré-renderizada (1672×941) é a camada de base do palco do mapa. Áreas clicáveis, destaque,
 // oclusores e o boneco ficam nas outras camadas, em pixels da imagem. Cada lugar tem um pino da sua categoria; o nome
-// aparece num chip só no pino ativo, e o nome do destino em foco também fica na faixa do topo.
+// aparece junto ao pino e o destino em foco também fica na faixa do topo.
 
 const pctX = (x: number) => `${((x / IMAGE.width) * 100).toFixed(3)}%`;
 const pctY = (y: number) => `${((y / IMAGE.height) * 100).toFixed(3)}%`;
@@ -60,10 +61,10 @@ const CITY_SPRITES = visibleSprites(new Set());
 /** O nome do desenho em content/town.json é o nome da arte em src/assets/town/. */
 const spriteUrl = (file: string, level: SpriteLevel) => {
   const set = townArt.get(file);
-  return set ? artFallback(set, level) : undefined;
+  return set ? pickArtUrl(set, level, pageUsesAvif()) : undefined;
 };
 
-export default function TownView({ state, events, destinations: places, dispatch, walk, selectedId, onSelect, presence }: StageProps) {
+export default function TownView({ state, events, destinations: places, dispatch, walk, selectedId, onSelect, presence, replayPawn }: StageProps) {
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<MapStageHandle>(null);
   const runtime = useMapRuntime();
@@ -109,8 +110,7 @@ export default function TownView({ state, events, destinations: places, dispatch
     return () => observer.disconnect();
   }, []);
 
-  // Meio de deslocamento da viagem em curso: a pé (o boneco anda), de ônibus ou de carro (o veículo anda pela rua e o
-  // boneco some até chegar) ou pelo elevador da torre (mesmo prédio: a cabine sobe ou desce pela fachada).
+  // A pé o peão anda, e no transporte o retrato acompanha o veículo ou a cabine.
   const kind = walk?.kind ?? "foot";
   const vehicle = walk && (kind === "bus" || kind === "car") ? kind : null;
   const lifting = walk !== null && kind === "lift";
@@ -120,12 +120,14 @@ export default function TownView({ state, events, destinations: places, dispatch
   const leader = leaderOf(state.players);
   const orders = orderBadges(state);
   const pawns = spreadPawns(
-    state.players.map((p) => {
-      const self = p.index === state.viewer;
+    (replayPawn ? [{ ...replayPawn, kind: "bot" as const, placeId: state.placeId, pet: null }] : state.players).map((p) => {
+      const self = replayPawn !== undefined || p.index === state.viewer;
       const door = doorPoint(self ? state.placeId : p.placeId);
-      return { index: p.index, name: p.name, kind: p.kind, self, x: door.x, y: door.y };
+      return { index: p.index, name: p.name, kind: p.kind, pet: p.pet, self, x: door.x, y: door.y };
     }),
   );
+  const ownPortrait = replayPawn?.portraitId ?? state.players.find((p) => p.index === state.viewer)?.portraitId;
+  const mood = replayPawn ? "feliz" : walk ? "neutro" : state.player.hours <= 0 ? "cansado" : state.player.housing.evictionCard ? "preocupado" : "neutro";
   const selfSpot = pawns.find((p) => p.self) ?? { ...doorPoint(state.placeId), index: state.viewer };
 
   // Peão: na porta quando parado; pelas ruas enquanto anda. A rolagem o acompanha (sempre mostra o local atual). Com
@@ -143,19 +145,20 @@ export default function TownView({ state, events, destinations: places, dispatch
       return;
     }
     if (lifting) {
-      // Sobe ou desce pela torre: a cabine vai do andar de um lugar ao do outro; o boneco reaparece na porta do destino.
+      // A cabine vai de um andar ao outro da torre.
       const [a, b] = townLiftPath(walk.from, walk.to);
       const door = doorPoint(walk.to);
       handle.setPose(door.x, door.y);
       const place = (t: number) => {
         const y = a.y + (b.y - a.y) * easeInOut(t);
         liftRef.current?.setAttribute("transform", `translate(${a.x} ${y.toFixed(2)})`);
+        if (ownPortrait) handle.setPose(a.x, y);
         follow(a.x, y);
       };
       const frame = () => {
         const t = walkProgress(walk, performance.now());
         place(t);
-        return t < 1;
+        return t < 1 && walk.pausedAt === undefined;
       };
       if (still) place(1);
       else if (frame()) return loop.add(frame);
@@ -164,20 +167,20 @@ export default function TownView({ state, events, destinations: places, dispatch
     const route = makeRoute(townPath(walk.from, walk.to));
     const end = pointAt(route, route.length);
     if (vehicle) {
-      // O peão vira o veículo: já fica na porta do destino (escondido) e só reaparece quando a viagem acaba. A vista do
-      // veículo segue a direção da rua (velocidade constante pelo traçado).
+      // A vista do veículo segue a direção da rua, com velocidade constante pelo traçado.
       handle.setPose(end.x, end.y);
       const drive = (t: number) => {
         const d = t * route.length;
         const p = pointAt(route, d);
         const h = headingAt(route, d);
         vehicleRef.current?.setPose(p.x, p.y, h.x, h.y);
+        if (ownPortrait) handle.setPose(p.x, p.y);
         follow(p.x, p.y);
       };
       const frame = () => {
         const t = walkProgress(walk, performance.now());
         drive(t);
-        return t < 1;
+        return t < 1 && walk.pausedAt === undefined;
       };
       if (still) drive(1);
       else if (frame()) return loop.add(frame);
@@ -195,10 +198,10 @@ export default function TownView({ state, events, destinations: places, dispatch
       // Passo: o peão sobe um pouco a cada passada (só translate).
       handle.setPose(p.x, p.y, t < 1 ? Math.abs(Math.sin((d / 24) * Math.PI)) * 2.5 : 0);
       follow(p.x, p.y);
-      return t < 1;
+      return t < 1 && walk.pausedAt === undefined;
     };
     if (frame()) return loop.add(frame);
-  }, [walk, state.placeId, selfSpot.x, selfSpot.y, size.w, size.h, runtime]);
+  }, [walk, state.placeId, selfSpot.x, selfSpot.y, size.w, size.h, runtime, ownPortrait, lifting, vehicle]);
 
   useEffect(() => {
     const cam = stage.current;
@@ -280,10 +283,9 @@ export default function TownView({ state, events, destinations: places, dispatch
   // Pino ativo por cima dos outros: o selecionado (ou em foco) é desenhado por último.
   const pinOrder = [...sceneDestinations].sort((a, b) => Number(a.id === (selected ?? shownId)) - Number(b.id === (selected ?? shownId)));
   // Chip com o nome: só no pino ativo (seleção, mouse, foco) e no destino da viagem em curso.
-  const chipIds = [...new Set([shownId, walk?.to].filter((id): id is string => typeof id === "string"))];
-  const chips: ChipItem[] = chipIds.flatMap((id) => {
-    const d = sceneDestinations.find((x) => x.id === id);
-    if (!d) return [];
+  const activeChip = walk?.to ?? shownId;
+  const chips: ChipItem[] = sceneDestinations.flatMap((d) => {
+    if (((!sheet || replayPawn) && d.id !== activeChip) || !info(d.id)) return [];
     const tip = pinTip(d);
     return [{ id: d.id, label: d.label, x: tip.x, y: tip.y }];
   });
@@ -363,7 +365,10 @@ export default function TownView({ state, events, destinations: places, dispatch
                     state={pawnState(p.kind, seat)}
                     crown={leader === p.index}
                     order={orders.get(p.index)}
-                    hidden={p.self && (vehicle !== null || lifting)}
+                    face={p.self && ownPortrait ? { id: ownPortrait, mood } : undefined}
+                    pet={p.pet}
+                    riding={p.self && (vehicle !== null || lifting)}
+                    hidden={p.self && !ownPortrait && (vehicle !== null || lifting)}
                     moving={p.self && walk !== null && kind === "foot"}
                   />
                 );
@@ -498,7 +503,7 @@ export default function TownView({ state, events, destinations: places, dispatch
           ),
         }}
       />
-      <div className="town-banner" ref={bannerRef} data-state={walk ? "walking" : shown ? "preview" : "here"} data-fit={bannerFit.fit ? undefined : "no"} style={bannerFit.style}>
+      {!replayPawn && <div className="town-banner" ref={bannerRef} data-state={walk ? "walking" : shown ? "preview" : "here"} data-fit={bannerFit.fit ? undefined : "no"} style={bannerFit.style}>
         {!walk && !shown && <HudIcon name="destinos" size={18} className="town-banner-pin" />}
         <span className="town-banner-kicker">{walk ? MOVING_KICKER[kind] : shown ? (shownInfo?.isCurrent ? "Você está aqui" : "Destino") : "Você está em"}</span>
         <h2>{bannerName}</h2>
@@ -515,9 +520,9 @@ export default function TownView({ state, events, destinations: places, dispatch
             {[...quoteSavings(shownTrip.options[0].quote), alternativesHint(shownTrip)].filter(Boolean).join(" · ")}
           </span>
         )}
-      </div>
-      <PinChips stage={stage} items={chips} selectedId={selected ?? shownId} phone={sheet} width={size.w} height={size.h} />
-      {sheet && <MiniMap stage={stage} players={miniPlayers} width={size.w} height={size.h} />}
+      </div>}
+      <PinChips stage={stage} town={root} items={chips} selectedId={activeChip} phone={sheet} width={size.w} height={size.h} />
+      {!replayPawn && sheet && <MiniMap stage={stage} players={miniPlayers} width={size.w} height={size.h} />}
       {choosing && selected && !walk && info(selected)?.trip && (
         <TripChooser
           placeName={nameOf(selected)}

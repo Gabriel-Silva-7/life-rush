@@ -1,5 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import type { CSSProperties } from "react";
+import { petById } from "../../rules";
+import type { PublicPlayer } from "../../rules";
 import {
   CROWN_SIZE,
   ORDER_SIZE,
@@ -17,6 +19,9 @@ import {
 } from "../../viewkit/actors";
 import type { Facing, PawnColor, PawnState, PedestrianRoute, TrafficRoute, VehicleKind, VehicleView } from "../../viewkit/actors";
 import type { MapRuntime } from "./MapStage";
+import { MoodPortrait } from "./StageCharacter";
+import type { Mood } from "./StageCharacter";
+import { PawnPet } from "./PetArt";
 import "./actors.css";
 
 // Atores do mapa, na camada `atores`: peões, veículos e pedestres. Cada ator é um bloco posicionado só por `transform`
@@ -74,9 +79,12 @@ export interface PawnProps {
   readonly hidden?: boolean;
   /** Andando a pé (o navegador prepara a camada do movimento). */
   readonly moving?: boolean;
+  readonly face?: { readonly id: string; readonly mood: Mood };
+  readonly riding?: boolean;
+  readonly pet?: PublicPlayer["pet"];
 }
 
-export const Pawn = forwardRef<PawnHandle, PawnProps>(function Pawn({ index, color, x, y, state, self, name, showName, crown, order, hidden, moving }, ref) {
+export const Pawn = forwardRef<PawnHandle, PawnProps>(function Pawn({ index, color, x, y, state, self, name, showName, crown, order, hidden, moving, face, riding, pet }, ref) {
   const root = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => ({ setPose: (px, py, lift = 0) => place(root.current, px, py, lift) }), []);
   const [w, h] = PAWN_SIZE;
@@ -91,18 +99,22 @@ export const Pawn = forwardRef<PawnHandle, PawnProps>(function Pawn({ index, col
       data-self={self ? "true" : undefined}
       data-hidden={hidden ? "true" : undefined}
       data-moving={moving ? "true" : undefined}
+      data-riding={riding ? "true" : undefined}
+      data-face={face ? "true" : undefined}
       role={self ? "img" : undefined}
-      aria-label={self && name ? `${name}, aqui` : undefined}
+      aria-label={self && name ? `${name}, aqui${pet ? `, com ${petById(pet.id)?.label ?? pet.id}` : ""}` : undefined}
       aria-hidden={self ? undefined : "true"}
       style={{ transform: `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`, zIndex: footZ(y) }}
     >
       <span className="actor-pawn-art" style={box(PAWN_SIZE, PAWN_ANCHOR)} dangerouslySetInnerHTML={{ __html: pawnHtml(color) }} />
+      {face && <span className="actor-pawn-face"><MoodPortrait id={face.id} mood={face.mood} /></span>}
+      {pet && <PawnPet {...pet} />}
       {crown && <img className="actor-crown" data-badge="lider" src={artUrl("ordem", "coroa-lider")} alt="" draggable={false} style={{ left: -CROWN_SIZE / 2, top: head - CROWN_SIZE + 3, width: CROWN_SIZE, height: CROWN_SIZE }} />}
       {order !== undefined && (
         <img className="actor-order" data-badge={`ordem-${order}`} src={artUrl("ordem", `ordem-${order}`)} alt="" draggable={false} style={{ left: w / 2 - 4, top: head + 2, width: ORDER_SIZE, height: ORDER_SIZE }} />
       )}
       {showName && name && (
-        <span className="actor-name" style={{ top: head - (crown ? CROWN_SIZE : 2) }}>
+        <span className="actor-name" style={{ top: face ? -63 : head - (crown ? CROWN_SIZE : 2) }}>
           <span>{name}</span>
           {state === "bot" && <span className="actor-name-bot">bot</span>}
         </span>

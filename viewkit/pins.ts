@@ -1,4 +1,4 @@
-// Etiqueta (chip com o nome) dos pinos do mapa: onde ela fica na tela e quem a mostra quando dois pinos se encostam.
+// Etiqueta (chip com o nome) dos pinos do mapa: onde ela cabe na tela.
 // TS puro, em pixels de tela.
 
 export interface ChipInput {
@@ -44,22 +44,32 @@ export function placeChip(c: ChipInput): ChipPlacement {
   };
 }
 
-export interface ChipCandidate {
-  readonly id: string;
-  readonly x: number;
-  readonly y: number;
+export interface ChipBox {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
 }
 
-/**
- * Pinos que mostram o chip: com dois pinos a menos de `distance` px um do outro, o selecionado fica e os outros somem
- * o chip. Sem selecionado entre os que se encostam, fica o primeiro da lista.
- */
-export function visibleChips(candidates: readonly ChipCandidate[], selectedId: string | null, distance: number): string[] {
-  const ordered = [...candidates].sort((a, b) => Number(b.id === selectedId) - Number(a.id === selectedId));
-  const kept: ChipCandidate[] = [];
-  for (const c of ordered) {
-    if (kept.some((k) => Math.hypot(k.x - c.x, k.y - c.y) < distance)) continue;
-    kept.push(c);
-  }
-  return kept.map((k) => k.id);
+/** Tenta posições junto ao pino sem cobrir pinos, peões ou outro nome. */
+export function fitChip(c: ChipInput, occupied: readonly ChipBox[]): ChipPlacement | undefined {
+  const gap = c.gap ?? 6;
+  const margin = c.margin ?? 8;
+  const preferred = placeChip(c);
+  const candidates = [
+    preferred,
+    {
+      left: preferred.left,
+      top: preferred.below ? c.tipY - c.pinHeight - gap - c.height : c.tipY + gap,
+      below: !preferred.below,
+    },
+    { left: c.tipX + 24 + gap, top: c.tipY - (c.pinHeight + c.height) / 2, below: false },
+    { left: c.tipX - 24 - gap - c.width, top: c.tipY - (c.pinHeight + c.height) / 2, below: false },
+  ];
+  return candidates.map(({ left, top, below }) => ({ left: Math.round(left), top: Math.round(top), below })).find(({ left, top }) => {
+    const right = left + c.width;
+    const bottom = top + c.height;
+    return left >= margin && top >= margin && right <= c.viewWidth - margin && bottom <= c.viewHeight - margin &&
+      !occupied.some((b) => left < b.right + gap && right > b.left - gap && top < b.bottom + gap && bottom > b.top - gap);
+  });
 }

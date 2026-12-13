@@ -4,10 +4,11 @@ import { pendingItems } from "../../../viewkit/hudCorners";
 import type { PendingId } from "../../../viewkit/hudCorners";
 import type { HoursPreview } from "../../../viewkit/hours";
 import { WeekClock, WeekClockNote } from "../WeekClock";
+import { NextObjective } from "../../flow/NextObjective";
 import { HudIcon } from "./HudIcon";
 import type { HudIconName } from "./HudIcon";
 
-// Canto de baixo, à direita: as pílulas do que está pendente na semana (só o que falta; resolvido, some), a barra da
+// Canto de baixo, à direita: as pílulas do que está pendente na semana (só o que falta; resolvido, some), o relógio da
 // semana (sem número: o tempo fica escondido), e o “Encerrar semana”. Passar o mouse ou focar uma pílula mostra o aviso
 // “Antes de encerrar a semana” (só aviso: o jogo nunca bloqueia). No celular as pílulas viram um número no botão.
 
@@ -42,6 +43,7 @@ export function HudDock({ state, preview, endWeek, nav }: { state: GameView; pre
           </div>
         </div>
       )}
+      {endWeek && <NextObjective view={state} />}
       <div className="hud-week-card">
         <div className="hud-clock">
           <div role="group" aria-label="Tempo da semana"><WeekClock left={state.hours} player={state.player} preview={preview} /></div>

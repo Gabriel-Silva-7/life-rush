@@ -70,9 +70,9 @@ export interface Harness {
  * `google`: `true` (padrão) injeta o Google falso; `false`, nenhum; `"config"` deixa o app decidir pelo ambiente, como
  * em produção (sem GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET, sem Google).
  */
-export async function startHarness(env: Record<string, string> = {}, options: { google?: boolean | "config"; live?: HubHooks } = {}): Promise<Harness> {
+export async function startHarness(env: Record<string, string> = {}, options: { google?: boolean | "config"; live?: HubHooks; resetDb?: boolean } = {}): Promise<Harness> {
   const db = createDb(testDatabaseUrl);
-  await db.query("drop schema public cascade; create schema public;");
+  if (options.resetDb !== false) await db.query("drop schema public cascade; create schema public;");
   await migrate(db);
   const config = loadConfig({ NODE_ENV: "test", FRONTEND_ORIGIN: ORIGIN, PUBLIC_HOST: "api.playliferush.com", SESSION_SECRET: "x".repeat(40), ARGON2_MEMORY_KIB: "1024", ARGON2_TIME_COST: "1", LOG_LEVEL: "info", ...env });
   const logs: string[] = [];

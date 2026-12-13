@@ -3,7 +3,7 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UserEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { act as actSession, logTurns, newGame, objectiveDefs, objectiveIds, openingTurnLog, publicTurn, seatsOfKinds, setupSession, soloSeats, startSession } from "../rules";
 import type { GameState, TurnRecord } from "../rules";
@@ -12,9 +12,19 @@ import { replayTiming, stageViewAt, stepDurations, turnLines } from "../viewkit/
 import type { ReplayTiming } from "../viewkit/replay";
 import { FeedbackProvider } from "../views/feedback/FeedbackLayer";
 import type { FeedbackApi, FeedbackRequest } from "../views/feedback/FeedbackLayer";
+import { BOT_TURN_MS, BotTurns, botMoment } from "../views/replay/BotTurns";
+import { walkProgress } from "../viewkit/walk";
 import { Replay } from "../views/replay/Replay";
-import { acceptPass, chooseFirstEvent, endWeek } from "./ui";
+import { acceptPass, chooseFirstEvent, endWeek, passWeekEffects } from "./ui";
 import { withChosenRoles } from "./helpers";
+
+beforeEach(() => {
+  const values = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  });
+});
 
 afterEach(() => {
   cleanup();
@@ -23,9 +33,6 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 vi.setConfig({ testTimeout: 60_000 });
-
-const reduceMotion = () =>
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: /reduce/.test(query), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }));
 
 /** Vez de um bot de verdade: o humano da partida solo encerra a semana 1 e os bots jogam. */
 function botTurn(seed = 7): TurnRecord {
@@ -40,7 +47,7 @@ function botTurn(seed = 7): TurnRecord {
 
 /** Mapa de mentira: mostra onde o boneco está e a viagem em curso (o mapa real é testado nas suas próprias suítes). */
 function FakeStage({ state, walk }: StageProps) {
-  return <div data-testid="stage" data-place={state.placeId} data-walk={walk ? `${walk.from}>${walk.to}:${walk.kind}:${walk.durationMs}` : ""} />;
+  return <div data-testid="stage" data-place={state.placeId} data-started-at={walk?.startedAt} data-paused-at={walk?.pausedAt} data-duration={walk?.durationMs} data-walk={walk ? `${walk.from}>${walk.to}:${walk.kind}:${walk.durationMs}` : ""} />;
 }
 
 /** Tempos fixos e curtos, sem o teto da vez, para medir 1x e 2x. */
@@ -114,6 +121,21 @@ describe("replay da vez de um bot", () => {
     expect(stepOf()).toBe(turn.steps[2].kind);
   });
 
+  it("lembra a velocidade em um novo replay e ao abrir outra sessão", () => {
+    vi.useFakeTimers();
+    const turn = botTurn();
+    renderReplay([turn]);
+    act(() => screen.getByRole("button", { name: "2x" }).click());
+    cleanup();
+    renderReplay([{ ...turn, week: turn.week + 1 }]);
+    expect(screen.getByRole("button", { name: "2x" }).getAttribute("aria-pressed")).toBe("true");
+    const duration = Math.round(stepDurations(turn, "cidade", timing)[0] / 2);
+    advance(duration - 1);
+    expect(stepOf()).toBe(turn.steps[0].kind);
+    advance(1);
+    expect(stepOf()).toBe(turn.steps[1].kind);
+  });
+
   it("Pular vai direto ao resumo da vez; Continuar fecha; com mais de uma vez, Próximo e Pular todos", () => {
     vi.useFakeTimers();
     const turn = botTurn();
@@ -152,35 +174,113 @@ describe("a vez dos bots na partida", () => {
     const user = userEvent.setup();
     render(<App search="" seed={7} animate={false} watchBots />);
     await chooseFirstEvent(user);
-    await endWeek(user);
-    expect(await screen.findByRole("heading", { name: new RegExp(`Vez de ${grana}`) }, { timeout: 10_000 })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Pular" }));
-    await user.click(screen.getByRole("button", { name: `Próximo: ${zen}` }));
-    expect(screen.getByRole("heading", { name: new RegExp(`Vez de ${zen}`) })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Pular" }));
-    await user.click(screen.getByRole("button", { name: "Pular todos" }));
+    vi.useFakeTimers();
+    act(() => screen.getByRole("button", { name: "Encerrar semana" }).click());
+    act(() => screen.getByRole("button", { name: "Encerrar mesmo assim" }).click());
+    expect(screen.getByRole("heading", { name: `${grana} · Bot` })).toBeTruthy();
+    expect(document.querySelector(".bot-turn-face img")).toBeTruthy();
+    expect(within(document.querySelector<HTMLElement>(".bot-turn-band")!).getByRole("status").textContent).toContain(grana);
+    expect(document.querySelector(".next-objective")).toBeNull();
+    expect(document.querySelector("[data-wallet]")).toBeNull();
+    const skip = screen.getByRole("button", { name: "Pular" });
+    expect(document.activeElement).toBe(skip);
+    act(() => skip.click());
+    vi.useRealTimers();
+    await passWeekEffects(user);
     expect(await screen.findByRole("dialog", { name: "Resumo da semana 1" })).toBeTruthy();
   });
 
-  it("movimento reduzido: a vez dos três bots vira uma lista só", async () => {
-    reduceMotion();
+  it.each([false, true])("cada bot tem 2,5 s de tela e pode ser pulado (movimento reduzido: %s)", (reduced) => {
+    vi.useFakeTimers();
+    const turn = botTurn();
+    const names = [grana, zen, estudo];
+    const bots = names.map((name, index) => ({ turn: { ...turn, name, player: index + 1 }, portraitId: "01" }));
+    const done = vi.fn();
+    render(<BotTurns bots={bots} Stage={FakeStage} reduced={reduced} onDone={done} />);
+    const skip = screen.getByRole("button", { name: "Pular" });
+    for (const name of names) {
+      expect(screen.getByRole("heading", { name: `${name} · Bot` })).toBeTruthy();
+      expect(screen.getByTestId("stage").dataset.walk === "").toBe(reduced);
+      expect(screen.getByRole("button", { name: "Pular" })).toBe(skip);
+      expect(skip.hasAttribute("disabled")).toBe(false);
+      advance(BOT_TURN_MS - 1);
+      expect(screen.getByRole("heading", { name: `${name} · Bot` })).toBeTruthy();
+      expect(done).not.toHaveBeenCalled();
+      advance(1);
+    }
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])("pausa caminhada e troca de bot e retoma do mesmo ponto (movimento reduzido: %s)", (reduced) => {
+    vi.useFakeTimers();
+    const turn = botTurn();
+    const bots = [grana, zen].map((name, index) => ({ turn: { ...turn, name, player: index + 1 }, portraitId: "01" }));
+    const done = vi.fn();
+    render(<BotTurns bots={bots} Stage={FakeStage} reduced={reduced} onDone={done} />);
+    advance(400);
+    act(() => screen.getByRole("button", { name: "Pausar" }).click());
+    advance(BOT_TURN_MS * 10);
+    expect(screen.getByRole("heading", { name: `${grana} · Bot` })).toBeTruthy();
+    const stage = screen.getByTestId("stage");
+    if (reduced) {
+      expect(stage.dataset.walk).toBe("");
+    } else {
+      const travel = botMoment(turn).travel!;
+      const walk = {
+        id: turn.player, from: travel.from, to: travel.to,
+        startedAt: Number(stage.dataset.startedAt), pausedAt: Number(stage.dataset.pausedAt), durationMs: Number(stage.dataset.duration),
+      };
+      expect(walkProgress(walk, performance.now())).toBeCloseTo(400 / walk.durationMs);
+    }
+    const resume = screen.getByRole("button", { name: "Continuar" });
+    resume.focus();
+    act(() => resume.click());
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Pausar" }));
+    advance(BOT_TURN_MS - 401);
+    expect(screen.getByTestId("stage").dataset.walk).toBe("");
+    expect(screen.getByRole("heading", { name: `${grana} · Bot` })).toBeTruthy();
+    advance(1);
+    expect(screen.getByRole("heading", { name: `${zen} · Bot` })).toBeTruthy();
+    expect(done).not.toHaveBeenCalled();
+    advance(BOT_TURN_MS);
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it("Pular todos vale na semana seguinte e em outra sessão, e pode ser desfeito no placar", async () => {
     const user = userEvent.setup();
-    render(<App search="" seed={7} animate={false} watchBots />);
+    const app = () => <App search="" seed={7} animate={false} watchBots />;
+    const first = render(app());
     await chooseFirstEvent(user);
     await endWeek(user);
-    const list = await screen.findByRole("dialog", { name: "O que os outros fizeram" });
-    expect(within(list).getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual([
-      `${grana} (bot, semana 1)`,
-      `${zen} (bot, semana 1)`,
-      `${estudo} (bot, semana 1)`,
-      // ordem rotativa: a semana 2 começa no lugar 2, então os três bots jogam de novo antes do humano
-      `${grana} (bot, semana 2)`,
-      `${zen} (bot, semana 2)`,
-      `${estudo} (bot, semana 2)`,
-    ]);
-    expect(screen.queryByLabelText(/Mapa/)).toBeNull();
-    await user.click(within(list).getByRole("button", { name: "Continuar" }));
-    expect(await screen.findByRole("dialog", { name: "Resumo da semana 1" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Pular todos/ }));
+    await passWeekEffects(user);
+    await user.click(within(screen.getByRole("dialog", { name: "Resumo da semana 1" })).getByRole("button", { name: "Continuar" }));
+    await chooseFirstEvent(user);
+    await endWeek(user);
+    expect(document.querySelector('[data-screen="bot-turn"]')).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Resumo da semana 2" })).toBeTruthy();
+    first.unmount();
+
+    render(app());
+    await chooseFirstEvent(user);
+    await user.click(screen.getByRole("button", { name: "Placar" }));
+    const skip = screen.getByRole<HTMLInputElement>("checkbox", { name: /Pular todos os replays/ });
+    expect(skip.checked).toBe(true);
+    await user.click(skip);
+    expect(skip.checked).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Voltar ao mapa" }));
+    await endWeek(user);
+    expect(screen.getByRole("heading", { name: `${grana} · Bot` })).toBeTruthy();
+  });
+
+  it("mostra a caminhada real mesmo quando o bot agiu antes de sair", () => {
+    const turn = botTurn();
+    const action = turn.steps.find((step) => step.kind === "result")!;
+    const travel = turn.steps.find((step) => step.kind === "travel");
+    if (!travel) throw new Error("nenhum deslocamento na vez do bot");
+    const moment = botMoment({ ...turn, steps: [action, travel] });
+    expect(moment.travel).toEqual(travel);
+    expect(moment.placeId).toBe(travel.to);
   });
 
   it("“Ver turno de X” no placar: revê a última vez de um bot e não gasta horas", async () => {
@@ -276,6 +376,7 @@ describe("hot-seat: nada de segredo de outro humano entre as vezes", () => {
     await endWeek(user);
     const pass = await screen.findByRole("dialog", { name: "Passe o aparelho para Jogador 1" });
     await user.click(within(pass).getByRole("button", { name: "Sou eu" }));
+    await passWeekEffects(user);
     const catchUp = await screen.findByRole("dialog", { name: "Desde a sua última vez" });
     expect(catchUp.textContent).toMatch(/Virada da semana 1/);
     expect(catchUp.textContent).toMatch(/Os outros jogaram/);

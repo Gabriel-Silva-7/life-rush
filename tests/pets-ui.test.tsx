@@ -36,13 +36,15 @@ describe("pets na interface", () => {
       const card = counter.querySelector<HTMLElement>(`.pm-offer[data-action="buy_pet_${id}"]`)!;
       expect(card.textContent).toContain(def.label);
       expect(card.textContent).toContain(`$${def.price}`);
-      expect(card.textContent).toContain(`ração $${def.food}/semana`);
-      expect(card.textContent).toContain(def.perkText.replace(/\.$/, ""));
+      await user.click(within(card).getByRole("button", { name: `Prévia: ${def.label}` }));
+      expect(card.querySelector(".pm-preview")?.textContent).toContain(`ração $${def.food}/semana`);
+      expect(card.querySelector(".pm-preview")?.textContent).toContain(def.perkText.replace(/\.$/, ""));
       expect(card.textContent).not.toMatch(/\d h\b/);
     }
     expect(within(dialog).getByRole("group", { name: "Móveis" })).toBeTruthy();
     const adopt = counter.querySelector<HTMLElement>('.pm-offer[data-action="buy_pet_gato"] .pm-do')!;
-    expect(adopt.textContent).toBe("Adotar");
+    expect(adopt.querySelector(".pm-action-label strong")?.textContent).toBe("Gato");
+    expect(adopt.getAttribute("aria-label")).toBe(`Gato, $${petById("gato")!.price}`);
     await user.click(adopt);
     expect(dispatch).toHaveBeenCalledWith({ type: "DoAction", placeId: "shopping", actionId: "buy_pet_gato" });
   });
@@ -66,6 +68,12 @@ describe("pets na interface", () => {
     expect(card.querySelector(".pm-do")?.getAttribute("aria-label")).toContain("Cuidar do pet, $6");
     cleanup();
     expect(menu(state("home")).querySelector('.pm-offer[data-action="care_pet"]')).toBeNull();
+  });
+
+  it("o placar indica a Loja de móveis quando o jogador ainda não tem pet", () => {
+    dialogs(state("home"), { scoreboardOpen: true });
+    const dashboard = screen.getByRole("dialog", { name: "Placar" });
+    expect(within(dashboard).getByText(/Only Patinhas, na Loja de móveis/)).toBeTruthy();
   });
 
   it("o placar mostra o cartão do pet (tipo e humor) e o selo no quadro de cada jogador", () => {

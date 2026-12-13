@@ -31,13 +31,17 @@ function EffectRow({ view, row, effect, dispatch, arm }: { view: GameView; row: 
       <span className="pm-pet-icon" role="img" aria-label={def.label}>{def.emoji}</span>
       <div className="pm-offer-info">
         <h4>{def.label}</h4>
-        <p>{def.blurb}</p>
-        <ul className="pm-chips" aria-label="Custo e efeito">
-          <li className="pm-chip is-price">${effect.price}</li>
-          <li className="pm-chip">Estresse +{prankCounter.buyerStress} para você</li>
-          <li className="pm-chip is-long">{def.effectText}</li>
-        </ul>
-        <p className="pm-prank-price">{priceParts(shop, effect, row.behind)}</p>
+        <span className="pm-action-price">${effect.price}</span>
+        <details className="pm-place-details">
+          <summary aria-label={`Prévia: ${def.label}`}>Informações</summary>
+          <p>{def.blurb}</p>
+          <ul className="pm-chips" aria-label="Efeitos">
+            <li className="pm-chip">Estresse +{prankCounter.buyerStress} para você</li>
+            <li className="pm-chip is-long">{def.effectText}</li>
+          </ul>
+          <p className="pm-prank-price">{priceParts(shop, effect, row.behind)}</p>
+          {text && <p className="pm-reason" id={reasonId}>{text}</p>}
+        </details>
         {closing && row.places.length > 0 && (
           <label className="pm-prank-place">
             Lugar a fechar para {row.name}:{" "}
@@ -46,7 +50,6 @@ function EffectRow({ view, row, effect, dispatch, arm }: { view: GameView; row: 
             </select>
           </label>
         )}
-        {text && <p className="pm-reason" id={reasonId}>{text}</p>}
       </div>
       <button
         type="button"
@@ -83,13 +86,13 @@ function InsuranceRow({ view, dispatch, arm }: { view: GameView; dispatch: (acti
       <span className="pm-pet-icon" role="img" aria-label={prankInsurance.label}>{prankInsurance.emoji}</span>
       <div className="pm-offer-info">
         <h4>{prankInsurance.label}</h4>
-        <p>{insuranceLine(shop)}</p>
-        <ul className="pm-chips" aria-label="Custo">
-          <li className="pm-chip is-price">${shop.insurance.price}</li>
-          <li className="pm-chip">um por vez</li>
-        </ul>
-        {shop.insurance.insured && <p className="pm-owned"><span aria-hidden="true">✓</span> Seguro ativo.</p>}
-        {text && <p className="pm-reason" id="pm-why-insurance">{text}</p>}
+        <span className="pm-action-price">${shop.insurance.price}</span>
+        <details className="pm-place-details">
+          <summary aria-label={`Prévia: ${prankInsurance.label}`}>Informações</summary>
+          <p>{insuranceLine(shop)}</p>
+          {shop.insurance.insured && <p className="pm-owned">Seguro ativo.</p>}
+          {text && <p className="pm-reason" id="pm-why-insurance">{text}</p>}
+        </details>
       </div>
       <button
         type="button"
@@ -121,9 +124,6 @@ export function PrankCounter({ view, dispatch, arm }: { view: GameView; dispatch
   return (
     <div className="pm-section pm-prank" role="group" aria-labelledby="pm-sec-prank" data-section="prank">
       <h4 id="pm-sec-prank" className="pm-section-title">Balcão {counterName}</h4>
-      <ul className="pm-prank-rules">
-        {counterRules().map((line) => <li key={line}>{line}</li>)}
-      </ul>
       <div className="pm-prank-targets" role="radiogroup" aria-label="Alvo da pegadinha">
         {shop.targets.map((target) => (
           <button
@@ -148,10 +148,16 @@ export function PrankCounter({ view, dispatch, arm }: { view: GameView; dispatch
           return effect ? <EffectRow key={`${row.target}:${def.id}`} view={view} row={row} effect={effect} dispatch={dispatch} arm={arm} /> : null;
         })}
       </ul>
-      <p className="pm-prank-note">{protectedText(placeName)}</p>
       <ul className="pm-offers is-shop" aria-label="Seguro">
         <InsuranceRow view={view} dispatch={dispatch} arm={arm} />
       </ul>
+      <details className="pm-place-details">
+        <summary>Sobre as pegadinhas</summary>
+        <ul className="pm-prank-rules">
+          {counterRules().map((line) => <li key={line}>{line}</li>)}
+        </ul>
+        <p className="pm-prank-note">{protectedText(placeName)}</p>
+      </details>
     </div>
   );
 }

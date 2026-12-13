@@ -10,7 +10,7 @@ import type { GameState } from "../rules";
 import { SummaryPanel } from "../views/flow/Flow";
 import { App } from "../src/App";
 import { endWeek as closeWeek, fresh, patch, withChosenRoles } from "./helpers";
-import { acceptPass as acceptPassUi, weekLeft } from "./ui";
+import { passWeekEffects, acceptPass as acceptPassUi, weekLeft } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -70,6 +70,7 @@ describe("aviso antes de encerrar a semana (cidade, solo)", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Voltar e planejar" }));
     await user.tab({ shift: true });
     await user.keyboard("{Enter}");
+    await passWeekEffects(user);
     expect(await screen.findByRole("dialog", { name: /Resumo da semana 1/ })).toBeTruthy();
   });
 
@@ -78,6 +79,7 @@ describe("aviso antes de encerrar a semana (cidade, solo)", () => {
     render(<App search="" seed={1} animate={false} initialState={patch(fresh(1), { mealsThisWeek: 1, leisureThisWeek: 1, health: 70 })} />);
     await user.click(weekButton());
     await user.click(screen.getByRole("button", { name: "Encerrar mesmo assim" }));
+    await passWeekEffects(user);
     const summary = await screen.findByRole("dialog", { name: /Resumo da semana 1/ });
     const lost = (end.mealsRequired - 1) * end.hungerHealthPerMissingMeal;
     const gained = (end.mealsRequired - 1) * end.hungerStressPerMissingMeal;
@@ -155,6 +157,7 @@ describe("aviso no hot-seat e com bots", () => {
     render(<App search="" seed={1} animate={false} initialState={patch(fresh(1), { mealsThisWeek: 0, leisureThisWeek: 0 })} />);
     await user.click(weekButton());
     await user.click(screen.getByRole("button", { name: "Encerrar mesmo assim" }));
+    await passWeekEffects(user);
     await screen.findByRole("dialog", { name: /Resumo da semana 1/ });
     expect(screen.queryByRole("dialog", { name: dialogName })).toBeNull();
   });

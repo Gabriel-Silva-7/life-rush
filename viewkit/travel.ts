@@ -5,6 +5,7 @@ import { busFare, travelModes, travelQuote } from "../rules";
 import type { Action, GameView, Place, TravelMode, TravelQuote } from "../rules";
 
 export const modeNames: Readonly<Record<TravelMode, string>> = { foot: "A pé", bus: "Ônibus", car: "Carro" };
+export const carTravelBenefit = "Encurta as viagens longas, de graça. Nas curtas, não poupa tempo.";
 
 /** Uma forma de ir a um destino, já cotada pelas regras. */
 export interface TripOption {
@@ -42,7 +43,10 @@ function reasonFor(quote: TravelQuote, foot: TravelQuote, state: GameView): stri
       return "A dívida está no limite: só dá para comprar comida e pagar a dívida no banco.";
     case "insufficient_hours":
     case null:
-      return quote.mode !== "foot" && !isBetter(quote, foot) ? "Sem vantagem sobre ir a pé." : null;
+      if (quote.mode === "foot" || isBetter(quote, foot)) return null;
+      return quote.mode === "car" && quote.modeSaved === 0
+        ? "Trecho curto. O carro não poupa tempo aqui."
+        : "Sem vantagem sobre ir a pé.";
     default:
       return "Indisponível agora.";
   }
@@ -55,8 +59,14 @@ function isBetter(quote: TravelQuote, foot: TravelQuote): boolean {
 
 function perkFor(quote: TravelQuote, foot: TravelQuote): string | null {
   if (quote.mode === "foot" || !isBetter(quote, foot)) return null;
-  if (quote.hours < foot.hours) return quoteSavings(quote).join(" · ");
-  return "poupa a carga do sono";
+  const savings = quote.hours < foot.hours ? quoteSavings(quote) : ["poupa a carga do sono"];
+  if (quote.mode === "car" && quote.modeSaved === 0) {
+    if (foot.weatherHours > 0) savings.push("evita a demora da chuva a pé");
+    if (foot.newsHours > 0) savings.push("evita o atraso a pé anunciado na Gazeta");
+    if (foot.prankHours > quote.prankHours) savings.push("evita o atraso da pegadinha a pé");
+    return `Trecho curto. O carro não encurta o caminho, mas ${savings.join(" e ")}.`;
+  }
+  return savings.join(" · ");
 }
 
 /** Todos os modos para ir de `from` a `to`, com cotação, motivo e vantagem. A pé é sempre o primeiro e o padrão. */

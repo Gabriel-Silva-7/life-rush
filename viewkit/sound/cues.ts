@@ -19,7 +19,7 @@ import { feedbackForEvent } from "../feedback";
 export type Cue =
   | "move" | "confirm" | "turnEnd" | "gameEnd"
   | "register" | "bite" | "page" | "cheer" | "snooze" | "bag" | "vaultIn" | "vaultOut" | "stamp" | "refuse"
-  | "finalWeek";
+  | "finalWeek" | "clockWarning";
 
 /** Uma nota: onda, instante e duração (s), frequência inicial e final (Hz, glissando opcional) e ganho de pico. */
 export interface Note {
@@ -36,6 +36,10 @@ export const PEAK_GAIN = 0.1;
 export const MAX_CUE_SECONDS = 0.6;
 
 export const recipes: Readonly<Record<Cue, readonly Note[]>> = {
+  clockWarning: [
+    { wave: "sine", at: 0, dur: 0.1, freq: 660, gain: 0.07 },
+    { wave: "sine", at: 0.13, dur: 0.14, freq: 660, gain: 0.06 },
+  ],
   // Um toque grave e macio que sobe um pouco: o passo.
   move: [{ wave: "sine", at: 0, dur: 0.12, freq: 262, to: 349, gain: 0.08 }],
   // Duas notas ascendentes e curtas (quinta justa): “feito”.
@@ -151,10 +155,10 @@ export function cueFor(own: readonly GameEvent[], actor: number, gameEnded: bool
     const paid = rent && feedbackForEvent(rent, actor);
     return paid ? { cue: paid.sound, trigger: rent } : { cue: "turnEnd", trigger: turnEnded };
   }
-  const done = own.find((event) => (event.type === "ActionDone" || event.type === "BankDone") && mine(event));
+  const done = own.find((event) => (event.type === "ActionDone" || event.type === "BankDone" || event.type === "PrankSent" || event.type === "InsuranceBought") && mine(event));
   const effect = done && feedbackForEvent(done, actor);
   if (done && effect) return { cue: effect.sound, trigger: done };
-  const refused = own.find((event) => (event.type === "ActionRejected" || event.type === "BankRejected") && mine(event));
+  const refused = own.find((event) => (event.type === "ActionRejected" || event.type === "BankRejected" || event.type === "PrankRejected" || event.type === "InsuranceRejected") && mine(event));
   const no = refused && feedbackForEvent(refused, actor);
   if (refused && no) return { cue: no.sound, trigger: refused };
   const walked = own.find((event) => event.type === "Walked" && mine(event));

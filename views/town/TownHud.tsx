@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import balance from "../../content/balance.json";
+import { petById } from "../../rules";
 import type { GameView } from "../../rules";
 import { weatherText } from "../../viewkit/flow";
 import type { Outfit } from "../../viewkit/scene";
@@ -13,9 +14,11 @@ import type { HudScore, ScoredStat } from "../../viewkit/scoreHud";
 import { EffectIcon, JobIcon } from "./effects";
 import "./hud.css";
 import { Portrait } from "./Portrait";
+import { PetIcon } from "./PetArt";
 import { StatIcon, TransportIcon } from "./icons";
 import { playerColor, townLabelOf } from "../../viewkit/town";
 import { statRule } from "../../viewkit/hudCorners";
+import { carTravelBenefit } from "../../viewkit/travel";
 import { HudIcon } from "./hud/HudIcon";
 import type { HudIconName } from "./hud/HudIcon";
 
@@ -82,6 +85,8 @@ export function TownHud({ state, cost, playerName, ownTurn = false, trailing, sc
   const me = state.players[state.viewer];
   const name = me?.name ?? playerName ?? "Você";
   const fichaId = useId();
+  const petId = player.pet.id;
+  const petLabel = petId ? petById(petId)?.label ?? petId : null;
   // Ficha aberta por toque ou clique (fica até fechar). O passar do mouse e o foco abrem só pelo CSS.
   const [open, setOpen] = useState(false);
   // Trocou a vez (hot-seat): a ficha fecha, para não mostrar o detalhe de um jogador ao próximo.
@@ -105,9 +110,10 @@ export function TownHud({ state, cost, playerName, ownTurn = false, trailing, sc
       }}
     >
       <div className="hud-card">
-        <button type="button" className="hud-who" aria-expanded={open} aria-controls={fichaId} aria-label={`Ficha de ${name}${score ? `: ${score.standing.text}, ${score.total} pontos` : ""}`} onClick={() => setOpen((o) => !o)}>
+        <button type="button" className="hud-who" aria-expanded={open} aria-controls={fichaId} aria-label={`Ficha de ${name}${score ? `: ${score.standing.text}, ${score.total} pontos` : ""}${petLabel ? `, pet: ${petLabel}` : ""}`} onClick={() => setOpen((o) => !o)}>
           <span className="hud-portrait">
             <Portrait id={me?.portraitId} />
+            {petId && <span className="hud-companion"><PetIcon id={petId} size={32} /></span>}
             {score && <span className="hud-rank" data-rank={score.standing.rank} aria-hidden="true">{score.standing.rank}º</span>}
           </span>
           <span className="hud-name">{name}</span>
@@ -246,9 +252,9 @@ export function TownHud({ state, cost, playerName, ownTurn = false, trailing, sc
                 </li>
               )}
               {player.transport.car && (
-                <li className="ts-meter ts-ride" data-stat="car" aria-label="Você tem um carro: viagens mais curtas e grátis">
+                <li className="ts-meter ts-ride" data-stat="car" aria-label={`Você tem um carro. ${carTravelBenefit}`} title={carTravelBenefit}>
                   <TransportIcon kind="car" size={18} />
-                  <span className="ts-meter-value" aria-hidden="true">Carro</span>
+                  <span className="ts-meter-value" aria-hidden="true">Carro · encurta só viagens longas</span>
                 </li>
               )}
               {player.transport.ticket && (

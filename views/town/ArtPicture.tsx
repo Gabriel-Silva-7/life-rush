@@ -3,6 +3,7 @@ import type { ImgHTMLAttributes, RefObject } from "react";
 import manifest from "../../content/art.json";
 import { artFallback, artSources, buildArtIndex, denseUrlFor, needsDense } from "../../viewkit/art";
 import type { ArtLevel, ArtSet } from "../../viewkit/art";
+import type { InteriorStage } from "../../viewkit/venues";
 
 // Só arquivos que existem entram no índice: o empacotador lista a pasta e devolve as URLs.
 const files = import.meta.glob<string>("../../src/assets/town/**/*.{avif,webp}", { eager: true, query: "?url", import: "default" });
@@ -95,3 +96,7 @@ export function ArtImage({ art, imgRef, ...img }: ImgProps & { art: ArtSet; imgR
   const level = useArtLevel(art, ref);
   return <ArtPicture art={art} level={level} imgRef={ref} {...img} />;
 }
+
+/** Arte do estágio atual do interior, com a cena base como alternativa. */
+export const artFor = (placeId: string, stage: InteriorStage | null): ArtSet | undefined =>
+  (stage ? townArt.get(`interior/${placeId}--${stage}`) : undefined) ?? townArt.get(`interior/${placeId}`);

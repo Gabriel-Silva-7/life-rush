@@ -1,0 +1,117 @@
+{
+  "lines": {
+    "arrival": [
+      "Chegou bem. O relógio chegou junto.",
+      "Pode entrar! Aqui até a pressa tira folga.",
+      "Olha quem apareceu! Tava faltando movimento."
+    ],
+    "buy": [
+      "Prontinho! Até o embrulho tá feliz.",
+      "É seu! A caixa já tava querendo passear.",
+      "Saiu do estoque, entrou pra história."
+    ],
+    "work": [
+      "Turno fechado. Até o relógio bateu ponto.",
+      "Serviço feito! Pode desamassar os ombros.",
+      "Boa! O pagamento não ficou pra amanhã."
+    ],
+    "money": [
+      "Faltou dinheiro. A carteira veio só olhar?",
+      "A conta chegou antes das moedas.",
+      "O cofrinho ainda não deu o sinal verde."
+    ],
+    "time": [
+      "A semana já tá baixando a porta.",
+      "O relógio fez cara de quem vai embora.",
+      "Só se a semana inventar mais um dia."
+    ],
+    "requirement": [
+      "Calma lá! Tem uma etapa antes dessa.",
+      "Peraí: ficou faltando uma peça desse quebra-cabeça.",
+      "Mais um detalhe e a gente desenrola."
+    ],
+    "insured": ["A pegadinha bateu no seguro e voltou.", "O seguro pegou a brincadeira no pulo.", "Essa foi embrulhada e devolvida."],
+    "eat": [
+      "Saiu! A chapa mandou lembranças.",
+      "O último pedaço sempre some misteriosamente.",
+      "O guardanapo tá ali, se sobrar alguma coisa."
+    ],
+    "rest": [
+      "Pode bocejar. Aqui não tem multa.",
+      "Até o relógio falou mais baixo.",
+      "Pausa feita. O travesseiro manda um abraço."
+    ],
+    "done": [
+      "Boa! Pode riscar da lista.",
+      "Feito. A semana até respirou.",
+      "Deu certo! Palmas discretas, por favor."
+    ]
+  },
+  "places": {
+    "fastfood": {
+      "arrival": [
+        "Chega mais! A chapa já tá cantando.",
+        "Puxa um banco! O lanche não conta segredo.",
+        "Bem-vindo! A fritura é o nosso perfume."
+      ],
+      "eat": [
+        "Saiu! A chapa mandou lembranças.",
+        "Caprichei. O guardanapo que lute.",
+        "A primeira mordida é por sua conta. A saudade é comigo."
+      ]
+    },
+    "home": {
+      "arrival": [
+        "Lar, doce lar. A pia discorda.",
+        "Em casa! Pode tirar os sapatos da pressa.",
+        "O portão fechou. As tarefas, nem tanto."
+      ]
+    }
+  },
+  "speakers": {
+    "fastfood": [
+      68,
+      24
+    ],
+    "academia": [
+      28,
+      17
+    ],
+    "agencia": [
+      81,
+      30
+    ],
+    "barbearia": [
+      31,
+      18
+    ],
+    "cafe": [
+      70,
+      14
+    ],
+    "centro_cultural": [
+      78,
+      28
+    ],
+    "clinica": [
+      57,
+      20
+    ],
+    "floricultura": [
+      30,
+      15
+    ],
+    "lavanderia": [
+      78,
+      24
+    ],
+    "livraria": [
+      31,
+      21
+    ],
+    "padaria": [
+      39,
+      21
+    ]
+  }
+}

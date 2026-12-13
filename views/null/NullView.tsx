@@ -1,3 +1,4 @@
+import { NextObjective } from "../flow/NextObjective";
 import type { GameEvent } from "../../rules";
 import type { FlowProps, ViewProps } from "../../viewkit";
 import { describeEvent } from "../../viewkit/describe";
@@ -58,6 +59,7 @@ export function NullView(props: ViewProps & { readonly flow: FlowProps }) {
           <div><dt>Estresse</dt><dd>{state.player.stress}</dd></div>
         </dl>
         <p><WeatherBadge view={state} /></p>
+        <NextObjective view={state} />
         <SoundToggle className="sound-toggle" />
         {flow.onOpenSaves && <button type="button" className="saves-button" onClick={flow.onOpenSaves}>Jogos salvos</button>}
       </header>

@@ -11,7 +11,7 @@ const options: ReportOptions = { games: 3, seed: 7, closeMargin: 5 };
 function player(seat: number, strategy: string, parts: Partial<PlayerRecord["breakdown"]> = {}, extra: Partial<PlayerRecord> = {}): PlayerRecord {
   const breakdown = { money: 20, health: 20, education: 20, happiness: 20, career: 0, home: 0, punctuality: 0, missions: 0, role: 0, pet: 0, stress: 0, ...parts };
   const score = Object.values(breakdown).reduce((sum, points) => sum + points, 0);
-  return { seat, strategy, score, rank: 1, breakdown, objectiveDone: breakdown.missions > 0, hospital: false, burnout: false, stuck: [], pet: { bought: 0, gone: 0, points: breakdown.pet }, prank: { sent: [], received: [], lost: { money: 0, hours: 0, stress: 0 }, spent: 0 }, playtest: new PlaytestTracker(1).finish()[0], choices: [], ...extra };
+  return { seat, strategy, score, rank: 1, breakdown, objectiveDone: breakdown.missions > 0, objective: { id: "sage", value: 0 }, finalDebt: 0, role: null, hospital: false, burnout: false, stuck: [], pet: { bought: 0, gone: 0, points: breakdown.pet }, prank: { sent: [], received: [], lost: { money: 0, hours: 0, stress: 0 }, spent: 0 }, playtest: new PlaytestTracker(1).finish()[0], choices: [], travel: { tripsByWeek: [], foot: 0, busCash: 0, busTicket: 0, busPass: 0, car: 0, carWeek: null, passBought: 0, passRenewed: 0, minMoneyWeek1: 0, fridgeBought: false, bedBought: false }, ...extra };
 }
 
 /** Partida sintética: o lugar 0 vence com os pontos dados; os outros três perdem. */

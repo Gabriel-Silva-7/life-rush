@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
 
-import { weekLeft } from "./ui";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { jobs, shiftHours } from "../rules";
 import type { JobState, PlayerState } from "../rules";
-import { jobListing } from "../viewkit/jobs";
 import { townLabelOf } from "../viewkit/town";
 import { at, fresh } from "./helpers";
+import { passWeekEffects, weekLeft } from "./ui";
 
 afterEach(() => {
   cleanup();
@@ -17,6 +16,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 vi.setConfig({ testTimeout: 30_000 });
+beforeAll(async () => { await import("../views/town/TownView"); }, 60_000);
 
 const hours = () => weekLeft();
 const dialog = () => screen.getByRole("dialog");
@@ -41,14 +41,50 @@ async function inAgency(fields: Partial<PlayerState> = {}) {
 }
 
 describe("vagas da Agência", () => {
-  it("cada vaga diz cargo, lugar, salário por hora e turno, com o nome real do lugar", async () => {
+  it("organiza todas as vagas por nível, com lugar e salário descritos no botão", async () => {
     await inAgency();
     expect(menuTitle()).toBe("Agência de empregos");
+    const board = within(dialog()).getByRole("group", { name: "Vagas por degrau" });
+    expect(within(board).getAllByRole("group").map((group) => group.querySelector("h5")?.textContent))
+      .toEqual(["Degrau 1", "Degrau 2", "Degrau 3"]);
     for (const job of jobs) {
-      const title = within(offerCard(job.id)).getByRole("heading", { level: 4 }).textContent;
-      expect(title).toBe(jobListing(job, townLabelOf));
+      const level = within(board).getByRole("group", { name: `Degrau ${job.level}` });
+      expect(within(level).getByRole("heading", { name: job.label, level: 6 })).toBeTruthy();
+      const described = applyButton(job.id).getAttribute("aria-describedby")!.split(" ");
+      const spoken = described.map((id) => document.getElementById(id)?.textContent).join(" ");
+      expect(spoken).toContain(townLabelOf(job.placeId));
+      expect(offerCard(job.id).querySelector(".pm-job-pay")?.textContent).toBe(`$${job.wage * shiftHours} por turno · $${job.wage}/h`);
+      expect(spoken).toContain(`$${job.wage * shiftHours} por turno · $${job.wage}/h`);
     }
-    expect(within(offerCard("atendente")).getByRole("heading", { level: 4 }).textContent).toBe(`Atendente · Lanchonete · $${9 * shiftHours} por turno`);
+  });
+
+  it("mostra requisitos em todos os degraus antes de abrir a prévia", async () => {
+    await inAgency({ education: 25 });
+    const requirement = (job: string) => within(offerCard(job)).getByRole("list", { name: "Requisitos da vaga" });
+    expect(requirement("atendente").textContent).toBe("Educação sem mínimo");
+    expect(requirement("instrutor").textContent).toBe("Cumprido: Educação 20 (você tem 25)");
+    expect(requirement("monitor").textContent).toBe("Falta: Educação 30 (você tem 25, faltam 5)");
+    expect(requirement("produtor").textContent).toBe("Falta: Educação 40 (você tem 25, faltam 15)");
+    expect(dialog().querySelector(".pm-preview")).toBeNull();
+  });
+
+  it("percorre as vagas em ordem de degrau e permite candidatura pelo teclado", async () => {
+    const user = await inAgency();
+    const seen: string[] = [];
+    for (let i = 0; i < 16; i++) {
+      await user.tab();
+      const control = document.activeElement;
+      const card = control?.closest<HTMLElement>(".pm-job");
+      if (card?.dataset.job && control?.matches(".pm-do")) seen.push(card.dataset.job);
+      if (seen.length === jobs.length) break;
+    }
+    expect(seen).toEqual(jobs.map((job) => job.id));
+    expect(document.activeElement).toBe(applyButton("produtor"));
+    await user.keyboard("{Enter}");
+    expect(hours()).toBe("30 h");
+    applyButton("atendente").focus();
+    await user.keyboard("{Enter}");
+    expect(within(dialog()).getByRole("status").textContent).toMatch(/Contratado como Atendente/);
   });
 
   it("requisito cumprido ou faltando: ícone e texto (não só cor), com o que falta dito por extenso", async () => {
@@ -115,7 +151,8 @@ describe("contratação e “Ir pra lá”", () => {
   it("candidatar-se com a última hora encerra a semana sozinha (semana cheia)", async () => {
     const user = await inAgency({ hours: 1 });
     await user.click(within(offerCard("atendente")).getByRole("button", { name: /^Candidatar-se: Atendente/ }));
-    // a semana encerra na hora: o resumo da semana já abre com o aviso
+    // Depois das cartas, o resumo traz o aviso da semana cheia.
+    await passWeekEffects(user);
     expect(document.body.textContent).toContain("Semana cheia");
   });
 
@@ -123,6 +160,7 @@ describe("contratação e “Ir pra lá”", () => {
     await inAgency({ job: { jobId: "atendente", xp: 2, promoted: false } });
     const card = offerCard("atendente");
     expect(within(card).getByRole("button", { name: /seu emprego atual/ }).textContent).toBe("Seu emprego");
+    expect(within(dialog()).getByRole("button", { name: /^Trabalhar: Lanchonete/ })).toBeTruthy();
     expect(card.textContent).toMatch(/Este é o seu emprego\. Trabalhe na Lanchonete\./);
   });
 });

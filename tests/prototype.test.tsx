@@ -134,7 +134,7 @@ describe("protótipo A vs C", () => {
     expect(window.location.search).toBe("?view=a&debug=");
   });
 
-  it("anima a caminhada, ignora cliques durante ela e libera ao chegar", async () => {
+  it("o segundo clique conclui a caminhada em vez de iniciar outra", async () => {
     render(<App search="?view=a" seed={1} initialState={fresh(1)} />);
     const target = await walkTo("Agência de empregos");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -146,9 +146,7 @@ describe("protótipo A vs C", () => {
 
     act(() => screen.getByRole("button", { name: /^Universidade, (?:[^,]+, )?caminhar/ }).click());
     expect(hours()).toBe("29 h");
-    expect(screen.getAllByRole("status").some((s) => s.textContent === "Aguarde o boneco chegar.")).toBe(true);
 
-    act(() => vi.advanceTimersByTime(2000));
     expect(placeHeading()).toBe("Agência de empregos");
     expect(screen.getByText("Você está em")).toBeTruthy();
     act(() => screen.getByRole("button", { name: /^Universidade, (?:[^,]+, )?caminhar/ }).click());
@@ -215,18 +213,23 @@ describe("cidade aprovada", () => {
     expect(placeHeading()).toBe("Café");
   });
 
-  it("cobra uma única vez por caminhada e ignora cliques enquanto o boneco anda", async () => {
+  it("um toque no mapa conclui a caminhada e abre o destino sem cobrar novamente", async () => {
     render(<App search="" seed={1} initialState={fresh(1)} />);
     const target = await walkTo("Mercado");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     act(() => target.click());
     expect(hours()).toBe("29 h");
     expect(screen.getByText("Caminhando para")).toBeTruthy();
-    act(() => screen.getByRole("button", { name: /^Lanchonete, (?:[^,]+, )?caminhar/ }).click());
-    act(() => screen.getByRole("button", { name: /^Mercado, (?:[^,]+, )?(caminhar|local atual)/ }).click());
-    expect(hours()).toBe("29 h");
-    act(() => vi.advanceTimersByTime(10_000));
+    const map = screen.getByRole("region", { name: "Mapa" });
+    fireEvent.pointerDown(map, { pointerType: "touch" });
+    fireEvent.pointerUp(map, { pointerType: "touch" });
+    fireEvent.click(map);
+    const menu = screen.getByRole("dialog", { name: "Mercado" });
     expect(document.querySelector(".town-banner-kicker")?.textContent).toBe("Você está em");
+    expect(hours()).toBe("29 h");
+    fireEvent.keyDown(menu, { key: "Escape" });
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.queryByRole("dialog", { name: "Mercado" })).toBeNull();
     expect(hours()).toBe("29 h");
   });
 

@@ -69,7 +69,7 @@
       "globals": 3,
       "globalsActive": false,
       "max": 50,
-      "how": "20 pontos pelo seu objetivo secreto e 10 por missão global que você vencer (são 3, quando as missões globais existirem)."
+      "how": "20 pontos por cumprir seu objetivo secreto."
     },
     "role": {
       "label": "Papel",
@@ -81,7 +81,7 @@
       "label": "Pet",
       "active": true,
       "max": 30,
-      "how": "Pet do Only Patinhas (no Shopping): 3 pontos por semana que termina com o pet de humor 3 e 1 ponto com humor 2, até 30. Sem cuidado o humor cai; com humor 0 o pet vai morar com a vizinha e para de pontuar."
+      "how": "Pet do Only Patinhas (na Loja de móveis): 3 pontos por semana que termina com o pet de humor 3 e 1 ponto com humor 2, até 30. Sem cuidado o humor cai; com humor 0 o pet vai morar com a vizinha e para de pontuar."
     },
     "stress": {
       "label": "Estresse",

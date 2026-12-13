@@ -57,8 +57,10 @@ export function timeUpText(state: Pick<GameView, "player" | "weather" | "news" |
   return somethingFits(state) ? TIME_UP : `${TIME_UP} ${TIME_UP_END}`;
 }
 
-/** Quanto tempo algo leva, sem número: nada, pouco ou um tempo. */
+/** Duração exibida na interface, sem mostrar as horas. */
 export function takesTime(hours: number): string {
   if (hours <= 0) return "sem gastar tempo";
-  return "leva um tempo";
+  if (hours <= 1) return "rápido";
+  if (hours <= 3) return "médio";
+  return "longo";
 }

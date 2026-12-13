@@ -294,6 +294,24 @@ describe("erros de entrada", () => {
 });
 
 describe("saguão ao vivo", () => {
+  it("o anfitrião escolhe o relógio e a sala recebe a opção", async () => {
+    const server = new FakeLiveServer();
+    const { user } = await createRoom(server);
+    const guest = await server.guest("Bia");
+    const select = screen.getByRole("combobox", { name: "Relógio por vez" }) as HTMLSelectElement;
+    expect(select.value).toBe("normal");
+    expect([...select.options].map((option) => option.text)).toEqual(["Normal (3 min)", "Rápido (90 s)", "Sem relógio"]);
+    for (const clock of ["fast", "off"]) {
+      await user.selectOptions(select, clock);
+      expect(select.value).toBe(clock);
+      expect(server.browserSocket!.sent.at(-1)).toEqual({ v: PROTOCOL_VERSION, type: "options", clock });
+      expect(server.guestInbox.get(guest)?.at(-1)).toMatchObject({ type: "lobby", lobby: { clock } });
+    }
+    await user.click(screen.getByRole("button", { name: "Começar a partida" }));
+    await screen.findByRole("complementary", { name: "Partida ao vivo" });
+    expect(screen.queryByRole("timer")).toBeNull();
+  });
+
   it("presença: quem entra aparece online, quem cai fica “caiu”, quem sai libera a vaga", async () => {
     const server = new FakeLiveServer();
     await createRoom(server);
@@ -349,6 +367,10 @@ describe("saguão ao vivo", () => {
     await user.type(await screen.findByLabelText("Seu nome"), "Bia");
     await user.click(screen.getByRole("button", { name: "Entrar" }));
     await waitFor(() => expect(seatTexts()[1]).toMatch(/Bia.*online/));
+    expect(screen.queryByRole("combobox", { name: "Relógio por vez" })).toBeNull();
+    expect(screen.getByText("Relógio por vez · Normal (3 min)")).toBeTruthy();
+    await server.message(host, { type: "options", clock: "fast" });
+    expect(screen.getByText("Relógio por vez · Rápido (90 s)")).toBeTruthy();
     await server.message(host, { type: "kick", member: 1 });
     expect(await screen.findByText("O anfitrião tirou você da sala.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Voltar ao menu" }));

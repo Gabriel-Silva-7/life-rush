@@ -1,15 +1,11 @@
-import { clockModel } from "../../viewkit/clock";
+import { useId } from "react";
+import { clockModel, slicePath } from "../../viewkit/clock";
 import { weekSpoken, previewNoteText } from "../../viewkit/hours";
 import type { HoursPreview } from "../../viewkit/hours";
 import { weekLength, weekLow } from "../../viewkit/time";
 import "./clock.css";
 
-/**
- * Barra da semana, sem número (o tempo fica escondido do jogador). Enche conforme o tempo é gasto; nos últimos 20% muda de
- * cor. Depois de esgotamento ou internação a semana é menor: o começo da barra já vem bloqueado (listrado). A prévia de
- * uma ação ocupa o trecho seguinte (a caminhada listrada, a ação cheia) só até o fim da barra, sem dizer se cabe: o jogador
- * descobre o limite tentando. O texto alternativo fala da semana em palavras. Só lê: nunca muda o jogo.
- */
+/** Mostrador da semana, com fatias para o tempo gasto, restante, bloqueado e em prévia. */
 export function WeekClock({
   left,
   player,
@@ -21,24 +17,41 @@ export function WeekClock({
 }) {
   const length = player ? weekLength(player) : undefined;
   const model = clockModel(left, preview, undefined, length);
+  const id = useId();
+  const elapsed = (1 - model.left / model.total) * 360;
   return (
     <span className="week-clock" data-preview={preview?.kind} data-low={weekLow(model.left, model.total) ? "true" : undefined} data-short={length !== undefined && length < model.total ? "true" : undefined}>
-      <span className="wc-bar" role="img" aria-label={weekSpoken(model.left, preview, player)}>
+      <svg viewBox="0 0 100 100" role="img" aria-label={weekSpoken(model.left, preview, player)} focusable="false">
+        <defs>
+          <pattern id={id + "-blocked"} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="12" height="12" fill="#8a7a66" />
+            <path d="M0 0V12" stroke="#5f5040" strokeWidth="8" />
+          </pattern>
+          <pattern id={id + "-walk"} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="12" height="12" fill="#f6c84c" />
+            <path d="M0 0V12" stroke="#c98a1c" strokeWidth="8" />
+          </pattern>
+        </defs>
+        <circle className="wc-rim" cx="50" cy="50" r="47" />
         {model.slices.map((slice) => (
-          <span
+          <path
             key={slice.kind}
             className="wc-slice"
             data-slice={slice.kind}
             data-hours={slice.to - slice.from}
-            style={{ width: `${((slice.to - slice.from) / model.total) * 100}%` }}
+            d={slicePath(slice.from, slice.to, model.total, 41)}
+            fill={slice.kind === "walk" || slice.kind === "blocked" ? "url(#" + id + "-" + slice.kind + ")" : undefined}
           />
         ))}
-      </span>
+        <path className="wc-marks" d="M50 12v6M88 50h-6M50 88v-6M12 50h6" />
+        <path className="wc-hand" d="M50 56V24" transform={"rotate(" + elapsed + " 50 50)"} />
+        <circle className="wc-pin" cx="50" cy="50" r="4" />
+      </svg>
     </span>
   );
 }
 
-/** Etiqueta da prévia, ao lado da barra (só visual; o leitor de tela já tem o texto dela na barra). Sem número. */
+/** Etiqueta da prévia, ao lado do relógio (só visual; o leitor de tela já tem o texto no mostrador). Sem número. */
 export function WeekClockNote({ preview }: { preview: HoursPreview | null }) {
   if (!preview) return null;
   return (

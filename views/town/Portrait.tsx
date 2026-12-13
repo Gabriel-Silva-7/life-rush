@@ -5,7 +5,7 @@ import { portraitIds } from "../../rules";
 // pela densidade da tela (srcset). Sempre decorativo: o nome do jogador já está escrito ao lado.
 
 const files = import.meta.glob<string>("../../src/assets/town/retratos/*.{avif,webp}", { eager: true, query: "?url", import: "default" });
-const url = (name: string) => files[`../../src/assets/town/retratos/${name}`];
+export const portraitFile = (name: string) => files[`../../src/assets/town/retratos/${name}`];
 
 export type PortraitSize = "p" | "g";
 
@@ -14,11 +14,11 @@ const PX: Readonly<Record<PortraitSize, number>> = { p: 64, g: 160 };
 export function Portrait({ id, size = "p", className }: { id: string | undefined; size?: PortraitSize; className?: string }) {
   const known = id && portraitIds.includes(id) ? id : portraitIds[0];
   const base = `retrato-${known}-${size}`;
-  const set = (ext: string) => `${url(`${base}.${ext}`)} 1x, ${url(`${base}@2x.${ext}`)} 2x`;
+  const set = (ext: string) => `${portraitFile(`${base}.${ext}`)} 1x, ${portraitFile(`${base}@2x.${ext}`)} 2x`;
   return (
     <picture className={`portrait${className ? ` ${className}` : ""}`} data-portrait={known} aria-hidden="true">
       <source type="image/avif" srcSet={set("avif")} />
-      <img src={url(`${base}.webp`)} srcSet={set("webp")} width={PX[size]} height={PX[size]} alt="" decoding="async" draggable={false} />
+      <img src={portraitFile(`${base}.webp`)} srcSet={set("webp")} width={PX[size]} height={PX[size]} alt="" decoding="async" draggable={false} />
     </picture>
   );
 }

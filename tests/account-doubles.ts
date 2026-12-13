@@ -83,10 +83,10 @@ export class FakeServer {
       providers: async () => this.gate() ?? ok({ google: this.google, passwordReset: this.passwordReset, emailVerification: false }),
       config: async () => this.gate() ?? ok(config),
       me: async (bearer) => {
-        const blocked = this.gate<{ account: AccountSummary }>();
+        const blocked = this.gate<{ account: AccountSummary | null }>();
         if (blocked) return blocked;
         const user = this.who(bearer);
-        return user ? ok({ account: this.summary(user) }) : bad("unauthenticated", "nao_autenticado", "Entre na sua conta.");
+        return ok({ account: user ? this.summary(user) : null });
       },
       register: async (input) => {
         const blocked = this.gate<{ ok: true }>();

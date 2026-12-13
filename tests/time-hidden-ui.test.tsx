@@ -45,7 +45,7 @@ describe("sem horas nas cartas, na prévia e na barra", () => {
     const card = screen.getByRole("region", { name: `Prévia: ${offer.label}` });
     expect(spoken(card)).not.toMatch(HOURS);
     expect(card.querySelector('[data-req="hours"]')).toBeNull();
-    expect(card.textContent).toContain("leva um tempo");
+    expect(card.textContent).toContain("longo");
   });
 
   it("a barra da semana não tem número; muda de cor nos últimos 20%", () => {
@@ -93,7 +93,7 @@ describe("quando a ação não cabe", () => {
     // antes do toque: nada denuncia o limite (nem inativo, nem motivo escrito)
     expect(button.getAttribute("aria-disabled")).toBeNull();
     expect(button.closest("li")!.querySelector(".pm-reason")).toBeNull();
-    const cash = () => menu.querySelector('[data-wallet="cash"] dd')?.textContent;
+    const cash = () => menu.querySelector('[data-wallet="cash"] dd .sr-only')?.textContent;
     const before = cash();
     expect(before).toBe("$120");
     await user.click(button);

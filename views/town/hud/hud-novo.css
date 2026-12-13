@@ -186,6 +186,7 @@
   left: 84px;
   display: flex;
   justify-content: space-between;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -632,13 +633,7 @@
 
 .hud-clock {
   position: relative;
-  width: 46px;
-  height: 46px;
-}
-
-.hud-clock .week-clock {
-  width: 46px;
-  height: 46px;
+  flex: none;
 }
 
 .hud-clock .wc-slot {
@@ -676,8 +671,8 @@
   padding: 0 18px;
   border: 3px solid var(--hud-ink);
   border-radius: 14px;
-  background: #e0634b;
-  box-shadow: 0 4px 0 #b84a36;
+  background: #d44124;
+  box-shadow: 0 4px 0 #a8341d;
   color: #fff;
   font: 600 17px/1 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
 }
@@ -788,23 +783,35 @@
     font-size: 14px;
   }
 
-  .hud-bars {
+  .proto .hud-bars {
     top: 4px;
     right: 56px;
     bottom: 4px;
     left: 140px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .hud-bars > li {
+    flex: 1;
+    min-width: 0;
   }
 
   .proto .hud-bar {
     flex-direction: column;
     justify-content: center;
     gap: 2px;
-    min-width: 40px;
+    width: 100%;
+    min-width: 0;
     min-height: 44px;
+    padding: 0;
   }
 
   .hud-bar-track {
+    max-width: 100%;
     height: 6px;
+    max-width: 100%;
     border-width: 1.5px;
   }
 
@@ -814,24 +821,16 @@
 
   .hud-menu {
     position: absolute;
-    top: 7px;
-    right: 7px;
+    top: 4px;
+    right: 4px;
   }
 
   .proto[data-view="cidade"] .hud-menu .hud-menu-button {
-    width: 38px;
-    min-width: 38px;
-    height: 38px;
-    min-height: 38px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
     border-radius: 12px;
-    /* 38 visíveis, 44 de toque. */
-    box-shadow: 0 0 0 3px transparent;
-  }
-
-  .hud-menu .hud-menu-button::after {
-    content: "";
-    position: absolute;
-    inset: -3px;
   }
 
   /* Ficha: folha de baixo com fundo escurecido; fecha tocando fora, no ✕ ou com Esc. */
@@ -977,10 +976,8 @@
     padding: 6px 8px;
   }
 
-  .hud-clock,
   .hud-clock .week-clock {
-    width: 40px;
-    height: 40px;
+    --wc-size: 52px;
   }
 
   .hud-clock .wc-slot {
@@ -1075,7 +1072,7 @@
   }
 
   .proto[data-view="cidade"] .town-minimap {
-    --town-minimap-bottom: 86px;
+    --town-minimap-bottom: 112px;
   }
 
 }
@@ -1397,4 +1394,24 @@
   .hud-portrait-small {
     border-radius: 50%;
   }
+}
+
+.hud-companion {
+  position: absolute;
+  right: -14px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--hud-ink);
+  border-radius: 50%;
+  background: #fff3cc;
+}
+
+.hud-companion img { display: block; width: 100%; height: auto; }
+.hud-portrait:has(.hud-companion) .hud-rank { right: auto; left: -5px; }
+
+@media (max-width: 640px) {
+  .hud-companion { right: -11px; bottom: -8px; width: 26px; height: 26px; }
 }

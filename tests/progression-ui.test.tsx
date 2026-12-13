@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { viewFor } from "../rules";
 import type { Equipment, GameView, Housing, PlayerState } from "../rules";
@@ -26,7 +26,7 @@ function menu(state: GameView) {
   return screen.getByRole("dialog");
 }
 const stage = (dialog: HTMLElement) => dialog.querySelector(".pm-art")?.getAttribute("data-stage");
-const imgSrc = (dialog: HTMLElement) => dialog.querySelector<HTMLImageElement>(".pm-art img")?.getAttribute("src");
+const imgSrc = (dialog: HTMLElement) => dialog.querySelector<HTMLImageElement>(".pm-art > .art-picture img")?.getAttribute("src");
 
 describe("apartamento: arte e ações conforme os bens (uma imagem por vez)", () => {
   it("quatro combinações independentes de geladeira e cama, cada uma com a sua arte e o alt coerente", () => {
@@ -41,7 +41,7 @@ describe("apartamento: arte e ações conforme os bens (uma imagem por vez)", ()
       const dialog = menu(game("home", eq));
       expect(stage(dialog)).toBe(expected);
       expect(within(dialog).getByRole("img", { name: alt })).toBeTruthy();
-      expect(dialog.querySelectorAll(".pm-art img")).toHaveLength(1);
+      expect(dialog.querySelectorAll(".pm-art > .art-picture img")).toHaveLength(1);
       srcs.add(imgSrc(dialog));
       cleanup();
     }
@@ -52,8 +52,8 @@ describe("apartamento: arte e ações conforme os bens (uma imagem por vez)", ()
     const none = menu(game("home"));
     expect(within(none).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
       "Fechar menu",
-      "Prévia: Descansar",
       "Descansar, grátis",
+      "Prévia: Descansar",
       "Voltar ao mapa",
     ]);
     cleanup();
@@ -66,6 +66,7 @@ describe("apartamento: arte e ações conforme os bens (uma imagem por vez)", ()
   it("o descanso mostra os efeitos do nível do sono: colchão, cama simples", () => {
     const mattress = menu(game("home"));
     const rest = mattress.querySelector('[data-action="rest"]')!;
+    fireEvent.click(within(rest as HTMLElement).getByRole("button", { name: "Prévia: Descansar" }));
     // Saúde já em 70: o ganho do descanso sai pela metade, e a linha mostra o que entra de fato
     expect(rest.textContent).toMatch(/▲ \+1 Saúde \(reduzido\)/);
     expect(rest.textContent).toMatch(/▼ −4 Estresse/);
@@ -74,6 +75,7 @@ describe("apartamento: arte e ações conforme os bens (uma imagem por vez)", ()
     cleanup();
     const bed = menu(game("home", { bed: true }));
     const rest2 = bed.querySelector('[data-action="rest"]')!;
+    fireEvent.click(within(rest2 as HTMLElement).getByRole("button", { name: "Prévia: Descansar" }));
     expect(rest2.textContent).toMatch(/▲ \+2 Saúde \(reduzido\)/);
     expect(rest2.textContent).toMatch(/▼ −12 Estresse/);
     expect(rest2.textContent).toMatch(/o sono encurta as próximas 2 ações ou caminhadas/);
@@ -104,16 +106,17 @@ describe("cobertura: visita, moradia e cama luxuosa", () => {
     expect(stage(dialog)).toBe("inicial");
     expect(within(dialog).getByRole("button", { name: "Descansar, grátis" })).toBeTruthy();
     expect(dialog.querySelector(".pm-sleep")?.textContent).toMatch(/Colchão no chão/);
-    expect(within(dialog).getByRole("button", { name: /você já mora aqui/ }).textContent).toBe("Você mora aqui");
+    expect(within(dialog).getByRole("button", { name: /você já mora aqui/ }).querySelector(".pm-action-price")?.textContent).toBe("Você mora aqui");
   });
 
   it("morando com a cama luxuosa: arte de cama de casal, sono perfeito, mais rápido nas próximas 3 e caminhada mais rápida", () => {
     const dialog = menu(game("cobertura", { luxuryBed: true, fridge: true }, "nice", { fridge: 5 }));
     expect(stage(dialog)).toBe("cama-luxuosa");
     expect(within(dialog).getByRole("img", { name: /cama de casal luxuosa/ })).toBeTruthy();
-    expect(dialog.querySelectorAll(".pm-art img")).toHaveLength(1);
+    expect(dialog.querySelectorAll(".pm-art > .art-picture img")).toHaveLength(1);
     expect(within(dialog).getByRole("img", { name: "Geladeira: 5 de 14 refeições" })).toBeTruthy();
     const rest = dialog.querySelector('[data-action="rest"]')!;
+    fireEvent.click(within(rest as HTMLElement).getByRole("button", { name: "Prévia: Descansar" }));
     expect(rest.textContent).toMatch(/▲ \+4 Saúde \(reduzido\)/);
     expect(rest.textContent).toMatch(/▼ −20 Estresse/);
     expect(rest.textContent).toMatch(/\+2 Felicidade/);
@@ -141,7 +144,7 @@ describe("loja de móveis: cards por bem", () => {
     expect(within(rich).getByText(/Entra em ação quando você morar na cobertura/)).toBeTruthy();
     expect(rich.querySelector(".pm-owns")?.textContent).toMatch(/Seus bens: geladeira usada, cama luxuosa\./);
     expect(within(rich).getByRole("button", { name: "Cama simples, $120" }).getAttribute("aria-disabled")).toBeNull();
-    expect(rich.querySelector(".pm-art")).toBeNull();
+    expect(rich.querySelector(".pm-art .pm-character")).toBeTruthy();
   });
 });
 
@@ -150,15 +153,19 @@ describe("custo exibido igual ao cobrado", () => {
     const state = game("universidade", { bed: true }, "couch", { restBonus: { level: "simple", charges: 2 } });
     const dialog = menu(state);
     expect(within(dialog).getByRole("button", { name: "Estudar, $10" })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Prévia: Estudar" }));
     expect(dialog.querySelector(".pm-chip.is-saving")?.textContent).toBe("o sono encurta");
     cleanup();
     const meal = menu(
       game("fastfood", { bed: true }, "couch", { restBonus: { level: "simple", charges: 2 }, job: { jobId: "atendente", xp: 0, promoted: false } }),
     );
     expect(within(meal).getByRole("button", { name: "Comer no balcão, $9" })).toBeTruthy();
+    fireEvent.click(within(meal).getByRole("button", { name: "Prévia: Comer no balcão" }));
     expect(meal.querySelector('[data-action="eat_fast"] .pm-chip.is-saving')).toBeNull();
     // o turno de 4 h do emprego de atendente encurta para 3 h mas paga o mesmo ($36)
-    expect(within(meal).getByRole("button", { name: "Turno de Atendente, grátis" })).toBeTruthy();
-    expect(meal.querySelector('[data-action="work_shift"]')?.textContent).toMatch(/\+\$36 no turno/);
+    expect(within(meal).getByRole("button", { name: "Turno de Atendente, +$36" })).toBeTruthy();
+    fireEvent.click(within(meal).getByRole("button", { name: "Prévia: Turno de Atendente" }));
+    expect(meal.querySelector('[data-action="work_shift"] .pm-action-price')?.textContent).toBe("+$36");
+    expect(meal.querySelector('[data-action="work_shift"] .pm-preview')?.textContent).toMatch(/\+\$36 no turno/);
   });
 });

@@ -8,7 +8,7 @@ import type { AccountSummary, ApiResult, Providers, ReportRequest, ReportRespons
 export interface AccountApi {
   providers(): Promise<ApiResult<Providers>>;
   config(): Promise<ApiResult<XpPublicConfig>>;
-  me(bearer?: string): Promise<ApiResult<{ account: AccountSummary }>>;
+  me(bearer?: string): Promise<ApiResult<{ account: AccountSummary | null }>>;
   register(input: { email: string; password: string; displayName: string }): Promise<ApiResult<{ ok: true }>>;
   login(input: { email: string; password: string }, mode: "cookie" | "token"): Promise<ApiResult<{ account: AccountSummary; token?: string }>>;
   logout(bearer?: string): Promise<ApiResult<{ ok: true }>>;

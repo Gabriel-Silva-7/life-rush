@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UserEvent } from "@testing-library/user-event";
 
@@ -20,11 +20,8 @@ export async function chooseFirstRole(user: UserEvent): Promise<void> {
  * partida, antes escolhe o primeiro papel oferecido.
  */
 export async function chooseFirstEvent(user: UserEvent): Promise<void> {
-  await chooseFirstRole(user);
-  await screen.findByRole("dialog", { name: /O que vai ser|Última chance/ });
-  await skipLastChance(user);
-  await screen.findByRole("dialog", { name: /O que vai ser/ });
-  const choice = document.querySelector<HTMLElement>('.fl-choice:not([aria-disabled="true"])');
+  const dialog = await findEventDialog(user);
+  const choice = dialog.querySelector<HTMLElement>('.fl-choice:not([aria-disabled="true"])');
   if (!choice) throw new Error("nenhuma escolha disponível");
   await user.click(choice);
   await closeRentNotice(user);
@@ -39,31 +36,52 @@ export async function closeRentNotice(user: UserEvent): Promise<void> {
   }
 }
 
-/** Aperta “Semana”; se o aviso de pendência abrir (refeição ou lazer em falta), confirma com “Encerrar mesmo assim”. */
+/** Encerra a semana, confirma o aviso de pendências e avança as cartas até o resumo. */
 export async function endWeek(user: UserEvent): Promise<void> {
   await skipLastChance(user);
   await user.click(screen.getByRole("button", { name: /^Encerrar semana$/ }));
-  const confirm = screen.queryByRole("button", { name: "Encerrar mesmo assim" });
-  if (confirm) await user.click(confirm);
+  // O aviso é um diálogo na cidade e uma região na vista Null; a busca fica dentro dele (o mapa inteiro custa caro).
+  const name = "Antes de encerrar a semana";
+  const prompt = screen.queryByRole("dialog", { name }) ?? screen.queryByRole("region", { name });
+  if (prompt) await user.click(within(prompt).getByRole("button", { name: "Encerrar mesmo assim" }));
+  await passWeekEffects(user);
 }
 
 /** Encerra o turno do humano, dispensa o resumo da semana e responde o evento da semana seguinte. */
 export async function nextWeek(user: UserEvent): Promise<void> {
   await endWeek(user);
   // Depois da semana 12 a partida acaba: segue com um novo jogo (que também abre com um evento).
-  const again = screen.queryByRole("button", { name: "Novo jogo" });
-  if (again) {
-    await user.click(again);
+  const result = screen.queryByRole("dialog", { name: "Fim de jogo" });
+  if (result) {
+    await user.click(within(result).getByRole("button", { name: "Novo jogo" }));
   } else {
-    await user.click(await screen.findByRole("button", { name: "Continuar" }));
+    const summary = await screen.findByRole("dialog", { name: /^Resumo da semana/ });
+    await user.click(within(summary).getByRole("button", { name: "Continuar" }));
   }
   await chooseFirstEvent(user);
 }
 
 /** O diálogo do evento da semana; no começo da partida, antes escolhe o primeiro papel oferecido. */
-export async function findEventDialog(): Promise<HTMLElement> {
-  await chooseFirstRole(userEvent.setup());
+export async function findEventDialog(user = userEvent.setup()): Promise<HTMLElement> {
+  await passWeekEffects(user);
+  await chooseFirstRole(user);
+  const dialog = await waitFor(() => {
+    const current = document.querySelector<HTMLElement>('[data-dialog="event"], [data-dialog="week-news"], [data-dialog="last-chance"]');
+    if (!current) throw new Error("nenhum evento ou manchete na abertura da semana");
+    return current;
+  });
+  if (dialog.dataset.dialog === "last-chance") await skipLastChance(user);
+  const news = document.querySelector<HTMLElement>('[data-dialog="week-news"]');
+  if (news) await user.click(within(news).getByRole("button", { name: "Continuar" }));
   return screen.findByRole("dialog", { name: /O que vai ser/ });
+}
+
+/** Avança as cartas da virada sem consumir o resumo que vem depois. */
+export async function passWeekEffects(user: UserEvent): Promise<void> {
+  for (const id of ["hunger", "rent", "hospital", "promotion"]) {
+    const card = document.querySelector<HTMLElement>(`[data-dialog="week-${id}"]`);
+    if (card) await user.click(within(card).getByRole("button", { name: "Continuar" }));
+  }
 }
 
 /**
@@ -73,6 +91,7 @@ export async function findEventDialog(): Promise<HTMLElement> {
 export async function acceptPass(user: UserEvent, name: string): Promise<void> {
   const dialog = await screen.findByRole("dialog", { name: `Passe o aparelho para ${name}` });
   await user.click(within(dialog).getByRole("button", { name: "Sou eu" }));
+  await passWeekEffects(user);
   const catchUp = screen.queryByRole("button", { name: "Começar a minha vez" });
   if (catchUp) await user.click(catchUp);
 }

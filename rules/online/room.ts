@@ -49,6 +49,7 @@ export interface TurnClock {
   readonly week: number;
   readonly startedAt: number;
   readonly readyAt: number | null;
+  readonly graceElapsed?: true;
 }
 
 /** A sala inteira (serializável). Fica só no servidor. */
@@ -151,9 +152,19 @@ function clockSpan(room: Room): { readonly start: number; readonly deadline: num
 export function clockView(room: Room, now: number): ClockView | null {
   const span = clockSpan(room);
   if (!span || !room.turnClock) return null;
-  const running = now >= span.start;
+  const running = span.limit !== null && now >= span.start;
   const remainingMs = span.limit === null ? null : Math.max(0, span.limit - Math.max(0, now - span.start));
   return { player: room.turnClock.player, limitMs: span.limit, remainingMs, running };
+}
+
+function dropDeadline(room: Room): number {
+  const active = room.members.find((member) => member.seat === room.game?.turn);
+  return active && !active.connected ? active.since + onlineConfig.autoAfterMs : Infinity;
+}
+
+function turnDeadline(room: Room): number | null {
+  const deadline = Math.min(clockSpan(room)?.deadline ?? Infinity, dropDeadline(room));
+  return Number.isFinite(deadline) ? deadline : null;
 }
 
 export function seatViews(room: Room, now: number): readonly SeatView[] {
@@ -493,12 +504,17 @@ function onAct(room: Room, member: Member, id: string, action: Extract<ClientMes
   if ((room.phase !== "playing" && room.phase !== "ended") || member.seat === null || !room.game) return errorTo(room, member.id, "wrong_phase");
   const remember = (target: Room, message: ServerMessage): Room =>
     withMember(target, member.id, (current) => ({ ...current, recent: [...current.recent, { id, reply: message }].slice(-onlineConfig.recentActions) }));
-  const rejected = (reason: string): ReduceResult => {
+  const rejected = (reason: string, target = room, outbox: readonly Outgoing[] = []): ReduceResult => {
     const message: ServerMessage = { v, type: "rejected", id, reason };
-    return { room: remember(room, message), outbox: [reply(member.id, message)] };
+    return { room: remember(target, message), outbox: [...outbox, reply(member.id, message)] };
   };
   if (member.left) return rejected("left");
   const game = room.game;
+  const deadline = turnDeadline(room);
+  if (room.phase === "playing" && game.turn === member.seat && deadline !== null && now >= deadline) {
+    const expired = onTick(room, now);
+    if (expired.room && expired.room !== room) return rejected("not_your_turn", expired.room, expired.outbox);
+  }
   const result = step(game, { ...action, by: member.seat });
   if (result.state === game) {
     const refusal = result.events.find((event): event is Extract<GameEvent, { reason: unknown }> => "reason" in event);
@@ -534,11 +550,16 @@ function onTick(room: Room, now: number): ReduceResult {
   }
   const game = room.game!;
   if (game.phase !== "playing") return same(room);
-  if (autoSeats(room, now).includes(game.turn)) return progress(room, game, game, [], now, "update");
   const span = clockSpan(room);
-  if (span && span.deadline !== null && now >= span.deadline) {
+  if (span && span.deadline !== null && now >= span.deadline && span.deadline < dropDeadline(room)) {
     const finished = finishTurn(game, game.turn);
     return progress(room, game, finished.state, finished.events, now, "update", [], game.turn);
+  }
+  if (autoSeats(room, now).includes(game.turn)) return progress(room, game, game, [], now, "update");
+  const clock = room.turnClock;
+  if (span && span.limit !== null && clock && clock.readyAt === null && !clock.graceElapsed && now >= span.start) {
+    const next: Room = { ...room, turnClock: { ...clock, graceElapsed: true } };
+    return { room: next, outbox: refresh(next, now) };
   }
   return same(room);
 }
@@ -591,10 +612,17 @@ export function roomReduce(room: Room | null, input: RoomInput, now: number): Re
   if (room.phase === "closed") return input.type === "connect" ? { room, outbox: [reply(member.id, { v, type: "closed", reason: room.closedReason ?? "expired" })] } : same(room);
   switch (input.type) {
     case "connect": {
-      const next = withMember(room, member.id, (current) => ({ ...current, connected: true, since: current.connected ? current.since : now }));
+      // Uma reconexão pode chegar antes do callback de um prazo que já venceu.
+      const deadline = turnDeadline(room);
+      const expired = room.phase === "playing" && !member.connected && member.seat === room.game?.turn && deadline !== null && now >= deadline
+        ? onTick(room, now)
+        : same(room);
+      const currentRoom = expired.room ?? room;
+      if (currentRoom.phase === "closed") return expired;
+      const next = withMember(currentRoom, member.id, (current) => ({ ...current, connected: true, since: current.connected ? current.since : now }));
       const self = snapshotFor(next, member.id, now);
       const others = refresh(next, now).filter((entry) => entry.to !== member.id);
-      return { room: next, outbox: [...(self ? [reply(member.id, self)] : []), ...others] };
+      return { room: next, outbox: [...expired.outbox, ...(self ? [reply(member.id, self)] : []), ...others] };
     }
     case "disconnect": {
       if (!member.connected) return same(room);
@@ -613,24 +641,25 @@ function newMember(id: string, name: string, now: number): Member {
   return { id, name, connected: false, since: now, seat: null, left: false, recent: [] };
 }
 
-/** O próximo momento em que um `tick` pode mudar a sala (para o transporte agendar), ou `null`. */
+/** O próximo momento em que um `tick` pode mudar a sala, ou `null`. Prazos vencidos são tratados imediatamente. */
 export function nextDeadline(room: Room, now: number): number | null {
   if (room.phase === "closed") return null;
   const times: number[] = [room.createdAt + onlineConfig.roomLifetimeMs];
   if (room.phase === "lobby") {
     times.push(room.lobbyAt + onlineConfig.lobbyExpireMs);
     const host = room.members.find((member) => member.id === room.host);
-    if (host && !host.connected) times.push(host.since + onlineConfig.hostHandoffMs);
+    if (host && !host.connected && room.members.some((member) => member.connected)) times.push(host.since + onlineConfig.hostHandoffMs);
   }
   if (room.phase === "ended" && room.endedAt !== null) times.push(room.endedAt + onlineConfig.endedKeepMs);
   if (room.phase === "playing") {
     if (!anyoneConnected(room)) times.push(Math.max(...room.members.map((member) => member.since)) + onlineConfig.noHumanCloseMs);
     else {
-      for (const member of room.members) if (!member.connected && !member.left && member.seat !== null) times.push(member.since + onlineConfig.autoAfterMs);
+      // Lugares fora da vez serão considerados quando o jogo avançar.
+      const deadline = turnDeadline(room);
+      if (deadline !== null) times.push(deadline);
       const span = clockSpan(room);
-      if (span?.deadline != null) times.push(span.deadline);
+      if (span?.deadline != null && room.turnClock?.readyAt === null && !room.turnClock.graceElapsed) times.push(span.start);
     }
   }
-  const future = times.filter((time) => time > now);
-  return future.length > 0 ? Math.min(...future) : null;
+  return Math.max(now, Math.min(...times));
 }

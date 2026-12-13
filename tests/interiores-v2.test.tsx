@@ -59,14 +59,19 @@ async function openMenu(placeId: string, dpr: number, shown: number) {
   vi.stubGlobal("devicePixelRatio", dpr);
   render(<PlaceMenu state={viewFor(at(fresh(1), placeId), 0)} events={[]} dispatch={vi.fn()} onClose={vi.fn()} />);
   const dialog = screen.getByRole("dialog");
-  const img = dialog.querySelector<HTMLImageElement>(".pm-art img")!;
-  const first = { src: img.getAttribute("src"), sources: [...dialog.querySelectorAll(".pm-art source")].map((s) => s.getAttribute("srcset")) };
+  const img = dialog.querySelector<HTMLImageElement>(".pm-art > .art-picture img")!;
+  const first = { src: img.getAttribute("src"), sources: [...dialog.querySelectorAll(".pm-art > .art-picture source")].map((s) => s.getAttribute("srcset")) };
   stubLoaded(img, shown);
   await act(async () => {
     img.dispatchEvent(new Event("load"));
     await vi.advanceTimersByTimeAsync(2000);
   });
-  return { dialog, img, created, first };
+  // O busto do personagem pré-carrega os próprios humores; a contagem aqui é só do interior.
+  const interior = created.filter((url) => url.includes("/interior/"));
+  const busts = created.filter((url) => url.includes("/retratos/"));
+  expect(created.length, created.join()).toBe(interior.length + busts.length);
+  expect(busts).toHaveLength(4);
+  return { dialog, img, created: interior, busts, first };
 }
 
 describe("interiores da Praça, da Universidade e da Agência", () => {
@@ -81,7 +86,7 @@ describe("interiores da Praça, da Universidade e da Agência", () => {
 
   for (const { id, name } of PLACES) {
     it(`${name}: carrega o interior no 1×, com o texto alternativo, e não baixa o 2× numa tela de 1×`, async () => {
-      const { dialog, img, created, first } = await openMenu(id, 1, 530);
+      const { dialog, img, created, busts, first } = await openMenu(id, 1, 530);
       expect(dialog.querySelector(".pm-art")?.classList.contains("has-art")).toBe(true);
       expect(dialog.querySelector(".pm-art-fallback")).toBeNull();
       expect(dialog.querySelector(".art-picture")?.getAttribute("data-art")).toBe(`interior/${id}`);
@@ -91,15 +96,17 @@ describe("interiores da Praça, da Universidade e da Agência", () => {
       expect(within(dialog).getByRole("img", { name: altOf(id) })).toBe(img);
       expect(altOf(id).length).toBeGreaterThan(20);
       expect(created).toEqual([]);
+      expect(busts.some((url) => url.includes("@2x")), busts.join()).toBe(false);
       expect(img.getAttribute("src")).toBe(first.src);
       expect(dialog.querySelector(".art-picture")?.getAttribute("data-density")).toBe("1");
     });
 
     it(`${name}: no celular de alta densidade troca para o 2× só depois do 1× carregado`, async () => {
-      const { dialog, img, created, first } = await openMenu(id, 3, 352);
+      const { dialog, img, created, busts, first } = await openMenu(id, 3, 352);
       const set = townArt.get(`interior/${id}`)!;
       expect(first.src).toBe(set.x1.webp);
       expect(created).toEqual([set.x2!.webp]);
+      expect(busts.every((url) => url.includes("@2x")), busts.join()).toBe(true);
       expect(img.getAttribute("src")).toBe(set.x2!.webp);
       expect(dialog.querySelector(".art-picture")?.getAttribute("data-density")).toBe("2");
     });

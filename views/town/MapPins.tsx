@@ -2,12 +2,11 @@ import { useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { PIN_SIZE } from "../../viewkit/town";
 import type { PinCategory } from "../../viewkit/town";
-import { placeChip, visibleChips } from "../../viewkit/pins";
+import { fitChip } from "../../viewkit/pins";
+import type { ChipBox } from "../../viewkit/pins";
 import type { MapStageHandle } from "./MapStage";
 
-// Pinos por categoria (um por lugar) e o chip com o nome, que só aparece no pino ativo (toque, mouse, foco, seleção ou
-// destino da viagem). O pino fica no espaço do mapa; o chip fica no espaço da tela, para poder inverter e respeitar
-// as bordas.
+// O pino fica no espaço do mapa. O nome fica no espaço da tela, para respeitar as bordas e os peões.
 
 const files = import.meta.glob<string>("../../src/assets/town/pins/*.svg", { eager: true, query: "?url", import: "default" });
 const url = (name: string) => files[`../../src/assets/town/pins/${name}.svg`];
@@ -29,9 +28,10 @@ export interface ChipItem {
   readonly y: number;
 }
 
-/** Chips com o nome dos pinos ativos, posicionados a cada movimento da câmera. */
+/** Nomes dos lugares, posicionados a cada movimento da câmera. */
 export function PinChips({
   stage,
+  town,
   items,
   selectedId,
   phone,
@@ -39,6 +39,7 @@ export function PinChips({
   height,
 }: {
   stage: RefObject<MapStageHandle | null>;
+  town: RefObject<HTMLDivElement | null>;
   items: readonly ChipItem[];
   selectedId: string | null;
   phone: boolean;
@@ -48,29 +49,55 @@ export function PinChips({
   const refs = useRef(new Map<string, HTMLSpanElement>());
   useLayoutEffect(() => {
     const cam = stage.current;
-    if (!cam || items.length === 0) return;
-    return cam.subscribe((v) => {
-      const points = items.map((i) => ({ id: i.id, x: i.x * v.s + v.x, y: i.y * v.s + v.y }));
-      const keep = new Set(visibleChips(points, selectedId, PIN_SIZE.collide));
+    const root = town.current;
+    if (!cam || !root || items.length === 0) return;
+    const ordered = [...items].sort((a, b) => Number(b.id === selectedId) - Number(a.id === selectedId));
+    const pawns = root.querySelectorAll(
+      ".actor-pawn:not([data-hidden]) :is(.actor-pawn-art, .actor-pawn-face, .actor-crown, .actor-order, .actor-name)",
+    );
+    const controls = root.closest(".proto")?.querySelectorAll(
+      ".town-banner, .town-minimap, .town-status, .hud-rivals, .hud-dock, .first-week-guide",
+    );
+    const layout = (v: ReturnType<MapStageHandle["view"]>) => {
+      const area = root.getBoundingClientRect();
+      const occupied: ChipBox[] = [];
+      for (const el of [...pawns, ...controls ?? []]) {
+        const { left, top, right, bottom, width: w, height: h } = el.getBoundingClientRect();
+        if (w === 0 || h === 0 || getComputedStyle(el).visibility === "hidden") continue;
+        occupied.push({ left: left - area.left, top: top - area.top, right: right - area.left, bottom: bottom - area.top });
+      }
+      const points = ordered.map((i) => ({
+        ...i,
+        x: i.x * v.s + v.x,
+        y: i.y * v.s + v.y,
+        pinHeight: pinHeight(phone, i.id === selectedId),
+      }));
+      for (const p of points) {
+        const halfWidth = (phone ? PIN_SIZE.phone : PIN_SIZE.desktop)[0] * (p.id === selectedId ? 1.15 : 1) / 2;
+        occupied.push({ left: p.x - halfWidth, right: p.x + halfWidth, top: p.y - p.pinHeight, bottom: p.y });
+      }
       for (const p of points) {
         const el = refs.current.get(p.id);
         if (!el) continue;
-        el.hidden = !keep.has(p.id);
-        if (el.hidden) continue;
-        const at = placeChip({
-          tipX: p.x,
-          tipY: p.y,
-          pinHeight: pinHeight(phone, p.id === selectedId),
-          width: el.offsetWidth,
-          height: el.offsetHeight,
-          viewWidth: width,
-          viewHeight: height,
-        });
-        el.style.transform = `translate(${Math.round(at.left)}px, ${Math.round(at.top)}px)`;
-        el.dataset.below = at.below ? "true" : "false";
+        const w = el.offsetWidth;
+        const h = el.offsetHeight;
+        const at = p.x >= 0 && p.x <= width && p.y >= 0 && p.y - p.pinHeight <= height
+          ? fitChip({ tipX: p.x, tipY: p.y, pinHeight: p.pinHeight, width: w, height: h, viewWidth: width, viewHeight: height }, occupied)
+          : undefined;
+        el.toggleAttribute("data-placed", at !== undefined);
+        if (!at) continue;
+        occupied.push({ left: at.left, top: at.top, right: at.left + w, bottom: at.top + h + 2 });
+        el.style.transform = `translate(${at.left}px, ${at.top}px)`;
       }
-    });
-  }, [stage, items, selectedId, phone, width, height]);
+    };
+    const unsubscribe = cam.subscribe(layout);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => layout(cam.view()));
+    for (const el of [...refs.current.values(), ...controls ?? []]) observer?.observe(el);
+    return () => {
+      observer?.disconnect();
+      unsubscribe();
+    };
+  }, [stage, town, items, selectedId, phone, width, height]);
   return (
     <div className="town-chips" aria-hidden="true">
       {items.map((i) => (

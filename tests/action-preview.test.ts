@@ -79,7 +79,7 @@ describe("prévia: ação de lugar (praça, academia)", () => {
     expect(preview.trip?.mode).toBe("foot");
     expect(preview.totalHours).toBe(preview.walkHours + 2);
     expect(req(preview, "hours")).toMatchObject({ ok: true, need: preview.totalHours });
-    expect(previewHoursText(preview)).toBe("leva um tempo · caminhada + ação");
+    expect(previewHoursText(preview)).toBe("longo · caminhada + ação");
   });
 
   it("não cumprida por tempo: as regras sabem, mas o jogador não vê o requisito (descobre tentando)", () => {

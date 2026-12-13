@@ -6,6 +6,14 @@
 
 **Play:** [https://playliferush.com](https://playliferush.com)
 
+## Screenshots
+
+![Walking to the university, studying and ending the week](media/jogo.gif)
+
+| City map | Inside a venue | Scoreboard |
+|---|---|---|
+| ![City map](media/desktop-mapa.png) | ![University menu](media/desktop-local.png) | ![Scoreboard](media/desktop-placar.png) |
+
 ## The pitch
 
 You start each week with a limited amount of time (the game never shows the exact hours, only a bar that runs out) and a short list of needs. Every trip across town costs time, every shift costs stress, and every skipped meal costs health. You play against three bots, each with its own strategy:
@@ -21,7 +29,7 @@ After 12 weeks the game scores Money, Education, Happiness and Health, subtracts
 1. Each week opens with a random event (and the weather). Pick how to handle it: many events offer real choices, some with a gamble.
 2. Click or tap a place on the map (or press **Tab** and **Enter**) to walk there. Long trips offer a choice of **on foot**, **bus** (single fare or a 3-week pass bought at the Terminal) or **car** (bought at the used-car dealer). Choosing a mode never charges you until you confirm. Rain slows you down, but only when walking.
 3. At each place, spend time on its actions: work a job, study, shop for groceries, rest, hang out, buy furniture, move up to the penthouse.
-4. Press the **Semana** button (screen readers announce it as "Encerrar semana", End week) to finish your turn. The bots play, the week closes, and a summary appears.
+4. Press **Encerrar semana** (End week, shortened to "Encerrar" on phones) to finish your turn. The bots play, the week closes, and a summary appears.
 5. After week 12 you see the final result and can start a new game (**Novo jogo**).
 
 There are 20 places, 5 jobs, 29 weekly events, and an apartment that starts run-down (a mattress, no fridge) and improves with what you buy.
@@ -34,8 +42,8 @@ There are 20 places, 5 jobs, 29 weekly events, and an apartment that starts run-
 | List every place (city view) | **Destinos** button | Tab, Enter |
 | Reopen the current place menu | **Local** button | Tab, Enter |
 | Open the scoreboard | **Placar** button | Tab, Enter |
-| End your turn | **Semana** button | Tab, Enter or Space |
-| Sound on / off | **Som** button (off by default) | Tab, Enter or Space |
+| End your turn | **Encerrar semana** button | Tab, Enter or Space |
+| Sound on / off | **Som** button (on by default) | Tab, Enter or Space |
 
 Handy URL options: `?seed=N` replays the same match; `?view=null` opens the text-only view; `?view=a` and `?view=c` open the two experimental prototype views (watercolor SVG, and 3D with React Three Fiber).
 
@@ -115,7 +123,7 @@ Life Rush is my entry for the Vibe Jam Dezembro 2026 season (registrations from 
 ## Credits and licenses
 
 - Code: [MIT](LICENSE).
-- Art: The art in `src/assets/town/` was created by me with AI image tools and is also released under the MIT license.
+- Art: The art in `src/assets/` and `public/` was created by me with AI image tools and is also released under the MIT license.
 - Fonts: Fredoka and Nunito, SIL Open Font License 1.1 (via Fontsource).
 - Libraries: React, Vite, three.js and @react-three/fiber are MIT licensed. GSAP is free to use under the GSAP standard license.
 - Sound: all effects are synthesized in the browser; there are no audio files.

@@ -76,7 +76,7 @@ describe("login com Google (fluxo)", () => {
     const state2 = await begin(c2);
     h.google.failVerify = true;
     expect((await c2.get(`/api/auth/google/callback?code=abc&state=${state2}`)).location).toBe(`${ORIGIN}/?conta=erro&motivo=token`);
-    expect((await c2.get("/api/auth/me")).status).toBe(401);
+    expect(await c2.get("/api/auth/me")).toMatchObject({ status: 200, json: { account: null } });
   });
 
   it("recusa e-mail do Google não verificado", async () => {
@@ -91,7 +91,7 @@ describe("login com Google (fluxo)", () => {
     const c = new Client(h);
     const done = await c.get(`/api/auth/google/callback?code=abc&state=${await begin(c)}`);
     expect(done.location).toBe(`${ORIGIN}/?conta=vincular`);
-    expect((await c.get("/api/auth/me")).status).toBe(401); // sem sessão
+    expect(await c.get("/api/auth/me")).toMatchObject({ status: 200, json: { account: null } }); // sem sessão
     expect((await h.db.query("select google_sub from accounts")).rows[0].google_sub).toBeNull();
     expect((await c.get("/api/auth/google/pending")).json).toEqual({ email: "pessoa@gmail.com" });
 

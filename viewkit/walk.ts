@@ -7,6 +7,7 @@ export interface WalkAnim {
   readonly to: string;
   readonly startedAt: number;
   readonly durationMs: number;
+  readonly pausedAt?: number;
   /** Como se desloca (ausente = a pé). */
   readonly kind?: WalkKind;
   /** Movimento reduzido: o veículo e o elevador aparecem parados em vez de deslizar. */
@@ -14,7 +15,7 @@ export interface WalkAnim {
 }
 
 export function walkProgress(walk: WalkAnim, now: number): number {
-  return walk.durationMs <= 0 ? 1 : Math.min(1, Math.max(0, (now - walk.startedAt) / walk.durationMs));
+  return walk.durationMs <= 0 ? 1 : Math.min(1, Math.max(0, ((walk.pausedAt ?? now) - walk.startedAt) / walk.durationMs));
 }
 
 /** Como o boneco se desloca: a pé, de ônibus, de carro ou pelo elevador (lugares do mesmo prédio). */

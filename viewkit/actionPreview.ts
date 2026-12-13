@@ -5,7 +5,9 @@ import { actionPreview, debtCap, jobById } from "../rules";
 import type { ActionPreview, Attribute, GameView, Offer, PreviewOptions, Requirement, Span } from "../rules";
 import { placeLabel } from "./describe";
 import type { LabelResolver } from "./describe";
+import { costBreakdown } from "./hours";
 import type { HoursPreview } from "./hours";
+import { takesTime } from "./time";
 
 const FRIDGE_MAX = balance.limits.fridge.max;
 
@@ -40,12 +42,12 @@ export function previewMoneyText(preview: Pick<ActionPreview, "money">): string 
   return `de ${signedMoney(min)} a ${signedMoney(max)}`;
 }
 
-/** Tempo em texto curto e sem número (o tempo fica escondido): “sem gastar tempo”, “leva um tempo”, “caminhada + ação”. */
+/** Tempo em texto curto e sem número (o tempo fica escondido): “sem gastar tempo”, “rápido”, “caminhada + ação”. */
 export function previewHoursText(preview: Pick<ActionPreview, "walkHours" | "actionHours" | "trip">): string {
-  const how = preview.trip?.mode && preview.trip.mode !== "foot" ? "viagem" : "caminhada";
-  if (preview.walkHours > 0 && preview.actionHours > 0) return `leva um tempo · ${how} + ação`;
-  if (preview.walkHours > 0) return `leva um tempo · só a ${how}`;
-  return preview.actionHours === 0 ? "sem gastar tempo" : "leva um tempo";
+  const duration = takesTime(preview.walkHours + preview.actionHours);
+  if (preview.walkHours === 0) return duration;
+  const split = costBreakdown({ walk: preview.walkHours, action: preview.actionHours, mode: preview.trip?.mode ?? "foot" });
+  return `${duration} · ${split}`;
 }
 
 /** Requisitos que o jogador vê: os de tempo ficam de fora (ele descobre o limite tentando). */
@@ -151,7 +153,7 @@ export function requirementText(item: Requirement, offer: Offer, state: Pick<Gam
       if (item.ok) return player.housing.homeless ? "Cuidar na praça (sem casa)" : `Em casa (${placeLabel(offer.placeId, labelOf)})`;
       return missing(player.housing.homeless ? "estar na praça (sem casa, o cuidado é lá)" : "estar na sua casa");
     case "hasPet":
-      return item.ok ? "Você tem um pet" : missing("um pet (adote no Only Patinhas, no Shopping)");
+      return item.ok ? "Você tem um pet" : missing("um pet (adote no Only Patinhas, na Loja de móveis)");
     case "petCared":
       return item.ok ? "Pet ainda não cuidado nesta semana" : missing("a próxima semana (o pet já foi cuidado nesta)");
     case "resident":
@@ -211,8 +213,8 @@ export function clockPreview(preview: ActionPreview, hoursLeft: number, label: s
 /** A prévia inteira em uma frase, para leitor de tela (o mesmo conteúdo do que se vê). */
 export function previewSpoken(preview: ActionPreview, offer: Offer, state: Pick<GameView, "player" | "hours">, labelOf?: LabelResolver): string {
   const parts: string[] = [];
-  const time = preview.totalHours === 0 ? "Não gasta tempo" : preview.walkHours > 0 ? "Leva um tempo (caminhada e ação)" : "Leva um tempo";
-  parts.push(`${time}.`);
+  const duration = previewHoursText(preview).replace(" · ", ", ").replace(" + ", " e ");
+  parts.push(`Duração: ${duration}.`);
   parts.push(`Dinheiro: ${previewMoneyText(preview)}.`);
   const effects = effectItems(preview).map((item) => item.spoken);
   const extras = extraItems(preview);

@@ -41,19 +41,12 @@ const onlineNote: Readonly<Record<OnlineStatus, string>> = {
 export function MainMenu({ resume, online, account, onSolo, onFriends, onResume, onOnline }: MainMenuProps) {
   const [how, setHow] = useState(false);
   const first = useRef<HTMLButtonElement>(null);
-  const howButton = useRef<HTMLButtonElement>(null);
-  const wasHow = useRef(false);
   // Ao abrir, o foco vai para a ação principal: continuar a partida salva, ou jogar sozinho.
   useEffect(() => first.current?.focus(), []);
-  // Ao fechar "Como jogar", o foco volta ao botão que o abriu.
-  useEffect(() => {
-    if (wasHow.current && !how) howButton.current?.focus();
-    wasHow.current = how;
-  }, [how]);
 
   return (
     <div className="proto mm-screen" data-screen="menu">
-      <main className="mm-card" aria-labelledby="mm-title" inert={how}>
+      <main className="mm-card" aria-labelledby="mm-title">
         <header className="mm-head">
           <h1 id="mm-title" className="mm-logo">
             <span className="mm-logo-word">Life</span> <span className="mm-logo-word is-rush">Rush</span>
@@ -95,7 +88,7 @@ export function MainMenu({ resume, online, account, onSolo, onFriends, onResume,
         </nav>
         {account && <section className="mm-account" aria-label="Conta">{account}</section>}
         <footer className="mm-foot">
-          <button ref={howButton} type="button" className="mm-small" aria-haspopup="dialog" onClick={() => setHow(true)}>
+          <button type="button" className="mm-small" aria-haspopup="dialog" onClick={() => setHow(true)}>
             Como jogar
           </button>
           <SoundToggle className="mm-small" />

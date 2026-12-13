@@ -1,60 +1,39 @@
-/* Barra da semana, sem número: o tempo já gasto apagado, o que sobra em verde (âmbar nos últimos 20%), a prévia de uma
-   ação logo depois do gasto (a caminhada listrada, a ação cheia) e, depois de esgotamento ou internação, o começo da
-   barra bloqueado (listras escuras). Cores sempre com forma: listras e bordas distinguem os trechos. */
-
 .week-clock {
-  --wc-width: 140px;
-  --wc-height: 16px;
-  position: relative;
+  --wc-size: 64px;
   display: inline-flex;
-  align-items: center;
-  width: var(--wc-width);
+  width: var(--wc-size);
+  height: var(--wc-size);
   flex: none;
   vertical-align: middle;
 }
 
-.wc-bar {
-  display: flex;
+.week-clock svg {
+  display: block;
   width: 100%;
-  height: var(--wc-height);
-  overflow: hidden;
-  border: 2.5px solid var(--ink, #3b2a20);
-  border-radius: 999px;
-  background: #efe6cf;
-}
-
-.wc-slice {
   height: 100%;
-  flex: none;
 }
 
-.wc-slice + .wc-slice {
-  box-shadow: inset 1.5px 0 0 rgba(59, 42, 32, 0.35);
+.wc-rim {
+  fill: #fff3cc;
+  stroke: #3b2a20;
+  stroke-width: 3;
 }
 
-.wc-slice[data-slice="blocked"] {
-  background: repeating-linear-gradient(135deg, #8a7a66 0 4px, #5f5040 4px 8px);
+.wc-slice[data-slice="spent"] { fill: #d4c4a0; }
+.wc-slice[data-slice="left"] { fill: #5cc489; }
+.week-clock[data-low="true"] .wc-slice[data-slice="left"] { fill: #f2a63b; }
+.wc-slice[data-slice="action"] { fill: #e8664f; }
+
+.wc-marks,
+.wc-hand {
+  fill: none;
+  stroke: #3b2a20;
+  stroke-width: 3;
+  stroke-linecap: round;
 }
 
-.wc-slice[data-slice="spent"] {
-  background: #d4c4a0;
-}
-
-.wc-slice[data-slice="left"] {
-  background: #5cc489;
-}
-
-.week-clock[data-low="true"] .wc-slice[data-slice="left"] {
-  background: #f2a63b;
-}
-
-.wc-slice[data-slice="action"] {
-  background: #e8664f;
-}
-
-.wc-slice[data-slice="walk"] {
-  background: repeating-linear-gradient(135deg, #f6c84c 0 4px, #c98a1c 4px 7px);
-}
+.wc-hand { stroke-width: 4; }
+.wc-pin { fill: #3b2a20; }
 
 /* A prévia aparece com um pulso curto; quem pede menos movimento a recebe parada. */
 .wc-slice[data-slice="walk"],
@@ -71,7 +50,6 @@
   }
 }
 
-/* Etiqueta da prévia. No HUD ela flutua sob o relógio (`.wc-slot`), sem ocupar linha: o cartão não muda de tamanho. */
 .wc-note {
   display: inline-block;
   max-width: 17rem;
@@ -84,45 +62,6 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
-}
-
-/* Na coluna do retrato o relógio vem logo abaixo dele; os efeitos ativos descem para depois (a ordem no DOM é retrato, efeitos, relógio). */
-.ts-clock {
-  order: 1;
-  position: relative;
-  display: grid;
-  justify-items: center;
-}
-
-.ts-who .ts-effects {
-  order: 2;
-}
-
-.ts-clock .wc-slot {
-  position: absolute;
-  z-index: 8;
-  top: calc(100% - 2px);
-  left: 6px;
-  width: max-content;
-}
-
-.town-status .wc-note {
-  box-shadow: 0 3px 8px rgba(59, 42, 32, 0.3);
-}
-
-/* Menu do lugar: a barra da semana (a do HUD fica sob a cortina) com a etiqueta da prévia ao lado; sem prévia, diz em que ponto da semana o jogador está. */
-.pm-clock {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 10px;
-  border: 2px solid var(--ink, #3b2a20);
-  border-radius: 14px;
-  background: #fff9e6;
-}
-
-.pm-clock .week-clock {
-  --wc-width: 120px;
 }
 
 .pm-hours-note {
@@ -138,12 +77,6 @@
 .pm-hours-note .wc-note {
   max-width: 100%;
   white-space: normal;
-}
-
-@media (max-width: 640px) {
-  .week-clock {
-    --wc-width: 104px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

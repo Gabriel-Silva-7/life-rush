@@ -69,7 +69,7 @@ describe("ficha do banco", () => {
     for (const op of ["deposit", "withdraw", "borrow", "repay"]) {
       const card = row(dialog, op);
       expect(card, op).toBeTruthy();
-      expect(card.textContent).toContain("leva um tempo");
+      expect(card.textContent).toContain("rápido");
       expect(card.textContent).toContain("sem taxa");
       expect(card.textContent).toContain("qualquer valor");
     }
@@ -88,7 +88,7 @@ describe("ficha do banco", () => {
     const dialog = menu(view(bankPlaceId, { cash: 120 }), dispatch);
     const card = row(dialog, "deposit");
     await user.type(within(card).getByLabelText("Valor ($)"), "45");
-    await user.click(within(card).getByRole("button", { name: /^Depositar \$45, leva um tempo$/ }));
+    await user.click(within(card).getByRole("button", { name: /^Depositar \$45, rápido$/ }));
     expect(dispatch).toHaveBeenCalledWith({ type: "Bank", op: "deposit", amount: 45 });
     expect((within(card).getByLabelText("Valor ($)") as HTMLInputElement).value).toBe("");
   });
@@ -171,10 +171,10 @@ describe("o banco no mapa (partida completa)", () => {
 describe("custo por visita na interface", () => {
   const chip = (dialog: HTMLElement, op: string) => row(dialog, op).querySelector(".pm-chip.is-time")!.textContent;
 
-  it("antes da 1ª operação toda linha diz que leva um tempo; depois, grátis nesta visita", () => {
+  it("antes da 1ª operação toda linha diz rápido; depois, grátis nesta visita", () => {
     const first = menu(view(bankPlaceId, { cash: 200, bank: 50, debt: 20 }));
-    for (const op of ["deposit", "withdraw", "borrow", "repay"]) expect(chip(first, op)).toBe("leva um tempo");
-    expect(first.textContent).toContain("A primeira operação de cada visita leva um tempo");
+    for (const op of ["deposit", "withdraw", "borrow", "repay"]) expect(chip(first, op)).toBe("rápido");
+    expect(first.textContent).toContain("A primeira operação de cada visita gasta tempo (rápido)");
     expect(first.textContent).toContain("Quanto mais dinheiro na mão, maior a chance de assalto");
     cleanup();
     const paid = menu(view(bankPlaceId, { cash: 200, bank: 50, debt: 20, bankVisitPaid: true }));

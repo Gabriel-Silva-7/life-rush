@@ -3,12 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import type { CameraView } from "../viewkit/camera";
-import { placeChip, visibleChips } from "../viewkit/pins";
+import { fitChip, placeChip } from "../viewkit/pins";
 import { CATEGORY_LABEL, MINIMAP, PIN_SIZE, destinations, pinTip } from "../viewkit/town";
 import map from "../content/map.json";
 import { MiniMap } from "../views/town/MiniMap";
 import type { MapStageHandle } from "../views/town/MapStage";
-import { pinUrl, ringUrl } from "../views/town/MapPins";
+import { PinChips, pinUrl, ringUrl } from "../views/town/MapPins";
 
 afterEach(() => {
   cleanup();
@@ -78,14 +78,42 @@ describe("chip com o nome", () => {
     expect(placeChip({ ...base, tipX: 200, tipY: 2000 }).top).toBe(844 - 8 - 24);
   });
 
-  it("pinos a menos de 28 px: o selecionado fica com o chip e os outros somem", () => {
-    const pts = [
-      { id: "a", x: 100, y: 100 },
-      { id: "b", x: 110, y: 110 },
-      { id: "c", x: 300, y: 300 },
-    ];
-    expect(visibleChips(pts, "b", PIN_SIZE.collide).sort()).toEqual(["b", "c"]);
-    expect(visibleChips(pts, null, PIN_SIZE.collide).sort()).toEqual(["a", "c"]);
+  it("em 375×667, reposiciona um nome quando outro nome ou um peão ocupa seu lugar", () => {
+    const mobile = { ...base, viewWidth: 375, viewHeight: 667, tipX: 185, tipY: 260 };
+    const previous = { left: 120, top: 185, right: 245, bottom: 214 };
+    const pawn = { left: 145, top: 258, right: 215, bottom: 310 };
+    const at = fitChip(mobile, [previous, pawn]);
+    expect(at).toEqual({ left: 215, top: 227, below: false });
+    expect(fitChip(mobile, [previous, pawn, { left: 205, top: 220, right: 342, bottom: 257 }, { left: 30, top: 220, right: 158, bottom: 257 }])).toBeUndefined();
+  });
+
+  it("mostra nomes sem foco para os pinos visíveis e os reposiciona quando a câmera se move", () => {
+    const town = document.createElement("div");
+    let move: (view: CameraView) => void = () => {};
+    const view = { x: 0, y: 0, s: 1 };
+    const ref = { current: {
+      view: () => view,
+      target: () => view,
+      focus: vi.fn(),
+      subscribe(listener: typeof move) {
+        move = listener;
+        listener(view);
+        return () => {};
+      },
+    } };
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(96);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(22);
+    const { container } = render(<PinChips stage={ref} town={{ current: town }} selectedId={null} phone width={375} height={667}
+      items={[
+        { id: "home", label: "Apartamento", x: 160, y: 250 },
+        { id: "banco", label: "Banco", x: 480, y: 260 },
+      ]}
+    />);
+    const visible = () => [...container.querySelectorAll("[data-placed]")].map((el) => el.textContent);
+    expect(visible()).toEqual(["Apartamento"]);
+    move({ ...view, x: -220 });
+    expect(visible()).toEqual(["Banco"]);
+    expect(container.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
   });
 });
 

@@ -9,6 +9,7 @@
   "hostHandoffSeconds": 60,
   "readyGraceSeconds": 20,
   "connectionNote": "Queda e volta. O servidor manda um ping a cada `pingSeconds`; sem pong em `missedPongs` pings seguidos, a conexão cai e o lugar aparece como \"caiu\". O cliente reconecta sozinho: espera `reconnect.delaysSeconds` (uma por tentativa), depois `reconnect.everySeconds` entre tentativas, cada espera variando `reconnect.jitter` (fração) para mais ou para menos; desiste depois de `reconnect.giveUpMinutes` e oferece o \"Reconectar\" manual.",
+  "restarting": "Atualizando o servidor…",
   "pingSeconds": 25,
   "missedPongs": 2,
   "reconnect": { "delaysSeconds": [0.5, 1, 2, 4, 8], "everySeconds": 10, "jitter": 0.25, "giveUpMinutes": 10 },
@@ -16,6 +17,15 @@
   "clock": {
     "default": "normal",
     "options": { "normal": 180, "fast": 90, "off": null }
+  },
+  "clockText": {
+    "label": "Relógio por vez",
+    "remaining": "Tempo restante da vez",
+    "options": {
+      "normal": "Normal (3 min)",
+      "fast": "Rápido (90 s)",
+      "off": "Sem relógio"
+    }
   },
   "roomLifetimeHours": 4,
   "noHumanCloseMinutes": 10,

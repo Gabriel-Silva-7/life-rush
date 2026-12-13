@@ -4,7 +4,7 @@
   overflow: hidden;
   --ink: #3b2a20;
   --sand: #fff1cc;
-  --sea: #1f8fae;
+  --sea: #1c7f9b;
   --coral: #e8664f;
 }
 
@@ -143,7 +143,7 @@
   40%, 80% { transform: translateX(5px); }
 }
 
-/* Chip com o nome do pino ativo: em pixels de tela, acima do pino (ou abaixo, sem espaço no topo) e dentro da tela. */
+/* Nome junto ao pino, posicionado em pixels de tela. */
 .town-chips {
   position: absolute;
   z-index: 3;
@@ -165,6 +165,8 @@
   font: 600 13px/1.25 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
   white-space: nowrap;
 }
+
+.town-chip:not([data-placed]) { visibility: hidden; }
 
 /* Mini-mapa: só no celular, no canto de baixo à esquerda, acima da faixa de encerrar a semana. */
 .town .town-minimap {
