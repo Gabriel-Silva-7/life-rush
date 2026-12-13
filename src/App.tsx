@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ackSummary, act, acceptHandoff, backToSetup, catchUpFor, configureSeats, humanSlots, lastTurnsFor, logTurns, newTurnLog, openingTurnLog,
+  ackSummary, act, acceptHandoff, backToSetup, careerLevel, catchUpFor, configureSeats, configureWeeks, defaultWeeks, humanSlots, lastTurnsFor, logTurns, newTurnLog, openingTurnLog,
   publicTurn, screenOf, sessionFromGame, setupSession, soloSeats, startSession, viewFor,
 } from "../rules";
 import { normalizeSaveName } from "../rules";
 import type { Action, CatchUp, GameEvent, GameState, Seats, Session, TurnLog, TurnRecord } from "../rules";
+import { clearPlaytime, createPlaytimeClock, readPlaytime, recordPlaytime } from "../viewkit/playtime";
 import { stageViewAt } from "../viewkit/replay";
 import { describeEvent } from "../viewkit/describe";
 import { useSkipBotReplays } from "../viewkit/replayPreferences";
@@ -148,6 +149,9 @@ export function App(props: AppProps) {
   // vistas e HUD recebem a projeção `viewFor` do humano com o aparelho; só `onAct` chama as regras.
   const [store, setStore] = useState<Store>(() => openingStore(props));
   const storeRef = useRef(store);
+  const [playtimeClock] = useState(createPlaytimeClock);
+  const [playtime, setPlaytime] = useState(() => withSetup ? readPlaytime() : []);
+  const resumedWeek = useRef(props.initialState?.week);
   const sound = useSound();
   // Retorno das ações (som e animação). `feedback.fire` serve a qualquer jogada já resolvida, com ou sem clique.
   const feedback = useFeedbackHost(sound);
@@ -210,6 +214,7 @@ export function App(props: AppProps) {
     const bots = finished.filter((turn) => turn.player !== holder && turn.kind === "bot").map((turn) => ({
       turn: publicTurn(turn),
       portraitId: game.players[turn.player].portraitId,
+      jobLevel: careerLevel(game.players[turn.player]),
     }));
     if (bots.length > 0) setReplay({ kind: "bots", bots });
   }
@@ -259,6 +264,8 @@ export function App(props: AppProps) {
 
   /** Abre uma partida lida do armazenamento (o salvamento automático ou um espaço) sem jogar nada. */
   function open(load: Extract<SaveLoad, { kind: "ok" }>) {
+    playtimeClock.finish();
+    resumedWeek.current = load.session.game?.week;
     markSeen(load.seenWeek);
     const humans = humanSlots(load.session.seats);
     setLeftover(load.skipLeftover && humans.length === 1 ? { skip: [humans[0]], asked: {} } : freshLeftover);
@@ -332,7 +339,13 @@ export function App(props: AppProps) {
   /** Ação do humano com o aparelho; devolve o que as regras (e os bots) fizeram. Quem passa de mão limpa a mensagem. */
   function onAct(action: Action): readonly GameEvent[] {
     const before = storeRef.current.session;
+    const now = performance.now();
     const result = act(before, action);
+    if (withSetup && result.events.some((event) => event.type === "TurnEnded" && event.player === before.holder)) {
+      const seconds = playtimeClock.finish(now);
+      if (before.game?.week !== resumedWeek.current) setPlaytime(recordPlaytime(seconds));
+      resumedWeek.current = undefined;
+    }
     // O comprovante da adoção fica com quem acabou de jogar, antes das telas públicas.
     if (before.game && (result.session.phase === "passing" || result.session.phase === "summary")) {
       const { holder } = before;
@@ -364,6 +377,8 @@ export function App(props: AppProps) {
   function startNow(seed?: number) {
     const started = startSession(storeRef.current.session, seed);
     if (started.refusal) return;
+    playtimeClock.finish();
+    resumedWeek.current = undefined;
     markSeen(0);
     const opening = openingLog(started);
     commit(started.session, [], opening.log);
@@ -448,6 +463,18 @@ export function App(props: AppProps) {
 
   const screen = screenOf(store.session);
   const playingOnMap = screen.kind === "play" && !replay && !adoptionNotice;
+  const countingWeek = withSetup && playingOnMap && screen.view.phase === "playing" ? screen.view.week : null;
+  const countingPlayer = countingWeek !== null ? store.session.holder : null;
+  useEffect(() => {
+    if (countingWeek === null || countingPlayer === null || countingWeek === resumedWeek.current) return;
+    const visibility = () => playtimeClock.visible(!document.hidden);
+    visibility();
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      playtimeClock.visible(false);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [countingWeek, countingPlayer, gameNo, playtimeClock]);
   const musicScene = playingOnMap ? (screen.view.phase === "ended" ? "finale" : "main") : "calm";
   useEffect(() => {
     if (!online) sound.setMusicScene(musicScene);
@@ -544,6 +571,9 @@ export function App(props: AppProps) {
           seats={screen.seats}
           seed={screen.seed}
           refusal={screen.refusal}
+          weeks={screen.weeks}
+          onWeeks={(weeks) => commit(configureWeeks(storeRef.current.session, weeks), [])}
+          playtime={{ records: playtime, onClear: () => setPlaytime(clearPlaytime()) }}
           save={saved ? offerOf(saved) : undefined}
           slots={savesUi && { ...savesUi, canSave: false, loadReplaces: loadReplacesAutosave }}
           onDownload={() => onDownloadSave(null)}
@@ -555,8 +585,13 @@ export function App(props: AppProps) {
         {accounts && <AccountDock controller={accounts} seats={screen.seats} />}
         </>
       );
-    case "pass":
-      return <PassScreen to={screen.to} reason={screen.reason} onAccept={acceptPass} />;
+    case "pass": {
+      const weeks = store.session.game?.weeks ?? defaultWeeks;
+      const warning = screen.reason === "start" && weeks > defaultWeeks
+        ? { weeks, humans: humanSlots(store.session.seats).length, records: playtime }
+        : undefined;
+      return <PassScreen to={screen.to} reason={screen.reason} onAccept={acceptPass} warning={warning} />;
+    }
     case "summary":
       return <SummaryScreen week={screen.week} weeks={screen.weeks} summary={screen.summary} bots={screen.bots} onContinue={() => accept(ackSummary(storeRef.current.session))} />;
     case "play":

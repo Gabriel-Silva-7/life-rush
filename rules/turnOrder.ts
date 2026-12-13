@@ -1,4 +1,4 @@
-import balance from "../content/balance.json";
+import { defaultWeeks } from "./duration";
 import turns from "../content/turns.json";
 import { standingsOf } from "./standings";
 import type { PlayerState } from "./types";
@@ -7,9 +7,9 @@ import type { PlayerState } from "./types";
 // da semana (`beginWeek`) e guardada no estado, porque na última semana ela depende do placar daquele momento.
 
 /** A última semana da partida. */
-export const finalWeek = balance.weeks;
+export const finalWeek = defaultWeeks;
 
-export const isFinalWeek = (week: number): boolean => week >= finalWeek;
+export const isFinalWeek = (week: number, weeks = finalWeek): boolean => week >= weeks;
 
 /**
  * Rotação simples: na semana `week` começa o lugar `(week - 1) mod count` e os demais seguem na ordem dos lugares.
@@ -26,10 +26,10 @@ export function rotationOrder(week: number, count: number): readonly number[] {
  * da semana: o líder joga primeiro e o último colocado joga por último. Empate no placar: mais dinheiro, depois mais
  * Saúde, depois a posição de cada um na rotação daquela semana (ver `standingsOf`).
  */
-export function turnOrderFor(week: number, players: readonly PlayerState[]): readonly number[] {
+export function turnOrderFor(week: number, players: readonly PlayerState[], weeks = finalWeek): readonly number[] {
   const rotation = rotationOrder(week, players.length);
-  if (!isFinalWeek(week) || turns.finalWeek.order !== "standings") return rotation;
-  return standingsOf(players, rotation).map((row) => row.player);
+  if (!isFinalWeek(week, weeks) || turns.finalWeek.order !== "standings") return rotation;
+  return standingsOf(players, rotation, weeks).map((row) => row.player);
 }
 
 /** Quem joga depois de `turn` na ordem da semana; `null` se `turn` é o último (a semana fecha). */

@@ -1,4 +1,4 @@
-import balance from "../content/balance.json";
+import { defaultWeeks, isDuration } from "./duration";
 import saveData from "../content/save.json";
 import { humanSlots, normalizeSeats, validateSeats } from "./hotseat";
 import type { Session } from "./hotseat";
@@ -94,7 +94,7 @@ export function encodeSave(session: Session, seenWeek: number, name: string | nu
 }
 
 export function saveInfo(session: Session): SaveInfo {
-  return { week: session.game?.week ?? 0, weeks: balance.weeks, ended: session.game?.phase === "ended" };
+  return { week: session.game?.week ?? 0, weeks: session.game?.weeks ?? defaultWeeks, ended: session.game?.phase === "ended" };
 }
 
 export function slotInfo(session: Session, name: string | null): SlotInfo {
@@ -147,8 +147,10 @@ export function decodeSave(text: string, tables: ReplacedTables = replacedTables
   if (phase !== "playing" || handoff !== null || holder !== humans[0]) return refuse("corrupt");
   if (game.phase === "playing" && game.turn !== humans[0]) return refuse("corrupt");
 
+  if (game.weeks !== undefined && !isDuration(game.weeks)) return refuse("corrupt");
+  const weeks = game.weeks ?? defaultWeeks;
   const contentChanged = !isCurrentContent(save.contentVersion);
-  const limit = (value: number, problems: readonly SaveProblem[]) => (value > balance.weeks ? [...problems, { kind: "range" as const, field: "seenWeek" }] : problems);
+  const limit = (value: number, problems: readonly SaveProblem[]) => (value > weeks ? [...problems, { kind: "range" as const, field: "seenWeek" }] : problems);
   // Manchete que saiu do jornal: a semana segue sem ela (o jornal não entra na versão do conteúdo).
   let candidate = retireNews(session as unknown as Session, tables);
   let problems = limit(save.seenWeek, inspectSession(candidate as unknown as Record<string, unknown>));
@@ -169,5 +171,5 @@ export function decodeSave(text: string, tables: ReplacedTables = replacedTables
 function withCurrentResult(session: Session): Session {
   const game = session.game;
   if (game === null || game.phase !== "ended") return session;
-  return { ...session, game: { ...game, result: rankPlayers(game.players) } };
+  return { ...session, game: { ...game, result: rankPlayers(game.players, game.weeks) } };
 }

@@ -12,10 +12,21 @@ export interface LiveConfig {
   readonly roomsPerIp: number;
   /** Salas criadas por IP por hora. */
   readonly createPerHour: number;
+  /** Salas criadas por hora no servidor inteiro, somando todos os IPs (teto do que fica guardado em memória e no banco). */
+  readonly createPerHourTotal: number;
   /** Entradas e consultas de sala (`join`, `GET /api/rooms/:code`) por IP por minuto, contra adivinhar códigos. */
   readonly joinPerMinute: number;
+  /**
+   * Códigos errados tolerados por IP (consulta, entrada ou conexão a uma sala que não existe ou sem lugar nela). Depois
+   * disso, cada novo erro dobra a espera, de 1 min até 15 min, e nenhuma consulta é atendida durante a espera.
+   */
+  readonly lookupFailures: number;
   /** Conexões WebSocket abertas ao mesmo tempo por IP. */
   readonly connectionsPerIp: number;
+  /** Aberturas de WebSocket por IP por minuto (cada conexão e cada queda avisam a sala inteira e gravam no banco). */
+  readonly connectPerMinute: number;
+  /** Minutos em que o IP de quem o anfitrião tirou do saguão não entra de novo na mesma sala. */
+  readonly kickBanMinutes: number;
   /** Tamanho máximo de uma mensagem do cliente, em bytes (acima disso o `ws` fecha com 1009). */
   readonly maxPayload: number;
   /** Mensagens por segundo por conexão (balde de fichas) e a rajada tolerada. */
@@ -40,7 +51,11 @@ function positive(env: Env, name: string, fallback: number): number {
   return value;
 }
 
-const whole = (env: Env, name: string, fallback: number) => Math.floor(positive(env, name, fallback));
+function whole(env: Env, name: string, fallback: number): number {
+  const value = Math.floor(positive(env, name, fallback));
+  if (value < 1) throw new Error(`${name} precisa ser um inteiro de 1 para cima (veio "${env[name]?.trim()}").`);
+  return value;
+}
 
 export function loadLiveConfig(env: Env, mode: "production" | "development" | "test"): LiveConfig {
   const seedText = env.LIVE_TEST_SEED?.trim();
@@ -52,8 +67,12 @@ export function loadLiveConfig(env: Env, mode: "production" | "development" | "t
     maxRooms: whole(env, "LIVE_MAX_ROOMS", onlineConfig.maxRooms),
     roomsPerIp: whole(env, "LIVE_ROOMS_PER_IP", 2),
     createPerHour: whole(env, "LIVE_CREATE_PER_HOUR", 5),
+    createPerHourTotal: whole(env, "LIVE_CREATE_PER_HOUR_TOTAL", 120),
     joinPerMinute: whole(env, "LIVE_JOIN_PER_MINUTE", 30),
+    lookupFailures: whole(env, "LIVE_LOOKUP_FAILURES", 10),
     connectionsPerIp: whole(env, "LIVE_CONNECTIONS_PER_IP", 8),
+    connectPerMinute: whole(env, "LIVE_CONNECT_PER_MINUTE", 60),
+    kickBanMinutes: positive(env, "LIVE_KICK_BAN_MINUTES", 10),
     maxPayload: whole(env, "LIVE_MAX_PAYLOAD", onlineConfig.maxMessageChars),
     messagesPerSecond: positive(env, "LIVE_MESSAGES_PER_SECOND", 10),
     messageBurst: whole(env, "LIVE_MESSAGE_BURST", 20),

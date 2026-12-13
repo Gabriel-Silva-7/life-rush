@@ -92,7 +92,7 @@ describe("criar, entrar e consultar", () => {
 });
 
 describe("upgrade do WebSocket", () => {
-  it("Origin errado ou ausente → 403; sem cookie, cookie inválido ou de outra sala → 401; sala inexistente → 404", async () => {
+  it("Origin errado ou ausente → 403; sem cookie, cookie inválido, de outra sala ou sala inexistente → 401", async () => {
     const lh = await live();
     const ana = new LiveClient(lh, ip(1));
     const code = await ana.create("Ana");
@@ -103,7 +103,8 @@ describe("upgrade do WebSocket", () => {
     expect(await ana.connect(code, { cookie: "__Secure-lr_seat=forjado" })).toBe(401);
     // O cookie de Ana vale só na sala dela (o HMAC é ligado ao código).
     expect(await ana.connect(other, { cookie: ana.cookies.get(code)! })).toBe(401);
-    expect(await ana.connect("ZZZZZZ")).toBe(404);
+    // Sala inexistente: a mesma resposta de "sem lugar" (quem não tem lugar não descobre se o código existe).
+    expect(await ana.connect("ZZZZZZ")).toBe(401);
     expect(await ana.connect(code)).toBe(101);
     expect((await ana.next("lobby")).lobby).toMatchObject({ code, you: 0, host: 0, members: [{ name: "Ana", connected: true }] });
   });

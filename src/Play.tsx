@@ -157,7 +157,7 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
     // segue direto, como sempre.
     if (action.type === "EndWeek" && !walkRef.current && view.canAct) {
       const hours = leftover.ask && view.hours > 0;
-      if (hours || previewWeekEnd(view.player).pending) {
+      if (hours || previewWeekEnd(view.player, view.week).pending) {
         setConfirmingEnd({ hours });
         if (hours) leftover.onAsked();
         return;
@@ -269,7 +269,7 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
     onCloseScoreboard: () => setScoreboardOpen(false),
     endWeek: confirmingEnd
       ? {
-          preview: previewWeekEnd(view.player),
+          preview: previewWeekEnd(view.player, view.week),
           ...(confirmingEnd.hours ? { hoursLeft: view.hours, skipLeftover: leftover.skip, onSkipLeftover: leftover.onSkip } : {}),
           onStay: stayAndPlan,
           onConfirm: endWeekAnyway,

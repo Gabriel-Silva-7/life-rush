@@ -4,9 +4,9 @@ export {
   accrueInterest, applyBank, atDebtCap, bankBlocker, bankHours, bankVisitHours, bankMax, bankOps, bankPlaceId, borrowRoom, charge, debtCap, interestOn, weeklyInterestBps,
 } from "./bank";
 export type { BankActor, ChargeSplit } from "./bank";
-export { equipmentIds, findOffer, offerCost, offerPrice, offers, offersAt, sleepLevels } from "./catalog";
+export { equipmentIds, findOffer, isFood, offerCost, offerPrice, offers, offersAt, sleepLevels } from "./catalog";
 export type { Offer, OfferKind, OfferSource, SleepLevelData, SleepSaving } from "./catalog";
-export { isFood, isMandatory, legalActions, legalBankActions, legalWalks, newGame, offerBlocker, repeatKey, step, stepRaw, weekHasRoom } from "./engine";
+export { isMandatory, legalActions, legalBankActions, legalWalks, newGame, offerBlocker, repeatKey, step, stepRaw, weekHasRoom } from "./engine";
 export { effectsFor, isRepeatLeisure, leisureRepeatBps, leisureUsesOf, livesAt, offerHours, sleepLevel, sleepSaving, usableEquipment } from "./living";
 export {
   baseHours, busFare, busMinBase, closedPlaceFor, modeSaving, passWeeks, prankAfterTrip, prankTripExtra, sleepSavingFor, spendCharge, travelModes, travelPayments, travelQuote,
@@ -19,6 +19,7 @@ export { applyOption, cashShareLoss, drawRisk, eventById, eventDefs, eventWeight
 export type { CashLoss, EventDef, EventOption, EventOutcome, EventRisk, OptionOutcomePreview } from "./events";
 export { jobById, jobLostBy, jobs, shiftHours, shiftPay, shiftXp, shiftsToPromotion, wageOf } from "./jobs";
 export type { Job } from "./jobs";
+export { chapterOf, defaultWeeks, durationOptions, isDuration, weekInChapter } from "./duration";
 export { maxObjectiveHolders, objectiveDefs, objectiveIds } from "./objectives";
 export {
   assignRoles, botRoleChoice, drawOffer, emptyProgress, isCalmWeek, isPreferredRole, jobsDone, pointsFor, pranksCostModifier, roleBlocker, roleById, roleDefs, roleIds,
@@ -38,10 +39,10 @@ export {
   resolveFine, sabotageVersion, standings, workplaceOf,
 } from "./sabotage";
 export type { BotPrankPlan, PrankDef, PrankKind, PrankShop, PrankShopEffect, PrankShopTarget } from "./sabotage";
-export { breakdownOf, careerLevel, homeItemCount, possibleScore, rankPlayers, rentOnTimeCount, scoreCategories, scoreCategoryIds, scoreOf, totalOf } from "./score";
+export { breakdownOf, careerLevel, homeItemCount, possibleScore, possibleScoreOf, rankPlayers, rentOnTimeCount, scoreCategories, scoreCategoriesFor, scoreCategoryIds, scoreMoneyCap, scoreOf, totalOf } from "./score";
 export type { ScoreCategory } from "./score";
 export {
-  ackSummary, act, acceptHandoff, assignBots, backToSetup, botSlots, configureSeats, defaultBotName, defaultHumanName, defaultSeats, humanSlots,
+  ackSummary, act, acceptHandoff, assignBots, backToSetup, botSlots, configureSeats, configureWeeks, defaultBotName, defaultHumanName, defaultSeats, humanSlots,
   normalizeSeats, screenOf, seatCount, seatsOfGame, seatsOfKinds, sessionFromGame, setupSession, soloSeats, startSession, validateSeats,
 } from "./hotseat";
 export { botNamePool, botStyle, drawBotName, isDrawnBotName, nameBots, redrawBotNames } from "./botNames";

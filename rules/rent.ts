@@ -1,3 +1,4 @@
+import { chapterCost } from "./duration";
 import balance from "../content/balance.json";
 import { clampDebt } from "./core";
 import type { Housing, HousingTier, PlayerState, RentOutcome } from "./types";
@@ -18,8 +19,8 @@ export const homelessHealthLoss = eviction.homelessHealth;
 export const rentEveryWeeks = config.everyWeeks;
 
 /** Aluguel de uma moradia. */
-export function rentOf(tier: HousingTier): number {
-  return config.byTier[tier];
+export function rentOf(tier: HousingTier, week = 1): number {
+  return chapterCost(config.byTier[tier], week);
 }
 
 /** Nome da moradia (texto de interface). */
@@ -84,7 +85,7 @@ const noRent: RentSettlement = { paid: 0, late: false, fine: 0, toDebt: 0 };
  * multa, sem passar do teto. O relógio volta a `everyWeeks` e o resultado fica em `rentLast`. Vencimento sem multa (pago em
  * casa ou cobrado do banco e da mão) soma 1 em `rentOnTime`.
  */
-export function settleRent<P extends PlayerState>(player: P): { readonly player: P; readonly rent: RentSettlement } {
+export function settleRent<P extends PlayerState>(player: P, week = 1): { readonly player: P; readonly rent: RentSettlement } {
   const housing = player.housing;
   if (housing.rentDueIn > 1) {
     return { player: { ...player, housing: { ...housing, rentDueIn: housing.rentDueIn - 1 } }, rent: noRent };
@@ -94,7 +95,7 @@ export function settleRent<P extends PlayerState>(player: P): { readonly player:
   const next = (rentLast: RentOutcome): Housing => ({ ...housing, rentDueIn: rentEveryWeeks, rentPaid: false, rentLast, rentNotice: false });
   if (housing.rentPaid) return { player: { ...player, housing: next("paid"), rentOnTime: player.rentOnTime + 1 }, rent: noRent };
 
-  const owed = rentOf(housing.tier);
+  const owed = rentOf(housing.tier, week);
   const fromBank = Math.min(player.bank, owed);
   const fromCash = Math.min(player.cash, owed - fromBank);
   const missing = owed - fromBank - fromCash;

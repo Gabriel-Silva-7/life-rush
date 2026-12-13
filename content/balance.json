@@ -169,6 +169,10 @@
       "bot_zen": { "money": 10, "health": 7, "education": 4, "happiness": 10, "stress": 9 }
     }
   },
+  "longGame": {
+    "weeks": [24, 36, 48, 60],
+    "costPctPerChapter": 10
+  },
   "objectives": {
     "revealWeek": 4,
     "checkWeek": 12,

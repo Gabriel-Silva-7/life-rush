@@ -11,7 +11,7 @@ export interface AchievementDef {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  /** `game`: pode chegar durante a partida. `end`: só junto do evento de fim de partida. */
+  /** `game`: pode chegar durante a partida. `end`: só junto do evento de fim de partida ou depois dele. */
   readonly when: "game" | "end";
 }
 

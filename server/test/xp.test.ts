@@ -195,10 +195,23 @@ describe("conquistas", () => {
     expect(end.json.awards.map((a: { kind: string }) => a.kind)).toEqual(["end", "achievement", "achievement"]);
   });
 
-  it("a configuração pública lista as 14 conquistas ativas e marca os números como provisórios", async () => {
+  it("Maratonista pode ser concedida em um relatório separado após o fim", async () => {
+    const c = await logged();
+    const g = gameId();
+    const marathon = { kind: "achievements", gameId: g, seat: 0, achievements: ["long_game"] };
+    for (let n = 1; n <= 24; n++) expect((await c.post("/api/xp/report", week(g, n))).status).toBe(200);
+    expect((await c.post("/api/xp/report", marathon)).json.error).toBe("end_achievement_early");
+    const end = await c.post("/api/xp/report", { kind: "end", gameId: g, seat: 0, place: 1, objectiveDone: false, score: 300, achievements: ["first_place"] });
+    expect(end.status).toBe(200);
+    const award = await c.post("/api/xp/report", marathon);
+    expect(award.json).toMatchObject({ xp: end.json.xp + 25, awards: [{ kind: "achievement", xp: 25, ref: "long_game" }] });
+    expect((await c.post("/api/xp/report", marathon)).json.awards).toEqual([]);
+  });
+
+  it("a configuração pública lista as 15 conquistas ativas e marca os números como provisórios", async () => {
     const r = await new Client(h).get("/api/xp/config");
     expect(r.json.provisional).toBe(true);
-    expect(r.json.achievements).toHaveLength(14);
-    expect(r.json.achievements.map((a: { id: string }) => a.id)).not.toContain("long_game");
+    expect(r.json.achievements).toHaveLength(15);
+    expect(r.json.achievements).toContainEqual({ id: "long_game", name: "Maratonista", description: "Termine uma partida de 24 semanas ou mais." });
   });
 });

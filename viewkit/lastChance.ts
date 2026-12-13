@@ -62,14 +62,14 @@ export function chanceLines(room: readonly ScoreRoom[], objective: ObjectiveProg
       };
     }
     if (row.id === "missions") {
-      const bonus = row.ceiling;
+      const bonus = row.step?.points ?? row.ceiling;
       const goal = objective ? objectiveText(objective.id).label : null;
       const progress = objective
         ? objective.met
           ? `Já cumprido (${objectiveValue(objective, objective.current)} de ${objectiveValue(objective, objective.threshold)}): mantenha até o fim da semana para ganhar +${bonus}.`
           : `${goal}: ${objectiveValue(objective, objective.current)} de ${objectiveValue(objective, objective.threshold)}. Cumprido no fim da semana vale +${bonus}.`
         : `Cumprido no fim da semana vale +${bonus}.`;
-      return { id: row.id, name, now: "conta no fim da semana", hint: progress };
+      return { id: row.id, name, now: row.points > 0 ? `${points(row.points)} hoje` : "conta no fim da semana", hint: progress };
     }
     if (!row.step) return { id: row.id, name, now: `${points(row.points)} hoje`, hint: row.room > 0 ? `Teto de ${points(row.ceiling)}.` : "Já no máximo." };
     return {

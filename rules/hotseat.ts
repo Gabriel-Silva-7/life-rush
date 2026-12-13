@@ -1,3 +1,4 @@
+import { defaultWeeks, isDuration } from "./duration";
 import balance from "../content/balance.json";
 import { nameBots, redrawBotNames } from "./botNames";
 import { runBots } from "./bots";
@@ -39,6 +40,8 @@ export interface Session {
   readonly phase: SessionPhase;
   readonly seats: Seats;
   readonly seed: number;
+  /** Duração selecionada na configuração. */
+  readonly setupWeeks?: number;
   /** `null` em `setup`. */
   readonly game: GameState | null;
   /** Humano com o aparelho na mão (quem vê a tela). Em `playing` é sempre o jogador ativo; `null` em `setup`. */
@@ -150,6 +153,10 @@ export function configureSeats(session: Session, seats: Seats): Session {
   return session.phase === "setup" ? { ...session, seats } : session;
 }
 
+export function configureWeeks(session: Session, weeks: number): Session {
+  return session.phase === "setup" && isDuration(weeks) ? { ...session, setupWeeks: weeks } : session;
+}
+
 /**
  * Depois de qualquer mudança no jogo: onde está o aparelho. Com 1 humano o próximo jogador é sempre o mesmo e nunca
  * há passagem. Com 2+ humanos, o próximo humano é outro: passagem direta (fim de turno) ou, se a semana fechou, o
@@ -176,7 +183,7 @@ export function startSession(session: Session, seed: number = session.seed): Ses
   const seats = normalizeSeats(nameBots(session.seats, seed));
   const refusal = validateSeats(seats);
   if (refusal) return { session, events: [], refusal };
-  const started = runBots(newGame(seed, seats));
+  const started = runBots(newGame(seed, seats, session.setupWeeks));
   const humans = humanSlots(seats);
   const first = started.state.turn;
   const base: Session = { phase: "playing", seats, seed, game: started.state, holder: first, handoff: null };
@@ -230,12 +237,14 @@ export function acceptHandoff(session: Session): SessionResult {
  * e os bots com nome sorteado recebem um sorteio novo por ela.
  */
 export function backToSetup(session: Session, seed: number = session.seed): Session {
-  return { phase: "setup", seats: redrawBotNames(session.seats, seed), seed, game: null, holder: null, handoff: null };
+  const setup = setupSession(redrawBotNames(session.seats, seed), seed);
+  const weeks = session.game?.weeks ?? session.setupWeeks;
+  return weeks === undefined ? setup : configureWeeks(setup, weeks);
 }
 
 /** O que a tela pode mostrar. Cada caso traz só o que é seu: a passagem não carrega NADA do estado do jogo. */
 export type SessionScreen =
-  | { readonly kind: "setup"; readonly seats: Seats; readonly seed: number; readonly refusal: SeatsRefusal | null }
+  | { readonly kind: "setup"; readonly seats: Seats; readonly seed: number; readonly weeks: number; readonly refusal: SeatsRefusal | null }
   | { readonly kind: "play"; readonly view: GameView; readonly humans: number }
   | {
       /** Resumo público da semana (os mesmos números do placar), antes da passagem. Sem objetivo, sem o próximo jogador. */
@@ -257,13 +266,13 @@ export function screenOf(session: Session): SessionScreen {
   const game = session.game;
   if (session.phase === "setup" || game === null) {
     const seats = normalizeSeats(session.seats);
-    return { kind: "setup", seats: session.seats, seed: session.seed, refusal: validateSeats(seats) };
+    return { kind: "setup", seats: session.seats, seed: session.seed, weeks: session.setupWeeks ?? defaultWeeks, refusal: validateSeats(seats) };
   }
   if (session.phase === "passing" && session.handoff) {
     return { kind: "pass", reason: session.handoff.reason, to: { index: session.handoff.to, name: game.players[session.handoff.to].name, portraitId: game.players[session.handoff.to].portraitId } };
   }
   if (session.phase === "summary" && game.lastSummary) {
-    return { kind: "summary", week: game.lastSummary.week, weeks: balance.weeks, weather: game.lastSummary.weather, summary: game.lastSummary, bots: botSlots(session.seats) };
+    return { kind: "summary", week: game.lastSummary.week, weeks: game.weeks ?? defaultWeeks, weather: game.lastSummary.weather, summary: game.lastSummary, bots: botSlots(session.seats) };
   }
   const humans = humanSlots(session.seats).length;
   const holder = session.holder ?? game.turn;

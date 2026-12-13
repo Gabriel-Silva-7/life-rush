@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import xpContent from "../content/xp.json";
-import { act, legalActions, newGame, possibleScore, scoreCategories, seatsOfKinds, setupSession, soloSeats, startSession } from "../rules";
+import { act, configureWeeks, legalActions, newGame, possibleScore, rankPlayers, scoreCategories, seatsOfKinds, setupSession, soloSeats, startSession } from "../rules";
 import type { GameState, PlayerResult, PlayerState, Session } from "../rules";
 import { ACCOUNT_GAME_KEY, createAccountController } from "../viewkit/account";
 import type { AccountController } from "../viewkit/account";
@@ -23,7 +23,7 @@ function boot(server: FakeServer, storage = new Store()): { controller: AccountC
   return { controller, storage };
 }
 
-const solo = (seed = 7): Session => startSession(setupSession(soloSeats(), seed)).session;
+const solo = (seed = 7, weeks = 12): Session => startSession(configureWeeks(setupSession(soloSeats(), seed), weeks)).session;
 
 /** Joga a semana do humano da vez até a semana mudar (ou a partida acabar): responde evento pendente e encerra. */
 function playWeek(session: Session): Session {
@@ -107,6 +107,8 @@ describe("o que a partida mostra para a conta (puro)", () => {
     expect(endAchievements(p, row(), { ...track, moneyNegative: true })).not.toContain("never_broke");
     // Semana perdida: não dá para provar "todas as viradas": ficam de fora.
     expect(endAchievements(p, row({ rank: 1 }), { ...track, contiguous: false })).toEqual(["first_place", "well_rounded", "calm_finish"]);
+    expect(endAchievements(p, row(), track, 12)).not.toContain("long_game");
+    for (const weeks of [24, 36, 48, 60]) expect(endAchievements(p, row(), track, weeks)).toContain("long_game");
   });
 
   it("o total possível de content/xp.json é o da pontuação por categorias, e toda conquista tem critério ou é de partida", () => {
@@ -114,8 +116,8 @@ describe("o que a partida mostra para a conta (puro)", () => {
     const ceiling = scoreCategories.filter((category) => !category.penalty).reduce((sum, category) => sum + category.max + category.soon, 0);
     expect(xpContent.limits.maxScore).toBe(ceiling);
     expect(possibleScore).toBeLessThanOrEqual(ceiling);
-    expect(xpContent.achievements.map((a) => a.id)).not.toContain("long_game");
-    expect(xpContent.pendingAchievements.map((a) => a.id)).toContain("long_game");
+    expect(xpContent.achievements).toContainEqual({ id: "long_game", name: "Maratonista", description: "Termine uma partida de 24 semanas ou mais.", when: "end" });
+    expect(xpContent.pendingAchievements).toEqual([]);
   });
 
   it("ver o mesmo estado de novo não gera nada (idempotente); bot e lugar inexistente nunca geram", () => {
@@ -159,10 +161,11 @@ describe("XP durante a partida", () => {
     const guestServer = new FakeServer();
     const guest = boot(guestServer);
     await guest.controller.init();
-    let guestSession = solo();
+    let guestSession = solo(7, 24);
     guest.controller.gameStarted(guestSession);
-    guestSession = playWeeks(guest.controller, guestSession, 3);
+    guestSession = playWeeks(guest.controller, guestSession, 24);
     await settle();
+    expect(guestSession.game!.phase).toBe("ended");
     expect(guestServer.reports).toEqual([]);
     expect(guest.storage.getItem(ACCOUNT_GAME_KEY)).toBeNull();
     expect(guest.controller.getState().toasts).toEqual([]);
@@ -259,6 +262,7 @@ describe("XP durante a partida", () => {
     expect(session.game!.phase).toBe("ended");
     const ends = server.reports.filter((r) => r.request.kind === "end");
     expect(ends).toHaveLength(1);
+    expect(server.reports.some(({ request }) => request.achievements.includes("long_game"))).toBe(false);
     const week12 = server.reports.filter((r) => r.request.kind === "week").map((r) => (r.request.kind === "week" ? r.request.week : 0));
     expect(week12).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     const rank = session.game!.result!.ranking.find((row) => row.player === 0)!.rank;
@@ -280,6 +284,45 @@ describe("XP durante a partida", () => {
     playWeeks(controller, solo(12), 1);
     await settle();
     expect(server.reports.at(-1)!.request.gameId).not.toBe(first);
+  });
+
+  it.each([
+    { version: "atualizada", legacyXp: false, earnsMarathon: true },
+    { version: "antiga", legacyXp: true, earnsMarathon: false },
+  ])("fim de 24 semanas com a API $version preserva o XP e as outras conquistas", async ({ legacyXp, earnsMarathon }) => {
+    const server = new FakeServer(legacyXp);
+    const { controller, storage, user } = await loggedIn(server);
+    const session = solo(11, 24);
+    controller.gameStarted(session);
+    const beforeEnd = playWeeks(controller, session, 23);
+    await settle();
+    expect(beforeEnd.game!.phase).toBe("playing");
+    expect(server.reports.some(({ request }) => request.achievements.includes("long_game"))).toBe(false);
+
+    const sent = server.reports.length;
+    const finished = playWeek(beforeEnd);
+    const game = patch(finished.game!, { stress: 0 }, 0);
+    const ended = { ...finished, game: { ...game, result: rankPlayers(game.players, game.weeks) } };
+    controller.observe(ended);
+    await settle();
+    expect(ended.game!.phase).toBe("ended");
+    const [end, marathon] = server.reports.slice(sent).map(({ request }) => request).slice(-2);
+    expect(end).toMatchObject({ kind: "end", seat: 0 });
+    expect(end.achievements).toContain("calm_finish");
+    expect(end.achievements).not.toContain("long_game");
+    expect(user.achievements).toContain("calm_finish");
+    expect(marathon).toEqual({ kind: "achievements", gameId: end.gameId, seat: 0, achievements: ["long_game"] });
+    expect(user.achievements.includes("long_game")).toBe(earnsMarathon);
+    const state = controller.getState();
+    expect(state.toasts.some(({ text }) => /^\+\d+ XP · fim da partida$/.test(text))).toBe(true);
+    expect(state.toasts.some(({ text }) => text === "Conquista! Maratonista")).toBe(earnsMarathon);
+    expect(state.notice).toBeNull();
+    expect(JSON.parse(storage.getItem(ACCOUNT_GAME_KEY)!).seats["0"].pending).toEqual([]);
+
+    const total = server.reports.length;
+    controller.observe(ended);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(server.reports).toHaveLength(total);
   });
 });
 

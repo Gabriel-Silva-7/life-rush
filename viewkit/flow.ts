@@ -1,7 +1,7 @@
 // Texto de apresentação do fluxo da partida (clima, resumo da semana, objetivo, resultado). TS puro, testado.
 // As regras só emitem dados; aqui os dados viram frases.
 import balance from "../content/balance.json";
-import { moneyOf, objectiveDefs, weekChecklist } from "../rules";
+import { chapterOf, defaultWeeks, moneyOf, objectiveDefs, weekChecklist } from "../rules";
 import type { GameView, MaintenanceReport, ObjectiveId, Stats, WeatherId, WeekCheck, WeekEndPreview } from "../rules";
 
 export const weatherNames: Readonly<Record<WeatherId, string>> = { normal: "Dia normal", rain: "Chuva" };
@@ -10,9 +10,13 @@ export function weatherText(weather: WeatherId, extra: number): string {
   return extra > 0 ? `${weatherNames[weather]}: caminhar a pé demora mais` : weatherNames[weather];
 }
 
-export function objectiveText(id: ObjectiveId): { readonly label: string; readonly text: string } {
-  const { label, text } = objectiveDefs[id];
-  return { label, text };
+export function objectiveText(id: ObjectiveId, week = 1, weeks = defaultWeeks): { readonly label: string; readonly text: string } {
+  const { attribute, label, text, threshold } = objectiveDefs[id];
+  if (weeks === defaultWeeks) return { label, text };
+  const last = chapterOf(week) * defaultWeeks;
+  return { label, text: attribute === "money"
+    ? `Aumente seu saldo (mão mais banco, menos dívida) em pelo menos $${threshold} neste capítulo.`
+    : `Chegue à semana ${last} com ${statNames[attribute]} ${threshold} ou mais.` };
 }
 
 export const statNames = {
@@ -165,14 +169,14 @@ export function resultHeadline(view: GameView): string {
 export function objectiveProgress(view: GameView) {
   if (view.shared || !view.objective) return null;
   const { label, attribute, threshold } = objectiveDefs[view.objective.id];
-  const current = attribute === "money" ? moneyOf(view.player) : view.player[attribute];
+  const current = attribute === "money" ? moneyOf(view.player) - (view.objective.startMoney ?? 0) : view.player[attribute];
   return { label, attribute, current, threshold };
 }
 
 export function nextObjective(view: GameView): string {
   if (view.roleChoice) return "Escolha seu papel";
   if (view.pendingEvent) return "Resolva o evento da semana";
-  const checks = weekChecklist(view.player);
+  const checks = weekChecklist(view.player, view.week);
   if (checks.some((check) => check.id === "rent")) return "Pague o aluguel em casa";
   const meals = checks.find((check) => check.id === "meals");
   if (meals?.id === "meals") return meals.missing === 1 ? "Faça mais 1 refeição" : `Faça mais ${meals.missing} refeições`;

@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
+import xpContent from "../content/xp.json";
 import { createAccountController } from "../viewkit/account";
 import type { AccountController } from "../viewkit/account";
 import { FakeServer, settle, Store } from "./account-doubles";
@@ -77,8 +78,9 @@ describe("tela Conta", () => {
     const bar = screen.getByRole("progressbar", { name: "XP do nível" });
     expect(bar.getAttribute("aria-valuenow")).toBe("0");
     expect(bar.getAttribute("aria-valuemax")).toBe("100");
-    expect(screen.getByText("Conquistas (0/3)")).toBeTruthy();
-    expect(screen.getAllByText("bloqueada")).toHaveLength(3);
+    expect(screen.getByText(`Conquistas (0/${xpContent.achievements.length})`)).toBeTruthy();
+    expect(screen.getAllByText("bloqueada")).toHaveLength(xpContent.achievements.length);
+    expect(screen.getByText("Maratonista")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sair" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Exportar meus dados" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Excluir minha conta" })).toBeTruthy();
@@ -170,7 +172,9 @@ describe("durante a partida", () => {
     await guest.controller.init();
     await click(guest.user, "Começar a partida");
     // Até o resumo da semana 1 (a semana fechou): para o convidado, nada foi enviado nem avisado.
-    await playUntil(guest.user, () => document.querySelector('[data-dialog="summary"]') !== null, 60);
+    const firstSummary = () => screen.queryByRole("heading", { name: "Resumo da semana 1" });
+    await playUntil(guest.user, () => firstSummary() !== null, 60);
+    expect(firstSummary()).toBeTruthy();
     await settle();
     expect(document.querySelector(".ac-toasts")!.textContent).toBe("");
   });

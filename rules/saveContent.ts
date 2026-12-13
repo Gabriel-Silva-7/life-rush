@@ -1,3 +1,4 @@
+import { chapterOf, defaultWeeks, isDuration } from "./duration";
 import balance from "../content/balance.json";
 import catalog from "../content/catalog.json";
 import map from "../content/map.json";
@@ -108,6 +109,7 @@ export function inspectSession(session: Rec): SaveProblem[] {
   const game = session.game as Rec;
   const seats = session.seats as readonly Rec[];
   const count = seats.length;
+  const weeks = isDuration(game.weeks) ? game.weeks : defaultWeeks;
 
   const stats = (value: unknown, field: string) => {
     if (!rec(value) || !statKeys.every((key) => isNum(value[key]))) return bad("format", field);
@@ -116,7 +118,7 @@ export function inspectSession(session: Rec): SaveProblem[] {
 
   if (!isInt(game.rngState) || !within(game.rngState, 0, 0xffff_ffff)) bad("format", "rngState");
   if (!isInt(game.week)) bad("format", "week");
-  else if (!within(game.week, 1, balance.weeks)) bad("range", "week");
+  else if (!within(game.week, 1, weeks)) bad("range", "week");
   if (!isInt(game.turn) || !within(game.turn, 0, count - 1)) bad("format", "turn");
   if (!isTurnOrder(game.order, count) || (isInt(game.turn) && !game.order.includes(game.turn))) bad("format", "order");
   if (game.phase !== "playing" && game.phase !== "ended") bad("format", "phase");
@@ -199,7 +201,17 @@ export function inspectSession(session: Rec): SaveProblem[] {
 
       const objective = player.objective;
       if (!rec(objective) || !isStr(objective.id) || !isBool(objective.revealed) || !isBool(objective.done)) bad("format", `${at}.objective`);
-      else if (!objectiveIds.includes(objective.id as never)) bad("objective", `${at}.objective`, objective.id);
+      else {
+        if (!objectiveIds.includes(objective.id as never)) bad("objective", `${at}.objective`, objective.id);
+        const chapter = objective.chapter;
+        if (weeks > defaultWeeks && isInt(game.week)) {
+          const maxCompleted = chapterOf(game.week) - 1;
+          if (!rec(chapter) || !isInt(chapter.startMoney) || !isInt(chapter.completed)) bad("format", `${at}.objective.chapter`);
+          else if (!within(chapter.startMoney, -limits.debt.max, limits.cash.max + limits.bank.max)
+            || !within(chapter.completed, 0, maxCompleted)) bad("range", `${at}.objective.chapter`);
+          if (game.phase === "playing" && objective.done) bad("format", `${at}.objective.done`);
+        } else if (chapter !== undefined) bad("format", `${at}.objective.chapter`);
+      }
 
       if (player.pendingEvent !== null) {
         if (!isStr(player.pendingEvent)) bad("format", `${at}.pendingEvent`);
@@ -256,7 +268,7 @@ export function inspectSession(session: Rec): SaveProblem[] {
         for (const id of pet.gone as string[]) if (!petById(id)) bad("pet", `${at}.pet.gone`, id);
         if (!within(pet.mood, 0, petMoodMax) || (pet.id !== null && pet.mood < 1)) bad("range", `${at}.pet.mood`);
         if (!within(pet.points, 0, petPointsMax)) bad("range", `${at}.pet.points`);
-        if (!within(pet.boughtWeek, 0, balance.weeks) || (pet.id !== null && pet.boughtWeek < 1)) bad("range", `${at}.pet.boughtWeek`);
+        if (!within(pet.boughtWeek, 0, weeks) || (pet.id !== null && pet.boughtWeek < 1)) bad("range", `${at}.pet.boughtWeek`);
       }
 
       const prank = player.prank;
@@ -279,7 +291,7 @@ export function inspectSession(session: Rec): SaveProblem[] {
         for (const hit of hits) {
           if (!prankById(hit.effect as string)) bad("prank", `${at}.prank`, hit.effect as string);
           if (hit.placeId !== null && !places.some((place) => place.id === hit.placeId)) bad("place", `${at}.prank`, hit.placeId as string);
-          if (!within(hit.from as number, 0, seats - 1) || !within(hit.to as number, 0, seats - 1) || !within(hit.week as number, 1, balance.weeks)) bad("range", `${at}.prank`);
+          if (!within(hit.from as number, 0, seats - 1) || !within(hit.to as number, 0, seats - 1) || !within(hit.week as number, 1, weeks)) bad("range", `${at}.prank`);
         }
         if (rec(active)) {
           if (!prankById(active.effect as string)) bad("prank", `${at}.prank.active`, active.effect as string);
@@ -295,7 +307,7 @@ export function inspectSession(session: Rec): SaveProblem[] {
     if (!rec(summary) || !isInt(summary.week) || !isStr(summary.weather) || !Array.isArray(summary.players) || summary.players.length !== count) {
       bad("format", "lastSummary");
     } else {
-      if (!within(summary.week, 1, balance.weeks)) bad("range", "lastSummary.week");
+      if (!within(summary.week, 1, weeks)) bad("range", "lastSummary.week");
       if (!balance.weather.options.some((option) => option.id === summary.weather)) bad("range", "lastSummary.weather", summary.weather);
       newsField(summary.news, "lastSummary.news", bad);
       summary.players.forEach((row: unknown, slot) => {
@@ -327,6 +339,7 @@ export function inspectSession(session: Rec): SaveProblem[] {
 
   const result = game.result;
   if (game.phase === "ended") {
+    if (game.week !== weeks) bad("range", "week");
     if (!rec(result) || !isInt(result.winner) || !Array.isArray(result.ranking) || result.ranking.length !== count) {
       bad("format", "result");
     } else {

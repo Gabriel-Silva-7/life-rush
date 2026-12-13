@@ -293,8 +293,8 @@ export function blockerText(reason: ActionRejection, offer: Offer, state: GameVi
       return "Não cabe na geladeira (máximo de 14 refeições).";
     case "insufficient_money":
       return offer.rent
-        ? `Falta dinheiro em mão: faltam $${offerPrice(offer, state.player) - state.player.cash}. Sem pagar aqui, a virada da semana cobra do banco e depois da mão; o que faltar vira dívida com multa.`
-        : `Falta dinheiro em mão: faltam $${offerCost(state.player, offer, state.news) - state.player.cash}.${bankHint(state.player)}`;
+        ? `Falta dinheiro em mão: faltam $${offerPrice(offer, state.player, state.news, state.week) - state.player.cash}. Sem pagar aqui, a virada da semana cobra do banco e depois da mão; o que faltar vira dívida com multa.`
+        : `Falta dinheiro em mão: faltam $${offerCost(state.player, offer, state.news, state.week) - state.player.cash}.${bankHint(state.player)}`;
     case "debt_limit":
       return debtLimitText;
     case "insufficient_hours":

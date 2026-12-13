@@ -68,10 +68,10 @@ export interface PendingItem {
  * Pendências da semana que viram pílula: refeições em falta, nenhum lazer, aluguel vencendo e sem geladeira. Só
  * aparece o que está pendente; resolvido, some. As horas sobrando ficam no relógio.
  */
-export function pendingItems(view: Pick<GameView, "player">): readonly PendingItem[] {
+export function pendingItems(view: Pick<GameView, "player"> & Partial<Pick<GameView, "week">>): readonly PendingItem[] {
   const { player } = view;
   const items: PendingItem[] = [];
-  for (const check of weekChecklist(player)) {
+  for (const check of weekChecklist(player, view.week)) {
     if (check.id === "meals") {
       items.push({
         id: "meals",

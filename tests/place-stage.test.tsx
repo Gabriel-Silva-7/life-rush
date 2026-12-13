@@ -83,6 +83,33 @@ describe("palco do local", () => {
     expect(gesture().querySelector(".pm-emote")?.textContent).toBe("Zz");
   });
 
+  it.each([
+    { portraitId: "01", jobId: null, file: "retrato-01--neutro-g.webp" },
+    { portraitId: "01", jobId: "atendente", file: "retrato-01--neutro-g.webp" },
+    { portraitId: "01", jobId: "instrutor", file: "retrato-01--neutro--social-g.webp" },
+    { portraitId: "01", jobId: "produtor", file: "retrato-01--neutro--social-g.webp" },
+    { portraitId: "02", jobId: "produtor", file: "retrato-02-g.webp" },
+  ])("exibe $file para o retrato $portraitId com emprego $jobId", ({ portraitId, jobId, file }) => {
+    const state = at(fresh(), "home", { portraitId, job: jobId ? { jobId, xp: 6, promoted: true } : null });
+    render(menu(viewFor(state, 0)));
+    expect(character().querySelector("img")?.getAttribute("src")).toBe(portraitFile(file));
+  });
+
+  it("ao conseguir um emprego de nível 2, troca o busto e adianta os quatro humores do traje", () => {
+    const request = vi.spyOn(HTMLImageElement.prototype, "src", "set");
+    const initial = at(fresh(), "agencia", { portraitId: "01", education: 20 });
+    const { rerender } = render(menu(viewFor(initial, 0)));
+    request.mockClear();
+    const result = step(initial, { type: "DoAction", placeId: "agencia", actionId: "apply_job", params: { jobId: "instrutor" } });
+    expect(result.state.players[0].job?.jobId).toBe("instrutor");
+    rerender(menu(viewFor(result.state, 0), result.events));
+    expect(character().querySelector("img")?.getAttribute("src")).toMatch(/--social-g\.webp$/);
+    const busts = request.mock.calls.flat().filter((url) => url.includes("/retratos/") && url.endsWith(".avif")).sort();
+    expect(busts).toEqual(Object.values(manifest.moods["01"]).map((base) =>
+      portraitFile(`${base}--social-g${window.devicePixelRatio > 1 ? "@2x" : ""}.avif`),
+    ).sort());
+  });
+
   it("o contador percorre a diferença e o leitor de tela já recebe o valor final", () => {
     const queue: FrameRequestCallback[] = [];
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => queue.push(callback));
@@ -101,12 +128,18 @@ describe("palco do local", () => {
   });
 
   it("cada pose do manifesto tem as duas densidades e os dois formatos em P e G", () => {
-    expect(Object.keys(manifest).sort()).toEqual(["01", "03", "04", "05", "06", "10"]);
-    for (const poses of Object.values(manifest)) {
+    expect(manifest.social.slice().sort()).toEqual(["01", "03", "04", "05", "06", "10"]);
+    for (const id of manifest.social) expect(manifest.moods).toHaveProperty(id);
+    for (const [id, poses] of Object.entries(manifest.moods)) {
       expect(Object.keys(poses).sort()).toEqual(["cansado", "feliz", "neutro", "preocupado"]);
-      for (const base of Object.values(poses)) {
+      const bases = Object.values(poses);
+      if (manifest.social.includes(id)) bases.push(...bases.map((base) => `${base}--social`));
+      for (const base of bases) {
         for (const size of ["p", "p@2x", "g", "g@2x"]) {
-          for (const ext of ["avif", "webp"]) expect(portraitFile(`${base}-${size}.${ext}`)).toBeTruthy();
+          for (const ext of ["avif", "webp"]) {
+            const file = `${base}-${size}.${ext}`;
+            expect(portraitFile(file), file).toBeTruthy();
+          }
         }
       }
     }

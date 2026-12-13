@@ -88,7 +88,7 @@ export interface StageProps extends ViewProps {
   readonly walk: WalkAnim | null;
   readonly outfit: Outfit;
   /** Identidade pública do peão exibido durante a vez de um bot. */
-  readonly replayPawn?: { readonly index: number; readonly name: string; readonly portraitId: string };
+  readonly replayPawn?: { readonly index: number; readonly name: string; readonly portraitId: string; readonly jobLevel: number };
 
   /** Cidade: destino selecionado (aguardando confirmação) e a troca dele. Selecionar nunca cobra nada. */
   readonly selectedId?: string | null;

@@ -62,7 +62,8 @@ export async function buildApp(options: BuildOptions): Promise<{ app: FastifyIns
   if (hub) {
     await hub.restore();
     app.addHook("preClose", async () => hub.close());
-    await app.register(websocket, { options: { maxPayload: config.live.maxPayload } });
+    // Sem compressão por mensagem: o limite de tamanho vale para o que chega, sem descompressão sem teto.
+    await app.register(websocket, { options: { maxPayload: config.live.maxPayload, perMessageDeflate: false } });
   }
 
   const commonPasswords = loadCommonPasswords(config.commonPasswordsFile);

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import balance from "../../content/balance.json";
-import { assignBots, botStyle, defaultHumanName, drawPortraits, isDrawnBotName, nameBots, seatCount } from "../../rules";
+import { assignBots, botStyle, defaultHumanName, defaultWeeks, drawPortraits, durationOptions, isDrawnBotName, nameBots, seatCount } from "../../rules";
 import type { GameView, Handoff, SaveInfo, Seats, SeatsRefusal, WeekSummary } from "../../rules";
+import { playtimeFor } from "../../viewkit/playtime";
+import { Playtime } from "./Playtime";
 import { blockedTitle } from "../../viewkit/save";
 import { FlowDialogs, Modal, SummaryPanel } from "../flow/Flow";
 import { SlotsPanel } from "../save/Saves";
@@ -59,6 +61,9 @@ export interface SetupScreenProps {
   readonly save?: SetupSave;
   /** Os três espaços de jogos salvos; ausente = sem salvamento nesta build. */
   readonly slots?: SlotsPanelProps;
+  readonly weeks?: number;
+  readonly onWeeks?: (weeks: number) => void;
+  readonly playtime?: { readonly records: readonly number[]; readonly onClear: () => void };
   readonly onChange: (seats: Seats) => void;
   readonly onStart: () => void;
   readonly onResume?: () => void;
@@ -69,7 +74,7 @@ export interface SetupScreenProps {
 }
 
 /** Configuração: cada lugar é Humano ou Bot (com o perfil do lugar) e tem um nome editável; ao menos 1 humano. */
-export function SetupScreen({ seats, seed = 0, refusal, save, slots, onChange, onStart, onResume, onDownload, onMenu }: SetupScreenProps) {
+export function SetupScreen({ seats, seed = 0, refusal, save, slots, weeks = defaultWeeks, onWeeks, playtime, onChange, onStart, onResume, onDownload, onMenu }: SetupScreenProps) {
   // O mesmo sorteio da partida que vai começar com esta semente: o retrato visto aqui é o do jogo.
   const seatPortraits = drawPortraits(seed, seats.length);
   const [confirming, setConfirming] = useState(false);
@@ -120,7 +125,7 @@ export function SetupScreen({ seats, seed = 0, refusal, save, slots, onChange, o
       >
         <header className="pm-head">
           <div className="pm-title">
-            <p className="pm-kicker">Life Rush · 12 semanas</p>
+            <p className="pm-kicker">Life Rush · {weeks} semanas</p>
             <h1 id="hs-setup-title">Quem joga?</h1>
           </div>
           {onMenu && (
@@ -155,6 +160,19 @@ export function SetupScreen({ seats, seed = 0, refusal, save, slots, onChange, o
             </section>
           )}
           {slots && <SetupSlots {...slots} />}
+          {onWeeks && (
+            <div className="hs-duration">
+              <label htmlFor="hs-duration">Duração da partida</label>
+              <select id="hs-duration" value={weeks} onChange={(event) => onWeeks(Number(event.target.value))}>
+                {durationOptions.map((option) => (
+                  <option key={option} value={option}>
+                    {option} semanas ({option === defaultWeeks ? "padrão" : "experimental"})
+                  </option>
+                ))}
+              </select>
+              {weeks > defaultWeeks && <p className="fl-small">Partida experimental. A cada {defaultWeeks} semanas, você recebe um novo objetivo e o aluguel e a comida ficam mais caros.</p>}
+            </div>
+          )}
           <div className="hs-seats">
             {seats.map((seat, slot) => (
               <fieldset key={slot} className="hs-seat" data-slot={slot} data-kind={seat.kind}>
@@ -183,6 +201,10 @@ export function SetupScreen({ seats, seed = 0, refusal, save, slots, onChange, o
               </fieldset>
             ))}
           </div>
+          {weeks > defaultWeeks && humans > 1 && (
+            <LongGameWarning weeks={weeks} humans={humans} records={playtime?.records ?? []} />
+          )}
+          {playtime && <Playtime weeks={weeks} humans={humans} {...playtime} />}
           <p className={`hs-hint${refusal ? " is-error" : ""}`} role="status">
             {refusal ? refusalText[refusal] : humans === 1 ? "1 humano contra 3 bots: a partida solo, sem passar o aparelho." : humans === seats.length ? `${humans} humanos, sem bots: o aparelho passa de um para outro.` : `${humans} humanos e ${seats.length - humans} ${seats.length - humans === 1 ? "bot" : "bots"}: o aparelho passa entre os humanos.`}{save && humans >= 2 && !refusal ? ` ${notSavedHint}` : ""}
           </p>
@@ -247,7 +269,22 @@ const passKicker: Readonly<Record<Handoff["reason"], string>> = {
   week: "Nova semana",
 };
 
+interface LongGameWarningProps {
+  readonly weeks: number;
+  readonly humans: number;
+  readonly records: readonly number[];
+}
+
+function LongGameWarning({ weeks, humans, records }: LongGameWarningProps) {
+  return (
+    <p className="hs-long-warning" role="note">
+      Joguem as {weeks} semanas no mesmo aparelho. A partida não é salva. Se fecharem ou recarregarem a página, ela será perdida. Tempo estimado de {playtimeFor(weeks, humans, records)}.
+    </p>
+  );
+}
+
 export interface PassScreenProps {
+  readonly warning?: LongGameWarningProps;
   readonly to: { readonly index: number; readonly name: string; readonly portraitId?: string };
   readonly reason: Handoff["reason"];
   readonly onAccept: () => void;
@@ -258,7 +295,7 @@ export interface PassScreenProps {
  * (nem no DOM). Mostra só o nome e o retrato de quem recebe o aparelho; “Sou eu” abre a vez dele. O foco inicial vai
  * para o botão; Tab fica preso nele e Esc não fecha.
  */
-export function PassScreen({ to, reason, onAccept }: PassScreenProps) {
+export function PassScreen({ to, reason, warning, onAccept }: PassScreenProps) {
   return (
     <Frame screen="pass">
       <Modal
@@ -269,6 +306,7 @@ export function PassScreen({ to, reason, onAccept }: PassScreenProps) {
         footer={<button type="button" className="pm-back hs-accept" onClick={onAccept}>Sou eu</button>}
       >
         <Portrait id={to.portraitId} size="g" className="hs-portrait" />
+        {warning && <LongGameWarning {...warning} />}
       </Modal>
     </Frame>
   );

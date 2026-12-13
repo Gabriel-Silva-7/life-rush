@@ -1,12 +1,13 @@
+import { defaultWeeks, weekInChapter } from "./duration";
 import balance from "../content/balance.json";
 import online from "../content/online.json";
 import scoring from "../content/scoring.json";
 import { bankBlocker, bankHours, bankMax, bankPlaceId, bankVisitHours } from "./bank";
-import { findOffer, offerCost, offerPrice, offers } from "./catalog";
+import { findOffer, isFood, offerCost, offerPrice, offers } from "./catalog";
 import type { Offer } from "./catalog";
 import { placeById, walkCost } from "./core";
 import { rentOf, rentPayable } from "./rent";
-import { isFood, legalActions, legalDoActions, legalWalks, offerBlocker, repeatKey, step, stepRaw } from "./engine";
+import { legalActions, legalDoActions, legalWalks, offerBlocker, repeatKey, step, stepRaw } from "./engine";
 import { eventById, previewOption } from "./events";
 import { jobById, shiftHours, wageOf } from "./jobs";
 import { offerHours } from "./living";
@@ -61,11 +62,11 @@ interface Candidate {
 }
 
 /** Pesos do perfil (×10), com os ajustes de objetivo e estresse de fim de jogo. */
-export function weightsFor(player: PlayerState, week: number, profileOverride?: string): Weights {
+export function weightsFor(player: PlayerState, week: number, profileOverride?: string, weeks = defaultWeeks): Weights {
   const profile = profileOverride ?? player.profile;
   const base = profile ? profiles[profile] : undefined;
   if (!base) throw new Error(`Perfil de bot desconhecido: ${String(profile)}`);
-  return adjustWeights(base, player, week, profile);
+  return adjustWeights(base, player, week, profile, weeks);
 }
 
 /**
@@ -82,15 +83,15 @@ export function roleBoost(player: Pick<PlayerState, "role">, profile: string | n
  * Aplica a pesos base quaisquer os mesmos ajustes de objetivo e de estresse de fim de jogo dos perfis e, nos papéis que
  * pontuam por atributo (semanas tranquilas, dinheiro no banco), o peso extra do papel nesses atributos.
  */
-export function adjustWeights(base: Weights, player: PlayerState, week: number, profile: string | null = null): Weights {
+export function adjustWeights(base: Weights, player: PlayerState, week: number, profile: string | null = null, weeks = defaultWeeks): Weights {
   const weights = { ...base };
   const boost = roleBoost(player, profile);
   for (const key of roleById(player.role.id)?.bot.weights ?? []) weights[key] += boost;
-  if (week >= config.objectiveBoostFromWeek) {
+  if (weekInChapter(week) >= config.objectiveBoostFromWeek) {
     const target = objectiveTarget(player.objective.id);
     weights[target] += config.objectiveBoost;
   }
-  if (weeksLeft(week) <= config.endgameStress.weeks && player.stress > scoring.categories.stress.threshold) {
+  if (weeksLeft(week, weeks) <= config.endgameStress.weeks && player.stress > scoring.categories.stress.threshold) {
     weights.stress *= config.endgameStress.multiplier;
   }
   // Com dívida, o dinheiro pesa pelo menos `bots.debt.moneyWeight` até quitar.
@@ -127,7 +128,7 @@ export function scoreOfChange(w: Weights, d: Deltas, hours: number): number {
 }
 
 /** Semanas que ainda restam (contando a atual). */
-const weeksLeft = (week: number) => Math.max(1, balance.weeks - week + 1);
+const weeksLeft = (week: number, weeks: number) => Math.max(1, weeks - week + 1);
 
 /**
  * Heurística só dos bots (provisória): valor líquido em $ de uma compra de longo prazo (`price` = o preço cobrado agora), sem atalho nas regras (a compra
@@ -141,9 +142,9 @@ const weeksLeft = (week: number) => Math.max(1, balance.weeks - week + 1);
  * - bilhete avulso, cama luxuosa e mudança: o bot não compra (o bilhete que não vai usar é desperdício; a luxuosa e a
  *   mudança dependem da cobertura, que os bots não buscam).
  */
-function investmentValue(actor: PlayerState, offer: Offer, week: number, price: number): number | null {
+function investmentValue(actor: PlayerState, offer: Offer, week: number, price: number, weeks: number): number | null {
   const invest = config.investment;
-  const left = weeksLeft(week);
+  const left = weeksLeft(week, weeks);
   if (offer.pass) {
     const { now, prev } = actor.tripLog;
     const expected = Math.max(now.bus, prev.bus);
@@ -202,7 +203,7 @@ function stepOf(state: GameState, action: Extract<Action, { type: "DoAction" }>)
   if (done?.type !== "ActionDone") return null;
   const offer = findOffer(action.placeId, action.actionId, action.params?.jobId);
   const actor = state.players[state.turn];
-  const invest = offer ? investmentValue(actor, offer, state.week, offerCost(actor, offer, state.news)) : null;
+  const invest = offer ? investmentValue(actor, offer, state.week, offerCost(actor, offer, state.news, state.week), state.weeks ?? defaultWeeks) : null;
   const role = roleProgressPoints(result.state.players[state.turn]) - roleProgressPoints(actor);
   return { deltas: done.deltas, hours: done.hours, invest, role };
 }
@@ -293,8 +294,8 @@ function chooseEventOption(state: GameState, weights: Weights, boost: number): A
  * Menor preço de uma comida paga (refeição pronta ou cesta) nesta semana (com a manchete): o que o bot precisa ter em
  * mão para não passar fome.
  */
-function foodCost(news: string | null): number {
-  return Math.min(...offers.filter((offer) => isFood(offer) && offerPrice(offer) > 0).map((offer) => offerPrice(offer, undefined, news)));
+function foodCost(news: string | null, week: number): number {
+  return Math.min(...offers.filter((offer) => isFood(offer) && offerPrice(offer) > 0).map((offer) => offerPrice(offer, undefined, news, week)));
 }
 
 /** Alguma comida paga cabe nas horas que restam (caminhada a pé até ela, mais a ação), sem olhar o dinheiro. */
@@ -435,11 +436,11 @@ export function bankMove(state: GameState, reserve = 0, options: BotOptions = {}
   if (state.phase !== "playing" || actor.pendingEvent) return null;
   const missing = Math.max(0, balance.weekEnd.mealsRequired - actor.mealsThisWeek);
   const rentOnly = borrowsOnlyForRent(options.petProfile ?? actor.profile);
-  const rentDue = rentPayable(actor.housing) ? rentOf(actor.housing.tier) : 0;
+  const rentDue = rentPayable(actor.housing) ? rentOf(actor.housing.tier, state.week) : 0;
   const rentShort = rentOnly ? rentDue - actor.cash - actor.bank : 0;
   // Sem nenhuma comida ao alcance nas horas que restam, o empréstimo não serve para nada (e, devolvido pela regra de
   // pagar a dívida, viraria um laço de operações grátis na mesma visita ao banco).
-  const shortfall = missing > 0 && foodInReach(state) ? foodCost(state.news) * missing - actor.cash : 0;
+  const shortfall = missing > 0 && foodInReach(state) ? foodCost(state.news, state.week) * missing - actor.cash : 0;
   const cover = (short: number, borrow: boolean): { readonly op: "withdraw" | "borrow"; readonly amount: number } | null =>
     short > 0 && bankMax(actor, "withdraw") > 0
       ? { op: "withdraw", amount: Math.min(short, bankMax(actor, "withdraw")) }
@@ -454,7 +455,7 @@ export function bankMove(state: GameState, reserve = 0, options: BotOptions = {}
   const repayable = actor.cash - Math.max(bankConfig.repayKeepCash, reserve, rentDue - actor.bank);
   // Quitar tudo: a mão cobre a dívida inteira e ainda sobra a comida que falta na semana (e, na semana do aluguel, o que
   // o banco não cobre dele).
-  const free = actor.cash - foodCost(state.news) * missing - Math.max(0, reserve) - Math.max(0, rentDue - actor.bank);
+  const free = actor.cash - foodCost(state.news, state.week) * missing - Math.max(0, reserve) - Math.max(0, rentDue - actor.bank);
   const clearAll = actor.debt > 0 && free >= actor.debt;
   // Juros congelados pela renegociação: a sobra da mão (além da comida que falta) abate a dívida, em parcelas de ao menos
   // `recoveryChunk`, enquanto o congelamento dura.
@@ -542,7 +543,7 @@ export function arrearsMove(state: GameState): Action | null {
 export function botChoose(state: GameState, profileOverride?: string, options: BotOptions = {}): BotChoice {
   const player = state.players[state.turn];
   const profile = profileOverride ?? player.profile;
-  return decide(state, weightsFor(player, state.week, profileOverride), { ...options, petProfile: options.petProfile ?? profile }, pointsBoost(player, profile));
+  return decide(state, weightsFor(player, state.week, profileOverride, state.weeks), { ...options, petProfile: options.petProfile ?? profile }, pointsBoost(player, profile));
 }
 
 /** Peso extra sobre os pontos do papel (os papéis que pontuam por atributo já o levam nos pesos). */
@@ -553,7 +554,7 @@ function pointsBoost(player: PlayerState, profile: string | null): number {
 /** A mesma decisão de `botChoose`, com pesos base explícitos no lugar de um perfil do conteúdo. */
 export function botChooseWeighted(state: GameState, base: Weights, options: BotOptions = {}): BotChoice {
   const player = state.players[state.turn];
-  return decide(state, adjustWeights(base, player, state.week), options, pointsBoost(player, null));
+  return decide(state, adjustWeights(base, player, state.week, null, state.weeks), options, pointsBoost(player, null));
 }
 
 function decide(state: GameState, weights: Weights, options: BotOptions, boost: number): BotChoice {
@@ -578,7 +579,7 @@ function decide(state: GameState, weights: Weights, options: BotOptions, boost: 
   const need = balance.weekEnd.mealsRequired - actor.mealsThisWeek;
   const reserve = config.mealReserve.hoursBase + config.mealReserve.hoursPerMissingMeal * Math.max(0, need);
   const moneyReserve = config.mealReserve.moneyPerMissingMeal * Math.max(0, need);
-  const rent = rentOf(actor.housing.tier);
+  const rent = rentOf(actor.housing.tier, state.week);
   const hard: readonly (readonly Candidate[])[] = [
     actor.health < config.healthUrgency ? pool.filter((c) => c.deltas.health > 0) : [],
     need > 0 && (actor.hours <= reserve || actor.cash <= moneyReserve) ? pool.filter((c) => c.deltas.meals > 0 || c.deltas.fridge > 0) : [],

@@ -267,9 +267,12 @@ export const v13ToV14: Migration = (raw) => {
   return { ...raw, saveVersion: 14, session: { ...session, game: { ...game, lastSummary } } };
 };
 
+/** A duração ausente identifica uma partida de 12 semanas. */
+export const v14ToV15: Migration = (raw) => ({ ...raw, saveVersion: 15 });
+
 /** As migrações desta build. Cada formato novo acrescenta uma entrada aqui (e um teste). */
 export const saveMigrations: MigrationMap = {
-  1: v1ToV2, 2: v2ToV3, 3: v3ToV4, 4: v4ToV5, 5: v5ToV6, 6: v6ToV7, 7: v7ToV8, 8: v8ToV9, 9: v9ToV10, 10: v10ToV11, 11: v11ToV12, 12: v12ToV13, 13: v13ToV14,
+  1: v1ToV2, 2: v2ToV3, 3: v3ToV4, 4: v4ToV5, 5: v5ToV6, 6: v6ToV7, 7: v7ToV8, 8: v8ToV9, 9: v9ToV10, 10: v10ToV11, 11: v11ToV12, 12: v12ToV13, 13: v13ToV14, 14: v14ToV15,
 };
 
 /** A versão que esta build grava: uma depois da última migração. */

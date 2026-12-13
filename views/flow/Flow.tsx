@@ -3,7 +3,7 @@ import { SEMANA_CHEIA } from "../../viewkit/time";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import balance from "../../content/balance.json";
-import { eventById, headlineById, optionBlocker, weatherExtra, weekChecklist } from "../../rules";
+import { chapterOf, defaultWeeks, eventById, headlineById, optionBlocker, weatherExtra, weekChecklist } from "../../rules";
 import type { Action, CatchUp, EventOption, GameView, TurnRecord, WeekSummary } from "../../rules";
 import type { LabelResolver } from "../../viewkit/describe";
 import { changeText, turnHeadline } from "../../viewkit/replay";
@@ -38,13 +38,16 @@ export function WeatherBadge({ view }: { view: GameView }) {
 }
 
 export function ObjectivePanel({ view }: { view: GameView }) {
+  const chapter = chapterOf(view.week);
+  const reveal = (chapter - 1) * defaultWeeks + balance.objectives.revealWeek;
   if (!view.objective) {
-    return <p className="fl-objective is-hidden">Objetivo secreto: será revelado a você na semana {balance.objectives.revealWeek}.</p>;
+    return <p className="fl-objective is-hidden">Objetivo secreto: será revelado a você na semana {reveal}.</p>;
   }
-  const { label, text } = objectiveText(view.objective.id);
+  const check = view.weeks > defaultWeeks ? chapter * defaultWeeks : balance.objectives.checkWeek;
+  const { label, text } = objectiveText(view.objective.id, view.week, view.weeks);
   return (
     <p className="fl-objective" data-objective={view.objective.id}>
-      <strong>Seu objetivo secreto: {label}.</strong> {text} <span className="fl-small">Só você vê isto. Vale na semana {balance.objectives.checkWeek}.</span>
+      <strong>Seu objetivo secreto: {label}.</strong> {text} <span className="fl-small">Só você vê isto. Vale na semana {check}.</span>
     </p>
   );
 }
@@ -214,12 +217,14 @@ export function ResultPanel({ view }: { view: GameView }) {
             <span className="fl-rank">{row.rank}º</span>
             <span className="fl-name">{row.name}{view.players[row.player]?.kind === "bot" && <BotTag />}{!view.shared && row.player === view.viewer && " (você)"}</span>
             <strong className="fl-score" aria-label={`${row.score} pontos`}>{row.score}</strong>
-            <span className="fl-breakdown">{row.objectiveDone ? "Objetivo cumprido" : "Objetivo não cumprido"}</span>
+            <span className="fl-breakdown">{row.objectivesDone !== undefined
+              ? `${row.objectivesDone} de ${chapterOf(view.weeks)} objetivos cumpridos`
+              : row.objectiveDone ? "Objetivo cumprido" : "Objetivo não cumprido"}</span>
           </li>
         ))}
       </ol>
       {view.objective && <ObjectivePanel view={view} />}
-      <FinalTieBreakNote />
+      <FinalTieBreakNote weeks={view.weeks} />
     </div>
   );
 }
@@ -251,7 +256,7 @@ export function EndWeekWarning({ prompt, id }: { prompt: EndWeekPrompt; id: stri
  * é só “Encerrar semana”; o resumo é a descrição. `icon` e `className` deixam cada vista vesti-lo do seu jeito.
  */
 export function EndWeekButton({ view, onClick, disabled = false, className = "", icon }: { view: GameView; onClick: () => void; disabled?: boolean; className?: string; icon?: ReactNode }) {
-  const todo = weekChecklist(view.player);
+  const todo = weekChecklist(view.player, view.week);
   return (
     <button
       type="button"
@@ -513,7 +518,7 @@ export function FlowDialogs({ view, dispatch, summaryDue, onAckSummary, onNewGam
       <Modal id="rent" kicker={`Semana ${view.week} de ${view.weeks}`} title="Aluguel vence esta semana" card={cards} focusButton={cards} onEscape={close} footer={<button type="button" className="pm-back" onClick={close}>Entendi</button>}>
         {cards && <WeekCardArt group="effects" id="rent" />}
         <ul className="fl-rent">
-          {rentNoticeLines(view.player).map((line) => <li key={line}>{line}</li>)}
+          {rentNoticeLines(view.player, view.week).map((line) => <li key={line}>{line}</li>)}
         </ul>
       </Modal>
     );

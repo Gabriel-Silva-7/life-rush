@@ -64,9 +64,15 @@ export function objectiveTarget(id: ObjectiveId): ObjectiveTarget {
   return objectiveDefs[id].attribute;
 }
 
-/** Checagem da semana 12: valor final do atributo-alvo ≥ limiar. */
+export function objectiveValue(player: PlayerState): number {
+  const { attribute } = objectiveDefs[player.objective.id];
+  return attribute === "money" ? moneyOf(player) - (player.objective.chapter?.startMoney ?? 0) : player[attribute];
+}
+
 export function objectiveMet(player: PlayerState): boolean {
-  const def = objectiveDefs[player.objective.id];
-  const value = def.attribute === "money" ? moneyOf(player) : player[def.attribute];
-  return value >= def.threshold;
+  return objectiveValue(player) >= objectiveDefs[player.objective.id].threshold;
+}
+
+export function objectivesCompleted(objective: PlayerState["objective"]): number {
+  return (objective.chapter?.completed ?? 0) + Number(objective.done);
 }

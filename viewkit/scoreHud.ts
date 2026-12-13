@@ -97,7 +97,7 @@ function rankingOf(view: Pick<GameView, "players" | "result">): readonly { reado
 }
 
 /** Tudo o que o HUD mostra sobre pontos para o jogador projetado, só com o que a projeção dele traz. */
-export function hudScoreFromView(view: Pick<GameView, "viewer" | "player" | "players" | "result">): HudScore {
+export function hudScoreFromView(view: Pick<GameView, "viewer" | "player" | "players" | "result"> & Partial<Pick<GameView, "week">>): HudScore {
   const index = view.viewer;
   const player = view.player;
   const { score, breakdown } = view.players[index];
@@ -125,7 +125,7 @@ export function hudScoreFromView(view: Pick<GameView, "viewer" | "player" | "pla
     total: score,
     standing: { rank, of: ranking.length, gap: Math.max(0, gap), text: standingText(rank, ranking.length, Math.max(0, gap)) },
     effects: activeEffects(player).map((effect) => ({ id: effect.id, text: effect.label, detail: effect.detail })),
-    rent: rentBadge(player),
+    rent: rentBadge(player, view.week),
   };
 }
 

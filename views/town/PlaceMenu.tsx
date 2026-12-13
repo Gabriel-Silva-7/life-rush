@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import balance from "../../content/balance.json";
-import { jobById, jobs, livesAt, passWeeks, prankCounter, shiftHours, sleepLevel, sleepLevels } from "../../rules";
+import { careerLevel, jobById, jobs, livesAt, passWeeks, prankCounter, shiftHours, sleepLevel, sleepLevels } from "../../rules";
 import type { Action, ActionRejection, GameEvent, GameView, Offer } from "../../rules";
 import type { ViewProps } from "../../viewkit";
 import { blockerText, describeEvent, equipmentNames, jobLabels, offerBlurb, offerNotes, restStatus, savingText } from "../../viewkit/describe";
@@ -470,6 +470,7 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
   }, [focus.ref]);
   const [dialogue, setDialogue] = useState<{ line: string; reaction: number; result?: ReturnType<typeof actionReaction> }>({ line: "", reaction: 0 });
   const portrait = player.portraitId;
+  const jobLevel = careerLevel(player);
   const localLine = useRef("");
   const previous = lastLine ?? localLine;
   function nextLine(situation: Parameters<typeof venueLine>[1]) {
@@ -477,7 +478,7 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
     previous.current = line;
     return line;
   }
-  useEffect(() => preloadStageCharacter(portrait), [portrait]);
+  useEffect(() => preloadStageCharacter(portrait, jobLevel), [portrait, jobLevel]);
   useEffect(() => {
     const line = nextLine("arrival");
     setDialogue((current) => ({ line, reaction: current.reaction }));
@@ -598,7 +599,7 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
               <p className="pm-speech" data-speaker={speaker ? "attendant" : "stage"} style={speaker ? {
                 "--speaker-x": `${speaker[0]}%`, "--speaker-y": `${speaker[1]}%`,
               } as CSSProperties : undefined} aria-live="polite">{dialogue.line}</p>
-              <StageCharacter portrait={portrait} mood={dialogue.result?.mood ?? "neutro"} gesture={dialogue.result?.gesture} reaction={dialogue.reaction}
+              <StageCharacter portrait={portrait} jobLevel={jobLevel} mood={dialogue.result?.mood ?? "neutro"} gesture={dialogue.result?.gesture} reaction={dialogue.reaction}
                 onSettled={() => setDialogue((current) => current.reaction === dialogue.reaction ? { ...current, result: undefined } : current)} />
             </figure>
           </div>

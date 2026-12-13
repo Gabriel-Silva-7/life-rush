@@ -151,8 +151,10 @@ export interface Objective {
   readonly id: ObjectiveId;
   /** Verdadeiro a partir da semana de revelação. Só o dono vê (ver `viewFor`). */
   readonly revealed: boolean;
-  /** Preenchido só na checagem da semana 12. */
+  /** Resultado do objetivo que fecha o capítulo. */
   readonly done: boolean;
+  /** Saldo de abertura e total cumprido nos capítulos anteriores da partida longa. */
+  readonly chapter?: { readonly startMoney: number; readonly completed: number };
 }
 
 export interface JobState {
@@ -408,6 +410,7 @@ export interface PlayerResult {
   readonly score: number;
   readonly breakdown: ScoreBreakdown;
   readonly objectiveDone: boolean;
+  readonly objectivesDone?: number;
   readonly rank: number;
 }
 
@@ -425,6 +428,8 @@ export interface GameState {
     readonly events: number;
     readonly jobs: number;
   };
+  /** Ausente na partida padrão. */
+  readonly weeks?: number;
   readonly rngState: number;
   readonly week: number;
   readonly phase: Phase;
@@ -441,7 +446,7 @@ export interface GameState {
   readonly players: readonly PlayerState[];
   /** Resumo da última semana encerrada (null na semana 1). */
   readonly lastSummary: WeekSummary | null;
-  /** Só existe depois da semana 12. */
+  /** Só existe após a última semana. */
   readonly result: GameResult | null;
 }
 

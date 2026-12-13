@@ -81,7 +81,7 @@ export function TownHud({ state, cost, playerName, ownTurn = false, trailing, sc
   const fridgeHere = FRIDGE_PLACES.has(state.placeId) && player.equipment.fridge;
   const hasGear = fridgeHere || player.transport.car || player.transport.ticket || player.transport.pass > 0 || player.restBonus !== null;
   const placeName = townLabelOf(state.placeId) ?? state.placeId;
-  const rent = score ? score.rent : rentBadge(player);
+  const rent = score ? score.rent : rentBadge(player, state.week);
   const me = state.players[state.viewer];
   const name = me?.name ?? playerName ?? "Você";
   const fichaId = useId();

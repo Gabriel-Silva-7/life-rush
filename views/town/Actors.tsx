@@ -79,7 +79,7 @@ export interface PawnProps {
   readonly hidden?: boolean;
   /** Andando a pé (o navegador prepara a camada do movimento). */
   readonly moving?: boolean;
-  readonly face?: { readonly id: string; readonly mood: Mood };
+  readonly face?: { readonly id: string; readonly jobLevel: number; readonly mood: Mood };
   readonly riding?: boolean;
   readonly pet?: PublicPlayer["pet"];
 }
@@ -107,7 +107,7 @@ export const Pawn = forwardRef<PawnHandle, PawnProps>(function Pawn({ index, col
       style={{ transform: `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`, zIndex: footZ(y) }}
     >
       <span className="actor-pawn-art" style={box(PAWN_SIZE, PAWN_ANCHOR)} dangerouslySetInnerHTML={{ __html: pawnHtml(color) }} />
-      {face && <span className="actor-pawn-face"><MoodPortrait id={face.id} mood={face.mood} /></span>}
+      {face && <span className="actor-pawn-face"><MoodPortrait {...face} /></span>}
       {pet && <PawnPet {...pet} />}
       {crown && <img className="actor-crown" data-badge="lider" src={artUrl("ordem", "coroa-lider")} alt="" draggable={false} style={{ left: -CROWN_SIZE / 2, top: head - CROWN_SIZE + 3, width: CROWN_SIZE, height: CROWN_SIZE }} />}
       {order !== undefined && (

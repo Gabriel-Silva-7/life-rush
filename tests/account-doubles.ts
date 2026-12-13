@@ -1,3 +1,4 @@
+import xpContent from "../content/xp.json";
 import type { AccountApi } from "../viewkit/account";
 import type { AccountStorage } from "../viewkit/account";
 import type { AccountSummary, ApiResult, ReportRequest, ReportResponse, XpPublicConfig } from "../viewkit/account/types";
@@ -14,12 +15,8 @@ export class Store implements AccountStorage {
 
 const config: XpPublicConfig = {
   provisional: true,
-  achievementXp: 25,
-  achievements: [
-    { id: "first_shift", name: "Primeiro expediente", description: "Cumpra o primeiro turno de trabalho." },
-    { id: "promoted", name: "Promovido", description: "Seja promovido no emprego." },
-    { id: "first_place", name: "No topo", description: "Termine em 1º lugar." },
-  ],
+  achievementXp: xpContent.achievementXp,
+  achievements: xpContent.achievements.map(({ id, name, description }) => ({ id, name, description })),
 };
 
 interface User { id: string; email: string; password: string; name: string; xp: number; achievements: string[] }
@@ -41,6 +38,8 @@ export class FakeServer {
   google = true;
   passwordReset = false;
   private seq = 0;
+
+  constructor(private readonly legacyXp = false) {}
 
   addUser(email: string, password: string, name = "Ana"): User {
     const user = { id: `u${++this.seq}`, email, password, name, xp: 0, achievements: [] };
@@ -79,9 +78,10 @@ export class FakeServer {
   api(): AccountApi {
     const ok = <T>(data: T): ApiResult<T> => ({ ok: true, data });
     const bad = <T>(kind: "unauthenticated" | "refused", code: string, message: string): ApiResult<T> => ({ ok: false, kind, status: kind === "refused" ? 409 : 401, code, message });
+    const achievements = config.achievements.filter(({ id }) => !this.legacyXp || id !== "long_game");
     return {
       providers: async () => this.gate() ?? ok({ google: this.google, passwordReset: this.passwordReset, emailVerification: false }),
-      config: async () => this.gate() ?? ok(config),
+      config: async () => this.gate() ?? ok({ ...config, achievements }),
       me: async (bearer) => {
         const blocked = this.gate<{ account: AccountSummary | null }>();
         if (blocked) return blocked;
@@ -124,6 +124,9 @@ export class FakeServer {
         const user = this.who(bearer);
         if (!user) return bad("unauthenticated", "nao_autenticado", "Entre na sua conta.");
         this.reports.push({ request, as: user.id });
+        if (request.achievements.some((id) => !achievements.some((entry) => entry.id === id))) {
+          return bad("refused", "unknown_achievement", "Conquista desconhecida.");
+        }
         const awards: ReportResponse["awards"][number][] = [];
         let duplicate = false;
         if (request.kind === "week") {

@@ -1,3 +1,5 @@
+import { chapterCost } from "./duration";
+import { rentOf } from "./rent";
 import balance from "../content/balance.json";
 import catalog from "../content/catalog.json";
 import petsData from "../content/pets.json";
@@ -181,22 +183,28 @@ export function findOffer(placeId: string, actionId: string, jobId?: string): Of
   );
 }
 
+/** Comida: refeição pronta (`meals`) ou cesta para a geladeira (`fridge` positivo). Única compra livre com a dívida no teto. */
+export function isFood(offer: Pick<Offer, "meals" | "fridge">): boolean {
+  return offer.meals > 0 || offer.fridge > 0;
+}
+
 /**
  * Preço da oferta: a do bilhete é a tarifa única do ônibus (sem segunda tabela); a do aluguel é o aluguel da moradia de
  * quem paga (sem jogador, o da moradia inicial); as outras vêm do catálogo, com o que a manchete da semana (`news`) soma
  * ou tira (o preço nunca fica abaixo de $0). A manchete não mexe no bilhete nem no aluguel.
  */
-export function offerPrice(offer: Offer, payer?: { readonly housing: Pick<Housing, "tier"> }, news: NewsId | null = null): number {
+export function offerPrice(offer: Offer, payer?: { readonly housing: Pick<Housing, "tier"> }, news: NewsId | null = null, week = 1): number {
   if (offer.ticket) return balance.transport.bus.fare;
-  if (offer.rent) return balance.rent.byTier[payer?.housing.tier ?? (balance.start.tier as HousingTier)];
-  return Math.max(0, offer.price + newsPriceDelta(news, offer));
+  if (offer.rent) return rentOf(payer?.housing.tier ?? (balance.start.tier as HousingTier), week);
+  const base = isFood(offer) ? chapterCost(offer.price, week) : offer.price;
+  return Math.max(0, base + newsPriceDelta(news, offer));
 }
 
 /**
  * Preço da oferta para este jogador: o cuidado do pet custa a ração do pet dele; o aluguel, o do patamar dele; o resto é
  * `offerPrice` (com a manchete da semana, `news`).
  */
-export function offerCost(actor: Pick<PlayerState, "pet" | "housing">, offer: Offer, news: NewsId | null = null): number {
+export function offerCost(actor: Pick<PlayerState, "pet" | "housing">, offer: Offer, news: NewsId | null = null, week = 1): number {
   if (offer.petCare) return petsData.pets.find((pet) => pet.id === actor.pet.id)?.food ?? 0;
-  return offerPrice(offer, actor, news);
+  return offerPrice(offer, actor, news, week);
 }

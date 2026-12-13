@@ -9,7 +9,7 @@ import { PlaceMenu } from "../views/town/PlaceMenu";
 import { TownHud } from "../views/town/TownHud";
 import TownView from "../views/town/TownView";
 import { WeekClock } from "../views/town/WeekClock";
-import { at, fresh, housing } from "./helpers";
+import { at, fresh, housing, patch } from "./helpers";
 
 afterEach(() => {
   cleanup();
@@ -20,6 +20,26 @@ function buyCat() {
   const state = at(fresh(), "shopping", { cash: 500 });
   return step(state, { type: "DoAction", placeId: "shopping", actionId: "buy_pet_gato" }).state;
 }
+
+it("o peão usa o emprego do jogador da vez e o retrato do HUD continua redondo", () => {
+  const first = patch(fresh(), { portraitId: "01", job: { jobId: "monitor", xp: 0, promoted: false } }, 0);
+  const game = patch(first, { portraitId: "03", job: { jobId: "repositor", xp: 0, promoted: false } }, 1);
+  const map = (viewer: number) => {
+    const state = viewFor(game, viewer);
+    return <>
+      <TownHud state={state} outfit="a" cost={null} />
+      <TownView state={state} destinations={destinationsFor(state)} events={[]} dispatch={vi.fn()} walk={null} outfit="a" />
+    </>;
+  };
+  const { container, rerender } = render(map(0));
+  const face = () => container.querySelector(".actor-pawn-face img")?.getAttribute("src");
+  const hud = () => container.querySelector(".hud-who .hud-portrait img")?.getAttribute("src");
+  expect(face()).toMatch(/retrato-01--neutro--social-p\.webp$/);
+  expect(hud()).toMatch(/retrato-01-p\.webp$/);
+  rerender(map(1));
+  expect(face()).toMatch(/retrato-03--neutro-p\.webp$/);
+  expect(hud()).toMatch(/retrato-03-p\.webp$/);
+});
 
 describe("pet junto do jogador", () => {
   it("o HUD e o peão mostram o pet e o peão o leva pelo mesmo caminho", () => {

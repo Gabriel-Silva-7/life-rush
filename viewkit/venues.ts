@@ -2,7 +2,7 @@
 // TS puro, testado. As ações reais vêm do catálogo das regras (offersAt); aqui só o texto e a arte.
 import balance from "../content/balance.json";
 import venues from "../content/venues.json";
-import { bankPlaceId, homelessHealthLoss, livesAt, offersAt, petBuy, petCarePlaces, rentDueThisWeek, usableEquipment } from "../rules";
+import { bankPlaceId, homelessHealthLoss, livesAt, offersAt, petBuy, petCarePlaces, rentDueThisWeek, rentOf, usableEquipment } from "../rules";
 import type { BankOp, GameView, Offer, PlayerView } from "../rules";
 import { fridgeHowTo } from "./describe";
 
@@ -194,7 +194,7 @@ export function placeNotice(state: GameView, placeId: string): string | null {
     const bed = equipment.luxuryBed
       ? "Você já tem a cama luxuosa: ela passa a valer quando você morar aqui."
       : "Compre a cama luxuosa na Loja de móveis para o sono perfeito.";
-    return `Hoje você só visita: sem bônus de luxo e sem móveis de graça. Para morar aqui, pague a taxa de mudança (única); depois o aluguel é de $${balance.rent.byTier.nice} a cada ${balance.rent.everyWeeks} semanas. ${bed}`;
+    return `Hoje você só visita: sem bônus de luxo e sem móveis de graça. Para morar aqui, pague a taxa de mudança (única); depois o aluguel é de $${rentOf("nice", state.week)} a cada ${balance.rent.everyWeeks} semanas. ${bed}`;
   }
   if (placeId === "home" && !lives) return null;
   return null;

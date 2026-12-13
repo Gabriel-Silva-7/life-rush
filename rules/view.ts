@@ -1,3 +1,4 @@
+import { defaultWeeks, weekInChapter } from "./duration";
 import balance from "../content/balance.json";
 import { moneyOf, weatherExtra } from "./core";
 import { lastChanceOf } from "./lastChance";
@@ -39,6 +40,7 @@ export type PlayerView = Omit<PlayerState, "objective" | "recentEvents">;
 
 export interface ObjectiveView {
   readonly id: ObjectiveId;
+  readonly startMoney?: number;
 }
 
 /**
@@ -93,10 +95,10 @@ export function viewFor(state: GameState, viewer: number, options: { readonly sh
   const { objective, recentEvents, ...player } = me;
   void objective;
   void recentEvents;
-  const revealed = !shared && me.objective.revealed && state.week >= balance.objectives.revealWeek;
+  const revealed = !shared && me.objective.revealed && weekInChapter(state.week) >= balance.objectives.revealWeek;
   return {
     week: state.week,
-    weeks: balance.weeks,
+    weeks: state.weeks ?? defaultWeeks,
     phase: state.phase,
     turn: state.turn,
     order: state.order,
@@ -111,7 +113,7 @@ export function viewFor(state: GameState, viewer: number, options: { readonly sh
     player,
     players: state.players.map((other, index) => ({
       index,
-      ...scoreOf(other),
+      ...scoreOf(other, state.weeks),
       name: other.name,
       portraitId: other.portraitId,
       kind: other.kind,
@@ -128,7 +130,7 @@ export function viewFor(state: GameState, viewer: number, options: { readonly sh
       pet: other.pet.id ? { id: other.pet.id, mood: other.pet.mood } : null,
       petsGone: other.pet.gone.length,
     })),
-    objective: revealed ? { id: me.objective.id } : null,
+    objective: revealed ? { id: me.objective.id, ...(me.objective.chapter ? { startMoney: me.objective.chapter.startMoney } : {}) } : null,
     roleChoice: !shared && state.phase === "playing" && state.turn === viewer && me.role.id === null && me.role.offer.length > 0 ? me.role.offer : null,
     pendingEvent: me.pendingEvent,
     prankShop: !shared && state.phase === "playing" && state.turn === viewer ? prankShop(state, viewer) : null,

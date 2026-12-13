@@ -5,14 +5,14 @@
 // que `step` faria. Serve à interface; os bots não dependem dela.
 import balance from "../content/balance.json";
 import { atDebtCap } from "./bank";
-import { findOffer, offerCost } from "./catalog";
+import { findOffer, isFood, offerCost } from "./catalog";
 import type { Offer } from "./catalog";
 import { applyChange, attributes, placeById } from "./core";
 import type { ChangeActor } from "./core";
 import { applyOption } from "./events";
 import type { EventOption } from "./events";
 import type { Actor } from "./engine";
-import { isFood, isMandatory } from "./engine";
+import { isMandatory } from "./engine";
 import { afterShift, jobById, shiftPay } from "./jobs";
 import { effectsFor, livesAt, offerHours, usableEquipment } from "./living";
 import { newsClosed } from "./news";
@@ -322,7 +322,7 @@ export function actionPreview(actor: PreviewActor, weather: WeatherId, offer: Of
   const walkHours = trip?.hours ?? 0;
   const actionHours = offerHours(arrived, offer);
   const totalHours = walkHours + actionHours;
-  const price = offerCost(arrived, offer, news);
+  const price = offerCost(arrived, offer, news, options.week);
   const fare = trip?.fare ?? 0;
   const job = offer.kind === "work" && arrived.job?.jobId === offer.job ? arrived.job : null;
   const income = (job ? shiftPay(job, offer.hours) : 0) + (offer.pay ?? 0);
@@ -408,7 +408,7 @@ export interface DecisionPreview {
 /** Mandar a pegadinha `effect` para `target` (Fechar lugar com `placeId`). */
 export function prankPreview(state: GameState, attacker: number, target: number, effect: string, placeId?: string): DecisionPreview {
   const def = prankById(effect);
-  const price = def && state.players[target] ? prankPrice(state.players, attacker, target, def.id) : 0;
+  const price = def && state.players[target] ? prankPrice(state.players, attacker, target, def.id, state.weeks) : 0;
   return { hours: prankCounter.hours, cash: price, bank: 0, debt: 0, stress: prankCounter.buyerStress, blocker: prankBlocker(state, attacker, target, effect, placeId) };
 }
 

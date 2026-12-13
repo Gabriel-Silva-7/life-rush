@@ -116,16 +116,16 @@ export function lastSaleWeek(effect: PrankId | "insurance", weeks: number = bala
 // ---------- placar ----------
 
 /** Posição de cada jogador no placar agora (0 = 1º), pela função única de ranking. */
-export function standings(players: readonly PlayerState[]): readonly number[] {
-  const ranking = rankPlayers(players).ranking;
+export function standings(players: readonly PlayerState[], weeks?: number): readonly number[] {
+  const ranking = rankPlayers(players, weeks).ranking;
   const position = players.map(() => 0);
   ranking.forEach((row, index) => (position[row.player] = index));
   return position;
 }
 
 /** O líder isolado (1º com `leader.lead` pontos ou mais sobre o 2º), ou `null`. */
-export function isolatedLeader(players: readonly PlayerState[]): number | null {
-  const ranking = rankPlayers(players).ranking;
+export function isolatedLeader(players: readonly PlayerState[], weeks?: number): number | null {
+  const ranking = rankPlayers(players, weeks).ranking;
   if (ranking.length < 2) return null;
   return ranking[0].score - ranking[1].score >= prankLimits.leader.lead ? ranking[0].player : null;
 }
@@ -143,19 +143,19 @@ export function leaderStreak(target: Pick<PlayerState, "prank">, week: number): 
 // ---------- preço e lugares ----------
 
 /** Preço final de uma pegadinha: base + escalada, em dobro contra quem está atrás, mais o papel; nunca abaixo de 0. */
-export function prankPrice(players: readonly PlayerState[], attacker: number, target: number, effect: PrankId): number {
+export function prankPrice(players: readonly PlayerState[], attacker: number, target: number, effect: PrankId, weeks?: number): number {
   const def = prankById(effect);
   if (!def) return 0;
   const sender = players[attacker];
   const base = def.price + prankLimits.escalation * sender.prank.sent.length;
-  const position = standings(players);
+  const position = standings(players, weeks);
   const behind = target !== attacker && position[target] > position[attacker];
   return Math.max(0, base * (behind ? prankLimits.behindMultiplier : 1) + pranksCostModifier(sender));
 }
 
 /** O alvo está atrás do atacante no placar (o preço dobra). */
-export function isBehind(players: readonly PlayerState[], attacker: number, target: number): boolean {
-  const position = standings(players);
+export function isBehind(players: readonly PlayerState[], attacker: number, target: number, weeks?: number): boolean {
+  const position = standings(players, weeks);
   return position[target] > position[attacker];
 }
 
@@ -194,18 +194,18 @@ export function prankBlocker(state: GameState, attacker: number, target: number,
   if (!def) return "unknown_prank";
   const victim = state.players[target];
   if (!victim || target === attacker || !Number.isInteger(target)) return "bad_target";
-  const week = prankWeekBlocker(def.id, state.week);
+  const week = prankWeekBlocker(def.id, state.week, state.weeks);
   if (week) return week;
   if (sender.prank.sent.filter((hit) => hit.week === state.week).length >= prankLimits.sentPerWeek) return "already_sent";
   if (victim.prank.received.filter((hit) => hit.week === state.week).length >= prankLimits.receivedPerWeek) return "target_hit";
   if (prankLimits.noRepeatTarget && sender.prank.sent.some((hit) => hit.week === state.week - 1 && hit.to === target)) return "same_target";
-  if (isolatedLeader(state.players) === target && leaderStreak(victim, state.week) >= prankLimits.leader.maxStreak) return "leader_immune";
+  if (isolatedLeader(state.players, state.weeks) === target && leaderStreak(victim, state.week) >= prankLimits.leader.maxStreak) return "leader_immune";
   if (def.kind === "pickpocket" && victim.cash < (def.minCash ?? 0)) return "target_broke";
   if (def.kind === "closePlace") {
     const place = placeBlocker(victim, placeId);
     if (place) return place;
   }
-  const price = prankPrice(state.players, attacker, target, def.id);
+  const price = prankPrice(state.players, attacker, target, def.id, state.weeks);
   if (price > 0 && atDebtCap(sender)) return "debt_limit";
   if (sender.cash < price) return "insufficient_money";
   if (sender.hours < prankCounter.hours) return "insufficient_hours";
@@ -216,7 +216,7 @@ export function prankBlocker(state: GameState, attacker: number, target: number,
 export function insuranceBlocker(state: GameState, player: number): PrankRejection | null {
   const buyer = state.players[player];
   if (buyer.placeId !== prankCounter.placeId) return "wrong_place";
-  if (prankWeekBlocker("insurance", state.week)) return "shop_closed";
+  if (prankWeekBlocker("insurance", state.week, state.weeks)) return "shop_closed";
   if (buyer.prank.insured) return "insured";
   if (prankInsurance.price > 0 && atDebtCap(buyer)) return "debt_limit";
   if (buyer.cash < prankInsurance.price) return "insufficient_money";
@@ -232,7 +232,7 @@ export function insuranceBlocker(state: GameState, player: number): PrankRejecti
  */
 export function buyPrank(state: GameState, attacker: number, target: number, effect: PrankId, placeId?: string): StepResult {
   const def = prankById(effect) as PrankDef;
-  const price = prankPrice(state.players, attacker, target, effect);
+  const price = prankPrice(state.players, attacker, target, effect, state.weeks);
   const sender = state.players[attacker];
   const victim = state.players[target];
   const blocked = victim.prank.insured;
@@ -244,7 +244,7 @@ export function buyPrank(state: GameState, attacker: number, target: number, eff
     placeId: def.kind === "closePlace" ? (placeId ?? null) : null,
     price,
     blocked,
-    leader: isolatedLeader(state.players) === target,
+    leader: isolatedLeader(state.players, state.weeks) === target,
   };
   const paid: PlayerState = {
     ...sender,
@@ -433,7 +433,7 @@ export interface PrankShop {
  * (Fechar lugar sem lugar escolhido mostra o motivo dos outros limites; o lugar é conferido na compra).
  */
 export function prankShop(state: GameState, viewer: number): PrankShop {
-  const leader = isolatedLeader(state.players);
+  const leader = isolatedLeader(state.players, state.weeks);
   const me = state.players[viewer];
   const targets = state.players.flatMap((player, target): PrankShopTarget[] => {
     if (target === viewer) return [];
@@ -442,13 +442,13 @@ export function prankShop(state: GameState, viewer: number): PrankShop {
       {
         target,
         name: player.name,
-        behind: isBehind(state.players, viewer, target),
+        behind: isBehind(state.players, viewer, target, state.weeks),
         leader: leader === target,
         places,
         effects: prankDefs.map((def) => {
           const place = def.kind === "closePlace" ? places[0] : undefined;
           const blocker = prankBlocker(state, viewer, target, def.id, place);
-          return { id: def.id, price: prankPrice(state.players, viewer, target, def.id), blocker: def.kind === "closePlace" && places.length === 0 && blocker === "need_place" ? "place_protected" : blocker };
+          return { id: def.id, price: prankPrice(state.players, viewer, target, def.id, state.weeks), blocker: def.kind === "closePlace" && places.length === 0 && blocker === "need_place" ? "place_protected" : blocker };
         }),
       },
     ];
@@ -539,7 +539,7 @@ export function botPrankPlan(state: GameState, player: number, key: string | nul
   if (me.prank.sent.some((hit) => hit.week === state.week)) return null;
   if (botPrankRoll(state, player, 1, 10_000) >= prankBots.chanceBps) return null;
   const atCounter: GameState = { ...state, players: state.players.map((p, i) => (i === player ? { ...p, placeId: prankCounter.placeId, hours: Math.max(p.hours, prankCounter.hours) } : p)) };
-  const order = rankPlayers(state.players).ranking.map((row) => row.player).filter((index) => index !== player).slice(0, 2);
+  const order = rankPlayers(state.players, state.weeks).ranking.map((row) => row.player).filter((index) => index !== player).slice(0, 2);
   const closing = botPrankRoll(state, player, 2, 10_000) < prankBots.closeChanceBps;
   const close = prankDefs.find((def) => def.kind === "closePlace")?.id;
   const effects = botPrankOrder(state, botPrankEffects(state, player, key));
@@ -547,11 +547,11 @@ export function botPrankPlan(state: GameState, player: number, key: string | nul
   for (const target of order) {
     if (closing && close) {
       const placeId = mostVisitedClosable(state.players[target]) ?? undefined;
-      const price = prankPrice(state.players, player, target, close);
+      const price = prankPrice(state.players, player, target, close, state.weeks);
       if (placeId && prankBlocker(atCounter, player, target, close, placeId) === null && affordable(price)) return { target, effect: close, placeId, price };
     }
     for (const effect of effects) {
-      const price = prankPrice(state.players, player, target, effect);
+      const price = prankPrice(state.players, player, target, effect, state.weeks);
       if (prankBlocker(atCounter, player, target, effect) === null && affordable(price)) return { target, effect, price };
     }
   }
@@ -565,7 +565,7 @@ export function botWantsInsurance(state: GameState, player: number): boolean {
     !me.prank.insured &&
     me.prank.received.length >= prankBots.insurance.afterHits &&
     me.cash >= Math.max(prankBots.insurance.minCash, prankInsurance.price) &&
-    prankWeekBlocker("insurance", state.week) === null
+    prankWeekBlocker("insurance", state.week, state.weeks) === null
   );
 }
 

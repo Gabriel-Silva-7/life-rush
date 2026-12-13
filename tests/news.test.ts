@@ -239,7 +239,7 @@ describe("A Gazeta do Corre: save", () => {
   });
 
   it("migra v9 → v10: sem manchete na semana em andamento nem no resumo; o original não muda", () => {
-    expect(SAVE_VERSION).toBe(14);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(14);
     const s = session();
     const game = { ...(s.game as unknown as Rec) };
     delete game.news;

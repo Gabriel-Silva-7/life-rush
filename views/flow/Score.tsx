@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
-import { possibleScore, scoreCategories } from "../../rules";
+import { defaultWeeks, possibleScoreOf, scoreCategoriesFor } from "../../rules";
 import type { GameView, PublicPlayer, RoleId, ScoreBreakdown, ScoreCategory } from "../../rules";
 import { moodHearts, petBadgeLabel } from "../../viewkit/pets";
 import { PetIcon } from "../town/PetArt";
@@ -46,13 +46,14 @@ function CategoryRow({ category, points, role = null, pet = null, petsGone = 0 }
 }
 
 /** Quadro por categoria de um jogador: todas as categorias, inclusive as que valem 0 e as que ainda virão. */
-export function CategoryBoard({ name, bot = false, score, breakdown, current = false, role = null, pet = null, petsGone = 0 }: { name: string; bot?: boolean; score: number; breakdown: ScoreBreakdown; current?: boolean; role?: RoleId | null; pet?: PublicPlayer["pet"]; petsGone?: number }) {
+export function CategoryBoard({ name, bot = false, score, breakdown, current = false, role = null, pet = null, petsGone = 0, weeks = defaultWeeks }: { name: string; weeks?: number; bot?: boolean; score: number; breakdown: ScoreBreakdown; current?: boolean; role?: RoleId | null; pet?: PublicPlayer["pet"]; petsGone?: number }) {
   const titleId = useId();
+  const scoreCategories = scoreCategoriesFor(weeks);
   return (
     <section className="sc-board" aria-labelledby={titleId} data-current={current || undefined}>
       <header className="sc-head">
         <h4 id={titleId}>{name}{bot && <BotTag />}</h4>
-        <p className="sc-total"><strong>{minus(score)}</strong> de {possibleScore} pontos</p>
+        <p className="sc-total"><strong>{minus(score)}</strong> de {possibleScoreOf(scoreCategories)} pontos</p>
       </header>
       <ul className="sc-list">
         {scoreCategories.map((category) => <CategoryRow key={category.id} category={category} points={breakdown[category.id]} role={role} pet={pet} petsGone={petsGone} />)}
@@ -69,22 +70,24 @@ export function CategoryBoards({ view }: { view: GameView }) {
       {order.map((index) => {
         const player = view.players[index];
         const mine = !view.shared && index === view.viewer;
-        return <CategoryBoard key={index} name={`${player.name}${mine ? " (você)" : ""}`} bot={player.kind === "bot"} score={player.score} breakdown={player.breakdown} current={mine} role={player.role} pet={player.pet} petsGone={player.petsGone} />;
+        return <CategoryBoard key={index} name={`${player.name}${mine ? " (você)" : ""}`} bot={player.kind === "bot"} score={player.score} breakdown={player.breakdown} current={mine} role={player.role} pet={player.pet} petsGone={player.petsGone} weeks={view.weeks} />;
       })}
     </div>
   );
 }
 
-export function FinalTieBreakNote() {
-  return <p className="fl-small">No resultado final, o desempate segue esta ordem: objetivo cumprido, mais dinheiro, mais Saúde e menor número de lugar.</p>;
+export function FinalTieBreakNote({ weeks = defaultWeeks }: { weeks?: number }) {
+  const objective = weeks > defaultWeeks ? "mais objetivos cumpridos" : "objetivo cumprido";
+  return <p className="fl-small">No resultado final, o desempate segue esta ordem: {objective}, mais dinheiro, mais Saúde e menor número de lugar.</p>;
 }
 
 /** Tela "Como se ganha": o texto de cada categoria e o teto da partida. */
-export function HowToScore() {
+export function HowToScore({ weeks = defaultWeeks }: { weeks?: number }) {
+  const scoreCategories = scoreCategoriesFor(weeks);
   return (
     <section className="sc-how" aria-labelledby="sc-how-title">
       <h4 id="sc-how-title">Como se ganha</h4>
-      <p className="fl-small">Teto da partida: {possibleScore} pontos, somando os máximos das categorias que já valem pontos, antes da penalidade de Estresse. Todo ponto é inteiro e arredondado para baixo.</p>
+      <p className="fl-small">Teto da partida: {possibleScoreOf(scoreCategories)} pontos, somando os máximos das categorias que já valem pontos, antes da penalidade de Estresse. Todo ponto é inteiro e arredondado para baixo.</p>
       <dl className="sc-how-list">
         {scoreCategories.map((category) => (
           <div key={category.id} className={`sc-how-item${category.active ? "" : " is-soon"}`} data-category={category.id}>
@@ -96,7 +99,7 @@ export function HowToScore() {
           </div>
         ))}
       </dl>
-      <FinalTieBreakNote />
+      <FinalTieBreakNote weeks={weeks} />
     </section>
   );
 }
@@ -110,7 +113,7 @@ export function ScorePanel({ view, children }: { view: GameView; children?: Reac
         {how ? "Voltar aos pontos" : "Como se ganha"}
       </button>
       {how ? (
-        <HowToScore />
+        <HowToScore weeks={view.weeks} />
       ) : (
         <>
           {children}

@@ -1,0 +1,92 @@
+[
+  {
+    "seed": 1120982980,
+    "sha256": "5123cc4f9b85dbf84d693f0b7d54d226a66b08ac60a51e84f4ca816685845e5a",
+    "winner": 0
+  },
+  {
+    "seed": 3911581779,
+    "sha256": "84e5197fa0f2cda8ff4cb0f5a4bea7ced85c13602e28260118791eab7538dad6",
+    "winner": 0
+  },
+  {
+    "seed": 1066994070,
+    "sha256": "955974d84a31ea86c9230226660b2bdaf421b3fe42d1bbd53039e0ebb7097d4d",
+    "winner": 2
+  },
+  {
+    "seed": 1621898237,
+    "sha256": "2adb71178942d0734796732a22cf6bf612967f97640e2c0edfc2b1323e64c66c",
+    "winner": 2
+  },
+  {
+    "seed": 3583599928,
+    "sha256": "27cabcc9efe8c2ef33873e29e276b92b10a523f7bdeef60999ccd5113e680e67",
+    "winner": 0
+  },
+  {
+    "seed": 369452855,
+    "sha256": "1668ae8e653e079972c767559aed24858f62cb17e85393087d7256d7e93d70a6",
+    "winner": 1
+  },
+  {
+    "seed": 2519997226,
+    "sha256": "0c881e36ca252373c6d3e743c878a911a7aa3efa5e58f0c2b5e2d495c95511c2",
+    "winner": 3
+  },
+  {
+    "seed": 1191252097,
+    "sha256": "716e3d80e10c613951d985d4488fd28ffe066a04bb8a613f4c6833456402d997",
+    "winner": 1
+  },
+  {
+    "seed": 3769184236,
+    "sha256": "d827a0b4df86f2157e6a34acb0579ccdd78b96dc9887135e84148420ccd360a3",
+    "winner": 1
+  },
+  {
+    "seed": 3156896347,
+    "sha256": "c6089f635bae7ebd2f2c89988d43200ca48434a301d02f528880235215e0b8c8",
+    "winner": 3
+  },
+  {
+    "seed": 333028350,
+    "sha256": "c11d82d7d6932ae037221ebef6e2b3c88fac888601fdfb3d780341419e60e593",
+    "winner": 0
+  },
+  {
+    "seed": 779162437,
+    "sha256": "acd9fcb484c1fbcb4cbe1ff199a54bfc44df0f10d7d3d35816423c209252c263",
+    "winner": 0
+  },
+  {
+    "seed": 2274847712,
+    "sha256": "661f055102f8f7eaf27b037bf394098bffa7c5f7da3d23b1059f857977beefce",
+    "winner": 1
+  },
+  {
+    "seed": 4244286911,
+    "sha256": "01ccaa797d7855662548f6f3e834a0c57626f99bf93c55ff48fb58903b4c5ec4",
+    "winner": 3
+  },
+  {
+    "seed": 3993690130,
+    "sha256": "d5bb8a0f788c9513d64c33368e245e6a76c2a2e9d82ad782c749452c7101f08a",
+    "winner": 3
+  },
+  {
+    "seed": 2315616329,
+    "sha256": "9118f541ed32dbbf61a5ae9b309087ceab344204b71a804708d69be49006ebb8",
+    "winner": 0
+  },
+  {
+    "seed": 4143222036,
+    "sha256": "3c578171e71539af6b26734f44e6a6e159375924446ece74e6905b65cbe173c3",
+    "winner": 1
+  },
+  {
+    "seed": 4261680483,
+    "sha256": "e411b12dfca8f77a894fe12f3e737ab72af52674df8dc567cd621fcb61fdf7f8",
+    "winner": 2
+  }
+]

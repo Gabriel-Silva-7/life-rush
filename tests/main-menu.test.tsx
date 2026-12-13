@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
+import xpContent from "../content/xp.json";
 import { act, defaultSeats, encodeSave, legalActions, setupSession, soloSeats, startSession } from "../rules";
 import { accountsFromEnv, createAccountController } from "../viewkit/account";
 import { seatsForMode } from "../viewkit/menu";
@@ -215,7 +216,7 @@ describe("conta no menu", () => {
     expect(region.textContent).toContain("Ana");
     expect(region.textContent).toContain("Nível 2");
     expect(region.textContent).toContain("130 XP");
-    expect(region.textContent).toMatch(/Conquistas 1 de 3/);
+    expect(region.textContent).toContain(`Conquistas 1 de ${xpContent.achievements.length}`);
     expect(within(region).getByRole("progressbar", { name: "XP do nível" }).getAttribute("aria-valuetext")).toBe("30 de 150 XP");
     expect(document.activeElement).toBe(within(region).getByRole("button", { name: "Minha conta" }));
 

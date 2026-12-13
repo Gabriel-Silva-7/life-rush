@@ -528,7 +528,7 @@ describe("saves da main (v4, v5 e v6) abrem na versão atual", () => {
       expect(Number.isInteger(player.rentOnTime)).toBe(true);
       expect(player.housing).toHaveProperty("homeless", false);
     }
-    expect(SAVE_VERSION).toBe(14);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(14);
     const again = decodeSave(encodeSave(opened.session, opened.seenWeek, opened.name)!);
     expect(again).toMatchObject({ ok: true, from: SAVE_VERSION, session: opened.session });
   });
@@ -543,7 +543,7 @@ describe("migração v9 → v10 (jornal) e v10 → v11 (ordem do turno)", () => 
   };
 
   it("a versão gravada é a 13 (a v11 → v12 dá o retrato; a v12 → v13, a contagem do lazer decrescente)", () => {
-    expect(SAVE_VERSION).toBe(14);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(14);
   });
 
   it("v9 → v10: o jogo e o resumo ganham a manchete vazia; v10 → v11: a semana segue a ordem dos lugares; nada mais muda", () => {

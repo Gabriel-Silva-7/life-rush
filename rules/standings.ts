@@ -1,6 +1,6 @@
 import balance from "../content/balance.json";
 import { moneyOf } from "./core";
-import { scoreCategories, scoreOf } from "./score";
+import { scoreCategories, scoreCategoriesFor, scoreOf } from "./score";
 import type { PlayerState, ScoreBreakdown } from "./types";
 
 // Placar provisório no meio da partida. É o único ponto em que a ordem da última semana e a tela "Última chance" leem
@@ -37,9 +37,9 @@ export function scoreParts(breakdown: ScoreBreakdown): readonly ScorePart[] {
  * depois a posição em `tiebreak` (uma ordem dos lugares; quem aparece antes fica à frente). Sem `tiebreak`, a ordem
  * dos lugares.
  */
-export function standingsOf(players: readonly PlayerState[], tiebreak: readonly number[] = players.map((_, index) => index)): readonly Standing[] {
+export function standingsOf(players: readonly PlayerState[], tiebreak: readonly number[] = players.map((_, index) => index), weeks?: number): readonly Standing[] {
   const rows = players.map((player, index) => {
-    const { score, breakdown } = scoreOf(player);
+    const { score, breakdown } = scoreOf(player, weeks);
     return { index, player, score, parts: scoreParts(breakdown), seat: tiebreak.indexOf(index) };
   });
   rows.sort(
@@ -86,11 +86,12 @@ const probes: Readonly<Record<string, Probe>> = {
 };
 
 /** O que cada categoria da pontuação ainda pode render ao jogador (na ordem das categorias). */
-export function scoreRoomOf(player: PlayerState): readonly ScoreRoom[] {
-  const parts = scoreParts(scoreOf(player).breakdown);
-  const partOf = (p: PlayerState, id: string) => scoreParts(scoreOf(p).breakdown).find((part) => part.id === id)?.points ?? 0;
+export function scoreRoomOf(player: PlayerState, weeks?: number): readonly ScoreRoom[] {
+  const categories = scoreCategoriesFor(weeks);
+  const parts = scoreParts(scoreOf(player, weeks).breakdown);
+  const partOf = (p: PlayerState, id: string) => scoreParts(scoreOf(p, weeks).breakdown).find((part) => part.id === id)?.points ?? 0;
   return parts.map(({ id, points }) => {
-    const category = scoreCategories.find((row) => row.id === id);
+    const category = categories.find((row) => row.id === id);
     const ceiling = category?.penalty ? 0 : Math.max(points, category?.max ?? points);
     const probe = probes[id];
     const step = probe ? { amount: probe.amount, points: partOf(probe.step(player), id) - points } : null;

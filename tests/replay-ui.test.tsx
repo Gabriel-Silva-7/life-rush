@@ -15,6 +15,7 @@ import type { FeedbackApi, FeedbackRequest } from "../views/feedback/FeedbackLay
 import { BOT_TURN_MS, BotTurns, botMoment } from "../views/replay/BotTurns";
 import { walkProgress } from "../viewkit/walk";
 import { Replay } from "../views/replay/Replay";
+import TownView from "../views/town/TownView";
 import { acceptPass, chooseFirstEvent, endWeek, passWeekEffects } from "./ui";
 import { withChosenRoles } from "./helpers";
 
@@ -190,11 +191,25 @@ describe("a vez dos bots na partida", () => {
     expect(await screen.findByRole("dialog", { name: "Resumo da semana 1" })).toBeTruthy();
   });
 
+  it("a faixa e o peão de cada bot usam o emprego dele", () => {
+    vi.useFakeTimers();
+    const turn = botTurn();
+    const bots = [
+      { turn, portraitId: "04", jobLevel: 1 },
+      { turn: { ...turn, player: 3 }, portraitId: "06", jobLevel: 2 },
+    ];
+    const { container } = render(<BotTurns bots={bots} Stage={TownView} reduced onDone={vi.fn()} />);
+    const faces = () => Array.from(container.querySelectorAll(".bot-turn-face img, .actor-pawn-face img"), (img) => img.getAttribute("src"));
+    expect(faces()).toEqual(Array(2).fill(expect.stringMatching(/retrato-04--feliz-p\.webp$/)));
+    advance(BOT_TURN_MS);
+    expect(faces()).toEqual(Array(2).fill(expect.stringMatching(/retrato-06--feliz--social-p\.webp$/)));
+  });
+
   it.each([false, true])("cada bot tem 2,5 s de tela e pode ser pulado (movimento reduzido: %s)", (reduced) => {
     vi.useFakeTimers();
     const turn = botTurn();
     const names = [grana, zen, estudo];
-    const bots = names.map((name, index) => ({ turn: { ...turn, name, player: index + 1 }, portraitId: "01" }));
+    const bots = names.map((name, index) => ({ turn: { ...turn, name, player: index + 1 }, portraitId: "01", jobLevel: 1 }));
     const done = vi.fn();
     render(<BotTurns bots={bots} Stage={FakeStage} reduced={reduced} onDone={done} />);
     const skip = screen.getByRole("button", { name: "Pular" });
@@ -214,7 +229,7 @@ describe("a vez dos bots na partida", () => {
   it.each([false, true])("pausa caminhada e troca de bot e retoma do mesmo ponto (movimento reduzido: %s)", (reduced) => {
     vi.useFakeTimers();
     const turn = botTurn();
-    const bots = [grana, zen].map((name, index) => ({ turn: { ...turn, name, player: index + 1 }, portraitId: "01" }));
+    const bots = [grana, zen].map((name, index) => ({ turn: { ...turn, name, player: index + 1 }, portraitId: "01", jobLevel: 1 }));
     const done = vi.fn();
     render(<BotTurns bots={bots} Stage={FakeStage} reduced={reduced} onDone={done} />);
     advance(400);

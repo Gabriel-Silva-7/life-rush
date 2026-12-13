@@ -371,3 +371,45 @@
   border-radius: 50%;
   background: none;
 }
+
+.hs-duration {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: 0.35rem;
+}
+
+.hs-duration label,
+.hs-playtime summary {
+  font-weight: 800;
+}
+
+.hs-duration select {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.35rem 0.55rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: 700 1rem var(--font-body);
+}
+
+.hs-playtime summary {
+  cursor: pointer;
+}
+
+.hs-playtime p,
+.hs-duration p {
+  margin: 0.3rem 0;
+}
+
+.hs-long-warning {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff2cc;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}

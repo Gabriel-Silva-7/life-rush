@@ -15,7 +15,7 @@ const TRAVEL_MS = 1450;
 const NO_EVENTS = [] as const;
 const noop = () => undefined;
 
-export type BotTurn = { readonly turn: TurnRecord; readonly portraitId: string };
+export type BotTurn = { readonly turn: TurnRecord; readonly portraitId: string; readonly jobLevel: number };
 
 export function botMoment(turn: TurnRecord) {
   const recent = [...turn.steps].reverse();
@@ -42,7 +42,7 @@ export function botMoment(turn: TurnRecord) {
 }
 
 function BotScene({ bot, placeId, Stage, walk }: { bot: BotTurn; placeId: string; Stage: ComponentType<StageProps>; walk: WalkAnim | null }) {
-  const { turn, portraitId } = bot;
+  const { turn, portraitId, jobLevel } = bot;
   const view = stageViewAt(placeId);
   return (
     <section className="proto-stage" aria-label="Mapa" inert>
@@ -54,7 +54,7 @@ function BotScene({ bot, placeId, Stage, walk }: { bot: BotTurn; placeId: string
           dispatch={noop}
           walk={walk}
           outfit="b"
-          replayPawn={{ index: turn.player, name: turn.name, portraitId }}
+          replayPawn={{ index: turn.player, name: turn.name, portraitId, jobLevel }}
         />
       </Suspense>
     </section>
@@ -119,7 +119,7 @@ export function BotTurns({ bots, Stage, reduced, onDone, onSkipAll }: {
     }}>
       <BotScene key={index} bot={bot} placeId={placeId} Stage={Stage} walk={walk} />
       <header className="bot-turn-band">
-        <div className="bot-turn-face"><MoodPortrait id={bot.portraitId} mood="feliz" /></div>
+        <div className="bot-turn-face"><MoodPortrait id={bot.portraitId} jobLevel={bot.jobLevel} mood="feliz" /></div>
         <div className="bot-turn-bubble" role="status" aria-atomic="true">
           <h2>{bot.turn.name} <small>· Bot</small></h2>
           <p>{text}</p>

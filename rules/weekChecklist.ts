@@ -40,8 +40,8 @@ export function rentPending(player: { readonly housing: ChecklistPlayer["housing
   return rentPayable(player.housing) && rentOf(player.housing.tier) > 0;
 }
 
-export function rentCheck(player: Pick<ChecklistPlayer, "housing">): WeekCheck | null {
-  return rentPending(player) ? { id: "rent", amount: rentOf(player.housing.tier) } : null;
+export function rentCheck(player: Pick<ChecklistPlayer, "housing">, week = 1): WeekCheck | null {
+  return rentPending(player) ? { id: "rent", amount: rentOf(player.housing.tier, week) } : null;
 }
 
 /** Horas da semana ainda não usadas (somem na virada). */
@@ -50,13 +50,13 @@ export function hoursCheck(player: Pick<ChecklistPlayer, "hours">): WeekCheck | 
 }
 
 /** Checagens na ordem em que aparecem no resumo. Para incluir um item novo, basta uma função a mais aqui. */
-export const weekChecks: readonly ((player: ChecklistPlayer) => WeekCheck | null)[] = [mealsCheck, leisureCheck, rentCheck, hoursCheck];
+export const weekChecks: readonly ((player: ChecklistPlayer, week?: number) => WeekCheck | null)[] = [mealsCheck, leisureCheck, rentCheck, hoursCheck];
 
 /** Tudo o que ainda está pendente na semana deste jogador (lista vazia = semana em dia). */
-export function weekChecklist(player: ChecklistPlayer): readonly WeekCheck[] {
+export function weekChecklist(player: ChecklistPlayer, week = 1): readonly WeekCheck[] {
   const list: WeekCheck[] = [];
   for (const check of weekChecks) {
-    const item = check(player);
+    const item = check(player, week);
     if (item) list.push(item);
   }
   return list;

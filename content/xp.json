@@ -59,6 +59,7 @@
   },
   "criteria": {
     "highScore": 400,
+    "longGameMinWeeks": 24,
     "balanced": {
       "categories": [
         "health",
@@ -152,14 +153,13 @@
       "name": "Cabeça fria",
       "description": "Termine sem desconto de Estresse na pontuação.",
       "when": "end"
-    }
-  ],
-  "pendingAchievements": [
+    },
     {
       "id": "long_game",
       "name": "Maratonista",
       "description": "Termine uma partida de 24 semanas ou mais.",
-      "blockedBy": "A duração da partida ainda não está no estado do jogo (feat/duracao-selecionavel); hoje toda partida tem 12 semanas."
+      "when": "end"
     }
-  ]
+  ],
+  "pendingAchievements": []
 }

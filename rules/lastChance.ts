@@ -1,10 +1,10 @@
 import { offers } from "./catalog";
 import type { Offer } from "./catalog";
-import { clampAttribute, clampCash, moneyOf } from "./core";
+import { clampAttribute, clampCash } from "./core";
 import { actionPreview } from "./preview";
 import type { ActionPreview } from "./preview";
 import { scoreOf } from "./score";
-import { objectiveDefs } from "./objectives";
+import { objectiveDefs, objectiveValue } from "./objectives";
 import { scoreRoomOf, standingsOf } from "./standings";
 import type { ScoreRoom, Standing } from "./standings";
 import { isFinalWeek } from "./turnOrder";
@@ -68,12 +68,12 @@ function afterPreview(player: PlayerState, offer: Offer, preview: ActionPreview)
  */
 export function chanceMoves(state: GameState, viewer: number, count = chanceMoveCount): readonly ChanceMove[] {
   const me = state.players[viewer];
-  const base = scoreOf(me).score;
+  const base = scoreOf(me, state.weeks).score;
   const moves: ChanceMove[] = [];
   for (const offer of offers) {
     const preview = actionPreview(me, state.weather, offer, { week: state.week, news: state.news });
     if (preview.blocker) continue;
-    const points = scoreOf(afterPreview(me, offer, preview)).score - base;
+    const points = scoreOf(afterPreview(me, offer, preview), state.weeks).score - base;
     if (points <= 0) continue;
     moves.push({ placeId: offer.placeId, actionId: offer.actionId, ...(offer.kind === "apply" && offer.job ? { jobId: offer.job } : {}), points, hours: preview.totalHours });
   }
@@ -85,15 +85,15 @@ export function chanceMoves(state: GameState, viewer: number, count = chanceMove
  * falso o objetivo de quem vê fica de fora (tela dividida, objetivo ainda não revelado).
  */
 export function lastChanceOf(state: GameState, viewer: number, showObjective: boolean): LastChance | null {
-  if (state.phase !== "playing" || !isFinalWeek(state.week)) return null;
+  if (state.phase !== "playing" || !isFinalWeek(state.week, state.weeks)) return null;
   const me = state.players[viewer];
   const def = objectiveDefs[me.objective.id];
-  const current = def.attribute === "money" ? moneyOf(me) : me[def.attribute];
+  const current = objectiveValue(me);
   return {
     week: state.week,
     order: state.order,
-    standings: standingsOf(state.players, state.order),
-    room: scoreRoomOf(me).filter((row) => showObjective || row.id !== "missions"),
+    standings: standingsOf(state.players, state.order, state.weeks),
+    room: scoreRoomOf(me, state.weeks).filter((row) => showObjective || row.id !== "missions"),
     objective: showObjective ? { id: me.objective.id, current, threshold: def.threshold, met: current >= def.threshold } : null,
     moves: chanceMoves(state, viewer),
   };

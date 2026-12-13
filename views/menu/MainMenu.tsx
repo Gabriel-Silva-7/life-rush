@@ -51,7 +51,7 @@ export function MainMenu({ resume, online, account, onSolo, onFriends, onResume,
           <h1 id="mm-title" className="mm-logo">
             <span className="mm-logo-word">Life</span> <span className="mm-logo-word is-rush">Rush</span>
           </h1>
-          <p className="mm-tagline">12 semanas, uma cidade e o relógio correndo.</p>
+          <p className="mm-tagline">Uma cidade e o relógio correndo.</p>
         </header>
         <nav className="mm-nav" aria-label="Menu do jogo">
           <ul className="mm-list">
@@ -104,7 +104,7 @@ export function MainMenu({ resume, online, account, onSolo, onFriends, onResume,
           footer={<button type="button" className="pm-back" onClick={() => setHow(false)}>Fechar</button>}
         >
           <p className="fl-small">
-            A partida tem {balance.weeks} semanas. Em cada uma o tempo é curto para andar pela cidade, trabalhar, estudar, comer e descansar, e não cabe tudo: escolha. A barra da semana enche conforme o tempo passa; quando algo não couber mais, você vai saber ao tentar. No fim, ganha quem somar mais pontos.
+            A partida padrão tem {balance.weeks} semanas. Você pode escolher a duração antes de começar. Em cada uma o tempo é curto para andar pela cidade, trabalhar, estudar, comer e descansar, e não cabe tudo: escolha. A barra da semana enche conforme o tempo passa; quando algo não couber mais, você vai saber ao tentar. No fim, ganha quem somar mais pontos.
           </p>
           <HowToScore />
         </Modal>

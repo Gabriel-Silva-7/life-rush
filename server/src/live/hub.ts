@@ -45,12 +45,16 @@ interface Entry {
   /** HMAC do token do lugar → `Member.id`. O token em si só existe no cookie do navegador. */
   readonly seats: Map<string, string>;
   readonly conns: Map<string, Conn>;
+  /** Chave de IP de cada humano ao criar ou entrar (só em memória). */
+  readonly ips: Map<string, string>;
+  /** Chave de IP → até quando não entra de novo (tirado do saguão pelo anfitrião). */
+  readonly banned: Map<string, number>;
   timer: NodeJS.Timeout | null;
   delivery?: Promise<void>;
 }
 
 export type CreateRefusal = "full" | "too_many_rooms" | "empty_name" | "name_too_long";
-export type JoinRefusal = "no_room" | "wrong_phase" | "room_full" | "duplicate_name" | "empty_name" | "name_too_long";
+export type JoinRefusal = "no_room" | "wrong_phase" | "room_full" | "duplicate_name" | "empty_name" | "name_too_long" | "kicked";
 const joinRefusals: readonly string[] = ["no_room", "wrong_phase", "room_full", "duplicate_name", "empty_name", "name_too_long"] satisfies JoinRefusal[];
 
 export class LiveHub {
@@ -81,7 +85,7 @@ export class LiveHub {
     if (!this.store) return;
     try {
       for (const { room, seats } of await this.store.load(this.now())) {
-        const entry: Entry = { room, seats, creatorIp: null, conns: new Map(), timer: null };
+        const entry: Entry = { room, seats, creatorIp: null, conns: new Map(), ips: new Map(), banned: new Map(), timer: null };
         if (room.phase === "closed") {
           this.incompatible.set(room.code, entry);
           continue;
@@ -157,7 +161,15 @@ export class LiveHub {
     this.hooks.observe?.(code, input, result);
     if (!result.room) return { ok: false, refusal: result.refusal === "name_too_long" ? "name_too_long" : "empty_name" };
     const token = newToken();
-    const entry: Entry = { room: result.room, creatorIp: ip, seats: new Map([[this.seatHash(code, token), member]]), conns: new Map(), timer: null };
+    const entry: Entry = {
+      room: result.room,
+      creatorIp: ip,
+      seats: new Map([[this.seatHash(code, token), member]]),
+      conns: new Map(),
+      ips: new Map([[member, ip]]),
+      banned: new Map(),
+      timer: null,
+    };
     this.rooms.set(code, entry);
     this.schedule(code, entry);
     await this.store?.save(entry.room, entry.seats, now, input);
@@ -165,9 +177,12 @@ export class LiveHub {
     return { ok: true, room: result.room, token };
   }
 
-  async join(code: string, name: string): Promise<{ ok: true; room: Room; token: string } | { ok: false; refusal: JoinRefusal }> {
+  async join(code: string, name: string, ip: string): Promise<{ ok: true; room: Room; token: string } | { ok: false; refusal: JoinRefusal }> {
     const entry = this.rooms.get(code);
     if (!entry || this.closing) return { ok: false, refusal: "no_room" };
+    const until = entry.banned.get(ip);
+    if (until !== undefined && this.now() < until) return { ok: false, refusal: "kicked" };
+    entry.banned.delete(ip);
     const member = randomUUID();
     const token = newToken();
     const result = this.apply(code, entry, { type: "join", member, name }, this.seatHash(code, token));
@@ -175,6 +190,7 @@ export class LiveHub {
       const refusal = result.refusal && joinRefusals.includes(result.refusal) ? (result.refusal as JoinRefusal) : "empty_name";
       return { ok: false, refusal };
     }
+    entry.ips.set(member, ip);
     await entry.delivery;
     return { ok: true, room: result.room, token };
   }
@@ -269,11 +285,15 @@ export class LiveHub {
     }
     const recipients = new Map(entry.conns);
     const removed: Conn[] = [];
+    // Tirado do saguão por outro humano (o anfitrião): quem sai por conta própria ou fica de fora de "Jogar de novo" não conta.
+    const kickedBy = input.type === "message" && before.phase === "lobby" ? input.member : null;
     // Quem não está mais na sala (tirado ou saiu do saguão) perde o lugar e a conexão.
     for (const [hash, member] of entry.seats) {
       if (entry.room.members.some((candidate) => candidate.id === member)) continue;
       entry.seats.delete(hash);
       const conn = entry.conns.get(member);
+      if (kickedBy !== null && member !== kickedBy) this.ban(entry, [entry.ips.get(member), conn?.ip], now);
+      entry.ips.delete(member);
       if (conn) {
         entry.conns.delete(member);
         removed.push(conn);
@@ -297,6 +317,12 @@ export class LiveHub {
       deliver();
     }
     return result;
+  }
+
+  /** Os IPs de quem foi tirado do saguão não entram de novo nesta sala por `kickBanMinutes`. */
+  private ban(entry: Entry, ips: readonly (string | undefined)[], now: number): void {
+    const until = now + this.config.kickBanMinutes * 60_000;
+    for (const ip of ips) if (ip !== undefined) entry.banned.set(ip, until);
   }
 
   /** Cada mensagem vai SÓ para a conexão do humano a quem o núcleo a endereçou. */

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
+import { careerLevel } from "../../rules";
 import type { TravelMode } from "../../rules";
 import type { StageProps } from "../../viewkit";
 import {
@@ -127,6 +128,7 @@ export default function TownView({ state, events, destinations: places, dispatch
     }),
   );
   const ownPortrait = replayPawn?.portraitId ?? state.players.find((p) => p.index === state.viewer)?.portraitId;
+  const jobLevel = replayPawn?.jobLevel ?? careerLevel(state.player);
   const mood = replayPawn ? "feliz" : walk ? "neutro" : state.player.hours <= 0 ? "cansado" : state.player.housing.evictionCard ? "preocupado" : "neutro";
   const selfSpot = pawns.find((p) => p.self) ?? { ...doorPoint(state.placeId), index: state.viewer };
 
@@ -365,7 +367,7 @@ export default function TownView({ state, events, destinations: places, dispatch
                     state={pawnState(p.kind, seat)}
                     crown={leader === p.index}
                     order={orders.get(p.index)}
-                    face={p.self && ownPortrait ? { id: ownPortrait, mood } : undefined}
+                    face={p.self && ownPortrait ? { id: ownPortrait, jobLevel, mood } : undefined}
                     pet={p.pet}
                     riding={p.self && (vehicle !== null || lifting)}
                     hidden={p.self && !ownPortrait && (vehicle !== null || lifting)}

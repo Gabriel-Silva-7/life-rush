@@ -1,6 +1,6 @@
 import balance from "../../content/balance.json";
 import xp from "../../content/xp.json";
-import { scoreCategories } from "../../rules";
+import { scoreCategories, scoreCategoriesFor } from "../../rules";
 import type { GameState, PlayerResult, PlayerState, ScoreCategoryId, WeekSummary } from "../../rules";
 import type { ReportBody } from "./types";
 
@@ -54,6 +54,8 @@ export function gameAchievements(player: PlayerState): string[] {
   return found;
 }
 
+const anyObjectiveDone = (row: PlayerResult) => (row.objectivesDone ?? Number(row.objectiveDone)) > 0;
+
 const maxOf = new Map(scoreCategories.map((category) => [category.id, category]));
 
 /** Pontos da categoria em relação ao teto que vale hoje (0 se a categoria não existe ainda). */
@@ -66,17 +68,18 @@ const shareOf = (row: PlayerResult, id: ScoreCategoryId): number => {
  * Conquistas do fim da partida, lidas do resultado por categorias (`row`, a linha do jogador no ranking final) e do
  * estado final. `track` diz se todas as viradas foram vistas. Critérios em content/xp.json (`criteria`).
  */
-export function endAchievements(player: PlayerState, row: PlayerResult, track: SeatTrack): string[] {
+export function endAchievements(player: PlayerState, row: PlayerResult, track: SeatTrack, weeks?: number): string[] {
   const found: string[] = [];
-  const { highScore, balanced } = xp.criteria;
-  if (row.objectiveDone) found.push("secret_goal");
+  const { highScore, balanced, longGameMinWeeks } = xp.criteria;
+  if (anyObjectiveDone(row)) found.push("secret_goal");
   if (row.rank === 1) found.push("first_place");
   if (track.contiguous && !track.burnout && player.hospitalCount === 0) found.push("clean_run");
   if (track.contiguous && !track.moneyNegative) found.push("never_broke");
   if ((balanced.categories as ScoreCategoryId[]).every((id) => shareOf(row, id) >= balanced.minShare)) found.push("well_rounded");
   if (row.score >= highScore) found.push("high_score");
-  if (scoreCategories.some((category) => category.active && !category.penalty && category.max > 0 && row.breakdown[category.id] >= category.max)) found.push("maxed_category");
+  if (scoreCategoriesFor(weeks).some((category) => category.active && !category.penalty && category.max > 0 && row.breakdown[category.id] >= category.max)) found.push("maxed_category");
   if (row.breakdown.stress === 0) found.push("calm_finish");
+  if (weeks !== undefined && weeks >= longGameMinWeeks) found.push("long_game");
   return found;
 }
 
@@ -97,7 +100,7 @@ export function weekReport(summary: WeekSummary, seat: number): Extract<ReportBo
 
 /**
  * Lê o estado do jogo e devolve o registro novo do lugar e os relatórios novos a enviar (em ordem: semana, conquistas
- * da partida, fim). Idempotente: ver o mesmo estado de novo não gera nada.
+ * da partida, fim, conquista isolada). Idempotente: ver o mesmo estado de novo não gera nada.
  */
 export function evaluateSeat(game: GameState, seat: number, track: SeatTrack): { track: SeatTrack; reports: ReportBody[] } {
   const player = game.players[seat];
@@ -130,9 +133,11 @@ export function evaluateSeat(game: GameState, seat: number, track: SeatTrack): {
   if (game.phase === "ended" && game.result && !next.ended) {
     const row = game.result.ranking.find((entry) => entry.player === seat);
     if (row) {
-      const atEnd = endAchievements(player, row, next).filter((id) => !next.claimed.includes(id));
+      const atEnd = endAchievements(player, row, next, game.weeks).filter((id) => !next.claimed.includes(id));
       const score = Math.min(xp.limits.maxScore, Math.max(0, row.score));
-      reports.push({ kind: "end", place: row.rank, objectiveDone: row.objectiveDone, score, achievements: atEnd });
+      reports.push({ kind: "end", place: row.rank, objectiveDone: anyObjectiveDone(row), score, achievements: atEnd.filter((id) => id !== "long_game") });
+      // Uma API que ainda desconhece Maratonista recusa o relatório inteiro que contém a conquista.
+      if (atEnd.includes("long_game")) reports.push({ kind: "achievements", achievements: ["long_game"] });
       next = { ...next, ended: true, claimed: [...next.claimed, ...atEnd] };
     }
   }

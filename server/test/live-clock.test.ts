@@ -33,7 +33,7 @@ it("reagenda o prazo da vez no ready, inicia sem ready e limpa os timers ao fech
   const created = await hub.create("Ana", "ana");
   if (!created.ok) throw new Error(created.refusal);
   const { room: { code }, token } = created;
-  const guest = await hub.join(code, "Bia");
+  const guest = await hub.join(code, "Bia", "bia");
   if (!guest.ok) throw new Error(guest.refusal);
   const sockets = [new Socket(), new Socket()];
   [token, guest.token].forEach((seatToken, index) => {

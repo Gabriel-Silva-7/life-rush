@@ -1,3 +1,5 @@
+import { chapterOf, defaultWeeks } from "./duration";
+import { objectivesCompleted } from "./objectives";
 import scoring from "../content/scoring.json";
 import { moneyOf } from "./core";
 import { jobById } from "./jobs";
@@ -10,6 +12,25 @@ import type { EquipmentId, GameResult, HousingTier, PlayerResult, PlayerState, S
 // para baixo; cada categoria para no próprio teto.
 
 const defs = scoring.categories;
+
+function scoreCategoryMax(id: ScoreCategoryId, weeks = defaultWeeks): number {
+  if (id === "money" || id === "missions") return maxOf[id] * chapterOf(weeks);
+  return maxOf[id];
+}
+
+export const scoreMoneyCap = (weeks = defaultWeeks): number => scoreCategoryMax("money", weeks) / defs.money.points * defs.money.per;
+
+export function scoreCategoriesFor(weeks = defaultWeeks): readonly ScoreCategory[] {
+  if (weeks === defaultWeeks) return scoreCategories;
+  return scoreCategories.map((category) => {
+    const max = scoreCategoryMax(category.id, weeks);
+    if (category.id === "money") {
+      return { ...category, max, how: `1 ponto a cada $${defs.money.per} que você tem (em mão + no banco − dívida), até ${max} pontos ($${scoreMoneyCap(weeks).toLocaleString("pt-BR")}).` };
+    }
+    if (category.id === "missions") return { ...category, max, how: `${defs.missions.objective} pontos por objetivo secreto cumprido, um por capítulo.` };
+    return category;
+  });
+}
 
 /** Uma categoria como o placar e a tela "Como se ganha" a mostram. */
 export interface ScoreCategory {
@@ -86,18 +107,18 @@ function homePoints(player: PlayerState): number {
 }
 
 /** Pontos de cada categoria. A penalidade de Estresse vem negativa (ou zero); o total é a soma de tudo. */
-export function breakdownOf(player: PlayerState): ScoreBreakdown {
+export function breakdownOf(player: PlayerState, weeks = defaultWeeks): ScoreBreakdown {
   const { money, health, education, happiness, career, punctuality, missions, role, pet, stress } = defs;
   const promoted = player.job?.promoted === true && careerLevel(player) > 0;
   return {
-    money: steps(moneyOf(player), money.per, money.points, maxOf.money),
+    money: steps(moneyOf(player), money.per, money.points, scoreCategoryMax("money", weeks)),
     health: steps(player.health, health.per, health.points, maxOf.health),
     education: steps(player.education, education.per, education.points, maxOf.education),
     happiness: steps(player.happiness, happiness.per, happiness.points, maxOf.happiness),
     career: cap(careerLevel(player) * career.perLevel + (promoted ? career.promotion : 0), maxOf.career),
     home: cap(homePoints(player), maxOf.home),
     punctuality: punctuality.active ? cap(rentOnTimeCount(player) * punctuality.perRent, maxOf.punctuality) : 0,
-    missions: cap(player.objective.done ? missions.objective : 0, maxOf.missions),
+    missions: cap(objectivesCompleted(player.objective) * missions.objective, scoreCategoryMax("missions", weeks)),
     role: role.active ? cap(rolePoints(player), maxOf.role) : 0,
     pet: pet.active ? cap(petPoints(player), maxOf.pet) : 0,
     stress: -steps(player.stress - stress.threshold, stress.per, stress.points, maxOf.stress) || 0,
@@ -109,24 +130,24 @@ export function totalOf(breakdown: ScoreBreakdown): number {
 }
 
 /** Pontuação do jogador agora: total e detalhamento por categoria. */
-export function scoreOf(player: PlayerState): { readonly score: number; readonly breakdown: ScoreBreakdown } {
-  const breakdown = breakdownOf(player);
+export function scoreOf(player: PlayerState, weeks = defaultWeeks): { readonly score: number; readonly breakdown: ScoreBreakdown } {
+  const breakdown = breakdownOf(player, weeks);
   return { score: totalOf(breakdown), breakdown };
 }
 
 /**
- * Ranking com desempate: maior pontuação; depois quem cumpriu o objetivo; depois mais dinheiro; depois mais saúde;
- * por fim o menor índice de turno (o humano vem antes dos bots).
+ * Ranking com desempate: maior pontuação, mais objetivos cumpridos, mais dinheiro, mais saúde e
+ * menor índice de turno.
  */
-export function rankPlayers(players: readonly PlayerState[]): GameResult {
+export function rankPlayers(players: readonly PlayerState[], weeks = defaultWeeks): GameResult {
   const rows = players.map((player, index) => {
-    const { score, breakdown } = scoreOf(player);
+    const { score, breakdown } = scoreOf(player, weeks);
     return { index, player, score, breakdown };
   });
   rows.sort(
     (a, b) =>
       b.score - a.score ||
-      Number(b.player.objective.done) - Number(a.player.objective.done) ||
+      objectivesCompleted(b.player.objective) - objectivesCompleted(a.player.objective) ||
       moneyOf(b.player) - moneyOf(a.player) ||
       b.player.health - a.player.health ||
       a.index - b.index,
@@ -138,6 +159,7 @@ export function rankPlayers(players: readonly PlayerState[]): GameResult {
     score: row.score,
     breakdown: row.breakdown,
     objectiveDone: row.player.objective.done,
+    ...(weeks === defaultWeeks ? {} : { objectivesDone: objectivesCompleted(row.player.objective) }),
     rank: position + 1,
   }));
   return { ranking, winner: ranking[0].player };

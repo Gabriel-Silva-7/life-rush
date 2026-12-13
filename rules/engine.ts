@@ -1,7 +1,8 @@
+import { defaultWeeks, isDuration } from "./duration";
 import balance from "../content/balance.json";
 import map from "../content/map.json";
 import catalog from "../content/catalog.json";
-import { findOffer, offerCost, offers } from "./catalog";
+import { findOffer, isFood, offerCost, offers, sleepLevels } from "./catalog";
 import type { Offer } from "./catalog";
 import { applyBank, atDebtCap, bankBlocker, bankMax, bankOps } from "./bank";
 import { applyChange, placeById, places, withPlayer } from "./core";
@@ -14,7 +15,6 @@ import { assignObjectives } from "./objectives";
 import { adoptPet, careForPet, emptyPet, petAfterFootTrip, petCarePlaces, petShopOpen } from "./pets";
 import { assignRoles, roleBlocker, trackAction, trackEvent } from "./roles";
 import { buyInsurance, buyPrank, emptyPrank, fineBlocker, insuranceBlocker, legalPrankActions, prankAfterWalk, prankBlocker, resolveFine } from "./sabotage";
-import { sleepLevels } from "./catalog";
 import { closedPlaceFor, passWeeks, prankAfterTrip, spendCharge, travelModes, travelQuote } from "./travel";
 import { forgiveArrears, newHousing, payArrears, rentPayable } from "./rent";
 import { nextInOrder, rotationOrder } from "./turnOrder";
@@ -61,7 +61,8 @@ export interface Seat {
  * a abertura da semana 1 gastam as mesmas amostras de sempre, então a mesma semente dá o mesmo clima, eventos e
  * objetivos em qualquer configuração.
  */
-export function newGame(seed: number, seats: readonly Seat[] = balance.solo.players as readonly Seat[]): GameState {
+export function newGame(seed: number, seats: readonly Seat[] = balance.solo.players as readonly Seat[], weeks = defaultWeeks): GameState {
+  if (!isDuration(weeks)) throw new Error("Duração de partida inválida.");
   const roster = seats;
   const assigned = assignObjectives(seed >>> 0, roster.length);
   // Os papéis vêm de um fluxo próprio da semente: não gastam amostra do RNG principal.
@@ -115,6 +116,7 @@ export function newGame(seed: number, seats: readonly Seat[] = balance.solo.play
     prank: emptyPrank(),
   }));
   const initial: GameState = {
+    ...(weeks === defaultWeeks ? {} : { weeks }),
     contentVersion: {
       balance: balance.version,
       map: map.version,
@@ -417,7 +419,7 @@ export function offerBlocker(actor: Actor, offer: Offer, week?: number, news: Ne
     if (actor.pet.id === null) return "no_pet";
     if (actor.pet.cared) return "pet_cared";
   }
-  const price = offerCost(actor, offer, news);
+  const price = offerCost(actor, offer, news, week);
   if (offer.resident && !livesAt(offer.placeId, housing)) return "not_resident";
   if (offer.rent && !rentPayable(housing)) return housing.rentPaid ? "rent_paid" : "rent_not_due";
   if (offer.perWeek !== undefined && actor.gigsThisWeek >= offer.perWeek) return "weekly_limit";
@@ -441,11 +443,6 @@ export function offerBlocker(actor: Actor, offer: Offer, week?: number, news: Ne
  */
 export function isMandatory(offer: Pick<Offer, "meals" | "fridge" | "sleeps" | "rent" | "freeRest">): boolean {
   return isFood(offer) || Boolean(offer.sleeps) || Boolean(offer.rent) || Boolean(offer.freeRest);
-}
-
-/** Comida: refeição pronta (`meals`) ou cesta para a geladeira (`fridge` positivo). Única compra livre com a dívida no teto. */
-export function isFood(offer: Pick<Offer, "meals" | "fridge">): boolean {
-  return offer.meals > 0 || offer.fridge > 0;
 }
 
 /** `DoAction` legais do jogador ativo agora (sem viagens nem encerrar o turno). */
@@ -535,7 +532,7 @@ function doAction(state: GameState, placeId: string, actionId: string, jobId: st
 
   const applied = applyChange(actor, {
     hours,
-    money: income + (offer.pay ?? 0) - offerCost(actor, offer, state.news),
+    money: income + (offer.pay ?? 0) - offerCost(actor, offer, state.news, state.week),
     effects: effectsFor(actor, offer, state.news),
     fridge: offer.fridge,
     meals: offer.meals,

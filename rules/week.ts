@@ -1,10 +1,11 @@
+import { defaultWeeks, weekInChapter } from "./duration";
 import balance from "../content/balance.json";
 import { accrueInterest, charge } from "./bank";
 import { clampAttribute, clampClothes, statsOf } from "./core";
 import { drawEvent, nextEventHistory } from "./events";
 import { drawNews } from "./news";
 import { homelessHealthLoss, openRentNotice, rentFine, rentOf, rentPayable, settleRent, stepEviction } from "./rent";
-import { objectiveMet } from "./objectives";
+import { assignObjectives, objectiveMet, objectivesCompleted } from "./objectives";
 import { petNewWeek, petWeekEnd } from "./pets";
 import { trackWeek } from "./roles";
 import { openPrankWeek } from "./sabotage";
@@ -48,7 +49,7 @@ function drawWeather(rngState: number): { readonly weather: WeatherId; readonly 
 /**
  * Abertura da semana. Ordem do RNG (contrato): clima, depois o evento pessoal de cada jogador na ordem dos lugares
  * (uma amostra cada; a ordem do turno da semana não muda o sorteio) e, por fim, a manchete do jornal (uma amostra; nunca
- * do mesmo tipo da semana anterior, que é a `state.news` que chega aqui). O ε dos bots vem depois, durante a execução.
+ * do mesmo tipo da semana anterior). Os objetivos dos próximos capítulos são sorteados depois da manchete.
  * Repõe horas, zera a sequência de repetição, fotografa os números do começo da semana, abre a carta do aluguel na
  * semana do vencimento e revela os objetivos a partir da semana configurada. A ordem do turno da semana
  * (`turnOrderFor`) sai dos jogadores como chegam aqui: na última semana, o placar depois da virada anterior.
@@ -76,13 +77,24 @@ export function beginWeek(state: GameState, week: number): StepResult {
       pendingEvent: draw.id,
       recentEvents: nextEventHistory(player.recentEvents, draw.id),
       weekStart: statsOf(player),
-      objective: { ...player.objective, revealed: player.objective.revealed || week >= balance.objectives.revealWeek },
+      objective: { ...player.objective, revealed: player.objective.revealed || weekInChapter(week) >= balance.objectives.revealWeek },
     }, week);
   });
   const news = drawNews(rngState, state.news);
-  const order = turnOrderFor(week, state.players);
+  const newChapter = (state.weeks ?? defaultWeeks) > defaultWeeks && weekInChapter(week) === 1;
+  const objectives = newChapter && week > 1 ? assignObjectives(news.rngState, players.length) : null;
+  const order = turnOrderFor(week, state.players, state.weeks);
+  const roster = newChapter ? players.map((player, index) => ({
+    ...player,
+    objective: {
+      id: objectives?.ids[index] ?? player.objective.id,
+      done: false,
+      revealed: false,
+      chapter: { startMoney: player.weekStart.money, completed: objectivesCompleted(player.objective) },
+    },
+  })) : players;
   return {
-    state: { ...state, week, turn: order[0], order, weather: climate.weather, news: news.id, rngState: news.rngState, players },
+    state: { ...state, week, turn: order[0], order, weather: climate.weather, news: news.id, rngState: objectives?.rngState ?? news.rngState, players: roster },
     events: [{ type: "WeekStarted", week, weather: climate.weather, news: news.id }],
   };
 }
@@ -119,10 +131,11 @@ export interface WeekEndPreview {
  */
 export function previewWeekEnd(
   player: Pick<PlayerState, "mealsThisWeek" | "leisureThisWeek" | "health" | "stress" | "happiness"> & Partial<Pick<PlayerState, "housing" | "cash" | "bank">>,
+  week = 1,
 ): WeekEndPreview {
   const mealsMissing = Math.max(0, end.mealsRequired - player.mealsThisWeek);
   const leisureMissing = player.leisureThisWeek === 0;
-  const rentDue = player.housing && rentPayable(player.housing) ? rentOf(player.housing.tier) : 0;
+  const rentDue = player.housing && rentPayable(player.housing) ? rentOf(player.housing.tier, week) : 0;
   const rentShort = Math.max(0, rentDue - (player.bank ?? 0) - (player.cash ?? 0));
   return {
     mealsRequired: end.mealsRequired,
@@ -147,12 +160,12 @@ export function previewWeekEnd(
  * com multa (`settleRent`) e o aluguel já pago em casa não é cobrado de novo.
  * Todos os números vêm de `content/balance.json` (`weekEnd`, `rent`, `hours`, `bank`).
  */
-export function maintain(input: PlayerState): { readonly player: PlayerState; readonly report: MaintenanceReport } {
+export function maintain(input: PlayerState, week = 1): { readonly player: PlayerState; readonly report: MaintenanceReport } {
   // As flags da semana que acaba de terminar já cumpriram o papel (as horas desta semana); cada gatilho abaixo as rearma.
   let p: PlayerState = { ...input, burnoutNext: false, hospitalNext: false };
 
   // 1. Fome e 2. Lazer: as cobranças vêm da mesma conta que a prévia mostra ao jogador antes de encerrar a semana.
-  const due = previewWeekEnd(p);
+  const due = previewWeekEnd(p, week);
   const mealsMissing = due.mealsMissing;
   const hungerHealth = due.hungerHealth;
   const hungerStress = due.hungerStress;
@@ -225,7 +238,7 @@ export function maintain(input: PlayerState): { readonly player: PlayerState; re
   p = evictionStep.player;
 
   // 5. Aluguel: a cada 4 semanas (fim das semanas 4, 8 e 12), pelo patamar de moradia.
-  const settled = settleRent(p);
+  const settled = settleRent(p, week);
   p = settled.player;
   const rent = settled.rent;
 
@@ -297,11 +310,11 @@ function chargeFields(player: PlayerState): Pick<PlayerState, "cash" | "bank" | 
 /**
  * Fecha a semana depois que o último jogador da ordem encerrou o turno: fim de semana de todos (na ordem dos lugares),
  * depois o pet de cada um (humor, pontos, perk ou ida para a vizinha) e a semana tranquila dos papéis; resumo
- * e, se era a semana 12, checagem dos objetivos e resultado; senão abre a semana seguinte.
+ * checagem dos objetivos no fim de cada capítulo e resultado na última semana.
  */
 export function closeWeek(state: GameState): StepResult {
   const processed = state.players.map((player) => {
-    const done = maintain(player);
+    const done = maintain(player, state.week);
     const pet = petWeekEnd(done.player);
     return { report: done.report, pet: pet.report, player: { ...pet.player, role: trackWeek(pet.player.role, pet.player) } };
   });
@@ -319,17 +332,22 @@ export function closeWeek(state: GameState): StepResult {
   const events: GameEvent[] = [{ type: "WeekEnded", summary }];
   const closed: GameState = { ...state, players: processed.map(({ player }) => player), lastSummary: summary };
 
-  if (state.week >= balance.weeks) {
-    const players = closed.players.map((player) => ({
+  const weeks = state.weeks ?? defaultWeeks;
+  const final = state.week >= weeks;
+  const players = final || weekInChapter(state.week) === defaultWeeks
+    ? closed.players.map((player) => ({
       ...player,
-      hours: 0,
+      ...(final ? { hours: 0 } : {}),
       objective: { ...player.objective, revealed: true, done: objectiveMet(player) },
-    }));
-    const result = rankPlayers(players);
+    }))
+    : closed.players;
+
+  if (final) {
+    const result = rankPlayers(players, weeks);
     events.push({ type: "GameEnded", result });
     return { state: { ...closed, news: null, players, phase: "ended", result }, events };
   }
 
-  const opened = beginWeek(closed, state.week + 1);
+  const opened = beginWeek({ ...closed, players }, state.week + 1);
   return { state: opened.state, events: [...events, ...opened.events] };
 }

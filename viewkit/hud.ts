@@ -89,7 +89,7 @@ export interface RentBadge {
  * O selo do aluguel: na semana do vencimento, “vence” até ser pago em casa (aí “pago”); nas outras semanas, como terminou o
  * último vencimento. Antes do primeiro vencimento não há selo.
  */
-export function rentBadge(player: Pick<PlayerView, "housing">): RentBadge | null {
+export function rentBadge(player: Pick<PlayerView, "housing">, week = 1): RentBadge | null {
   const { homeless, evictionNotice, rentArrears } = player.housing;
   if (homeless) {
     return { status: "homeless", label: "SEM-TETO", detail: `Sem-teto: quite o aluguel atrasado ($${rentArrears}) pagando dívida no Banco para voltar ao Quarto. Até lá, sem descanso em casa e Saúde −${homelessHealthLoss} por semana.` };
@@ -98,7 +98,7 @@ export function rentBadge(player: Pick<PlayerView, "housing">): RentBadge | null
     return { status: "notice", label: "DESPEJO", detail: `Aviso de despejo: quite o aluguel atrasado ($${rentArrears}) no Banco ou renegocie a dívida até o fim desta semana.` };
   }
   const status = rentStatus(player.housing);
-  const rent = rentOf(player.housing.tier);
+  const rent = rentOf(player.housing.tier, week);
   const home = housingLabel(player.housing.tier);
   switch (status) {
     case "due":
@@ -145,8 +145,8 @@ export function evictionCardText(player: Pick<PlayerView, "housing" | "renegotia
 }
 
 /** Texto da carta “aluguel vence esta semana”: quanto, como pagar e o que acontece se faltar dinheiro. */
-export function rentNoticeLines(player: Pick<PlayerView, "housing">): readonly string[] {
-  const rent = rentOf(player.housing.tier);
+export function rentNoticeLines(player: Pick<PlayerView, "housing">, week = 1): readonly string[] {
+  const rent = rentOf(player.housing.tier, week);
   const home = housingLabel(player.housing.tier);
   return [
     `O aluguel do ${home} ($${rent}) vence no fim desta semana.`,

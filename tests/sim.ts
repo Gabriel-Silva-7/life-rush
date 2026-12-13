@@ -25,7 +25,7 @@ export interface TravelStats {
   readonly busTicket: number;
   readonly busPass: number;
   readonly car: number;
-  /** Semana (1..12) em que comprou o carro; `null` se não comprou. */
+  /** Semana em que comprou o carro; `null` se não comprou. */
   readonly carWeek: number | null;
   /** Passes comprados (inclui renovações) e renovações (compra com 1 semana restante). */
   readonly passBought: number;
@@ -53,6 +53,7 @@ export interface GameStats {
 
 /** Pontos de extensão opcionais da simulação (sem eles, cada jogador joga com o perfil dado). */
 export interface SimHooks {
+  readonly weeks?: number;
   /** Elenco inicial opcional para controlar o sorteio dos papéis. */
   readonly seats?: readonly Seat[];
   /** Decide o turno atual no lugar de `botChoose(state)`. */
@@ -73,17 +74,18 @@ export function botSeats(profiles: readonly string[]): readonly Seat[] {
 
 /** Joga uma partida inteira com os perfis dados (um por jogador). */
 export function simulate(seed: number, profiles: readonly string[], hooks: SimHooks = {}): GameStats {
-  let state = newGame(seed, hooks.seats ?? botSeats(profiles));
+  let state = newGame(seed, hooks.seats ?? botSeats(profiles), hooks.weeks);
+  const weeks = state.weeks ?? balance.weeks;
   if (hooks.seats) {
     state = { ...state, players: state.players.map((player, i) => ({ ...player, kind: "bot", profile: profiles[i] })) };
   }
   if (hooks.setup) state = hooks.setup(state);
-  const decisions: number[] = Array.from({ length: balance.weeks }, () => 0);
-  const actions: number[] = Array.from({ length: balance.weeks }, () => 0);
+  const decisions: number[] = Array.from({ length: weeks }, () => 0);
+  const actions: number[] = Array.from({ length: weeks }, () => 0);
   let burnout = false;
   let guard = 0;
   const log = state.players.map(() => ({
-    tripsByWeek: Array.from({ length: balance.weeks }, () => 0),
+    tripsByWeek: Array.from({ length: weeks }, () => 0),
     foot: 0, busCash: 0, busTicket: 0, busPass: 0, car: 0,
     carWeek: null as number | null, passBought: 0, passRenewed: 0,
     minMoneyWeek1: moneyOf(state.players[0]), fridgeBought: false, bedBought: false,
@@ -186,8 +188,8 @@ export function summarize(runs: readonly GameStats[], label: (stats: GameStats, 
       money[key][1]++;
       if (player.objective.done) objectiveDone++;
     });
-    actions += run.actions.reduce((a, b) => a + b, 0) / balance.weeks;
-    decisions += run.decisions.reduce((a, b) => a + b, 0) / balance.weeks;
+    actions += run.actions.reduce((a, b) => a + b, 0) / run.actions.length;
+    decisions += run.decisions.reduce((a, b) => a + b, 0) / run.decisions.length;
   }
   const ratio = (m: Record<string, [number, number]>) => Object.fromEntries(Object.entries(m).map(([k, [a, b]]) => [k, a / b]));
   return {
