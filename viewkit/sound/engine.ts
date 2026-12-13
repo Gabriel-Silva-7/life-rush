@@ -3,9 +3,12 @@
 import type { GameEvent } from "../../rules";
 import { cueFor, recipes } from "./cues";
 import type { Cue } from "./cues";
+import { createMusicTransport } from "./music";
+import type { MusicScene } from "./score";
 
 /** Chave própria do navegador (namespace vj26). Guarda só "on"/"off": nunca estado da partida. */
 export const SOUND_STORAGE_KEY = "vj26.sound";
+export const MUSIC_STORAGE_KEY = "vj26.music";
 
 // O mínimo da Web Audio que o motor usa (o `AudioContext` real serve; os testes escrevem doubles pequenos).
 interface ParamLike {
@@ -53,6 +56,7 @@ export interface SoundDeps {
 /** O que a interface lê: preferência atual e se o som é possível neste navegador. */
 export interface SoundSnapshot {
   readonly enabled: boolean;
+  readonly musicEnabled: boolean;
   readonly supported: boolean;
 }
 
@@ -61,6 +65,10 @@ export interface SoundEngine {
   readonly subscribe: (listener: () => void) => () => void;
   /** Liga ou desliga (ação explícita do jogador). Desligar silencia na hora e corta o que está tocando. Não libera o áudio sozinho: isso é `noteGesture`. */
   readonly setEnabled: (on: boolean) => void;
+  readonly setMusicEnabled: (on: boolean) => void;
+  readonly setMusicScene: (scene: MusicScene) => void;
+  readonly setIndoors: (indoors: boolean) => void;
+  readonly setVisible: (visible: boolean) => void;
   /** Registra um gesto confiável do jogador na aba (libera o áudio) e retoma um contexto suspenso. Quem chama garante que é gesto real. */
   readonly noteGesture: () => void;
   /**
@@ -79,7 +87,12 @@ interface Voice {
 }
 
 export function createSoundEngine(deps: SoundDeps): SoundEngine {
-  let enabled = readPreference(deps);
+  let enabled = readPreference(deps, SOUND_STORAGE_KEY);
+  let musicEnabled = readPreference(deps, MUSIC_STORAGE_KEY);
+  let visible = true;
+  let scene: MusicScene = "calm";
+  let indoors = false;
+  const music = createMusicTransport();
   let gesture = false;
   let failed = false;
   let context: AudioContextLike | null = null;
@@ -101,12 +114,12 @@ export function createSoundEngine(deps: SoundDeps): SoundEngine {
   }
 
   function makeSnapshot(): SoundSnapshot {
-    return { enabled, supported: isSupported() };
+    return { enabled, musicEnabled, supported: isSupported() };
   }
 
   function publish() {
     const next = makeSnapshot();
-    if (next.enabled === snapshot.enabled && next.supported === snapshot.supported) return;
+    if (next.enabled === snapshot.enabled && next.musicEnabled === snapshot.musicEnabled && next.supported === snapshot.supported) return;
     snapshot = next;
     for (const listener of [...listeners]) listener();
   }
@@ -132,6 +145,25 @@ export function createSoundEngine(deps: SoundDeps): SoundEngine {
     const pending = waiting;
     waiting = null;
     if (pending && enabled) schedule(ctx, pending);
+    if (wantsMusic()) music.start(ctx);
+  }
+
+  function wantsMusic() {
+    return enabled && gesture && visible && musicEnabled;
+  }
+
+  function syncMusic() {
+    if (!wantsMusic()) {
+      music.pause();
+      return;
+    }
+    const ctx = ensureContext();
+    if (ctx) wake(ctx);
+  }
+
+  function syncScene() {
+    music.setScene(scene === "main" && indoors ? "calm" : scene);
+    syncMusic();
   }
 
   /** Acorda o contexto (suspenso por política do navegador ou interrompido); falhas ficam quietas e tentam de novo depois. */
@@ -239,6 +271,7 @@ export function createSoundEngine(deps: SoundDeps): SoundEngine {
 
   function stopAll() {
     waiting = null;
+    music.pause();
     for (const voice of [...voices]) voice.stop();
   }
 
@@ -253,7 +286,7 @@ export function createSoundEngine(deps: SoundDeps): SoundEngine {
     setEnabled(on) {
       if (on === enabled) return;
       enabled = on;
-      writePreference(deps, on);
+      writePreference(deps, SOUND_STORAGE_KEY, on);
       if (on) {
         // Ligar só prepara o contexto se já houve um gesto confiável na aba (o clique real no botão conta); um clique
         // sintético guarda a preferência, mas não libera nem cria nada.
@@ -264,9 +297,29 @@ export function createSoundEngine(deps: SoundDeps): SoundEngine {
       }
       publish();
     },
+    setMusicEnabled(on) {
+      if (on === musicEnabled) return;
+      musicEnabled = on;
+      writePreference(deps, MUSIC_STORAGE_KEY, on);
+      syncMusic();
+      publish();
+    },
+    setMusicScene(next) {
+      scene = next;
+      syncScene();
+    },
+    setIndoors(next) {
+      indoors = next;
+      syncScene();
+    },
+    setVisible(next) {
+      visible = next;
+      syncMusic();
+    },
     noteGesture() {
       gesture = true;
-      if (enabled && context && context.state !== "running" && context.state !== "closed") wake(context);
+      if (wantsMusic()) syncMusic();
+      else if (enabled && context && context.state !== "running" && context.state !== "closed") wake(context);
     },
     notify(own, actor, gameEnded) {
       const decision = cueFor(own, actor, gameEnded);
@@ -279,17 +332,17 @@ export function createSoundEngine(deps: SoundDeps): SoundEngine {
   };
 }
 
-function readPreference(deps: SoundDeps): boolean {
+function readPreference(deps: SoundDeps, key: string): boolean {
   try {
-    return deps.storage()?.getItem(SOUND_STORAGE_KEY) !== "off";
+    return deps.storage()?.getItem(key) !== "off";
   } catch {
     return true;
   }
 }
 
-function writePreference(deps: SoundDeps, on: boolean) {
+function writePreference(deps: SoundDeps, key: string, on: boolean) {
   try {
-    deps.storage()?.setItem(SOUND_STORAGE_KEY, on ? "on" : "off");
+    deps.storage()?.setItem(key, on ? "on" : "off");
   } catch {
     // Armazenamento bloqueado ou cheio: a escolha vale só nesta aba.
   }

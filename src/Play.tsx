@@ -123,6 +123,9 @@ export function Play({ view, humans, events, animate, location, outfit, seenWeek
   const summaryDue = humans < 2 && view.phase === "playing" && view.lastSummary !== null && view.lastSummary.week > seenWeek;
   // Aviso da última semana e "Última chance": uma vez por montagem (cada humano tem a sua), depois do resumo.
   const sound = useSound();
+  const indoors = viewName === "cidade" && menuOpen && view.canAct;
+  useEffect(() => sound.setIndoors(indoors), [sound, indoors]);
+  useEffect(() => () => sound.setIndoors(false), [sound]);
   const [lastChanceSeen, setLastChanceSeen] = useState(false);
   const lastChanceDue = view.lastChance !== null && !lastChanceSeen && !summaryDue;
   const finalWeekCue = useRef(false);

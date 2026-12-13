@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-// Decisão de produto (09/12): o tempo fica escondido do jogador. As regras contam horas, mas nenhuma carta, prévia, botão,
+// O tempo fica escondido do jogador. As regras contam horas, mas nenhuma carta, prévia, botão,
 // barra ou mensagem mostra um número de horas; a ação que não cabe segue tocável e responde "Não dá mais tempo esta semana".
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

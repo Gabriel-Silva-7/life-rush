@@ -6,10 +6,10 @@
     "money": {
       "label": "Dinheiro",
       "active": true,
-      "per": 12,
+      "per": 15,
       "points": 1,
       "max": 90,
-      "how": "1 ponto a cada $12 que você tem (em mão + no banco − dívida), até 90 pontos ($1.080)."
+      "how": "1 ponto a cada $15 que você tem (em mão + no banco − dívida), até 90 pontos ($1.350)."
     },
     "health": {
       "label": "Saúde",
@@ -81,7 +81,7 @@
       "label": "Pet",
       "active": true,
       "max": 30,
-      "how": "Pet do Only Patinhas (na Loja de móveis): 3 pontos por semana que termina com o pet de humor 3 e 1 ponto com humor 2, até 30. Sem cuidado o humor cai; com humor 0 o pet vai morar com a vizinha e para de pontuar."
+      "how": "Pet do Only Patinhas (na Loja de móveis): 2 pontos por semana que termina com o pet de humor 3 e 1 ponto com humor 2, até 30. Sem cuidado o humor cai; com humor 0 o pet vai morar com a vizinha e para de pontuar."
     },
     "stress": {
       "label": "Estresse",

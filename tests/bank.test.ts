@@ -316,7 +316,7 @@ describe("assalto: chance por faixa de mão, leva 40% da mão, no máximo $200, 
     const lost = eventDefs.find((def) => def.id === "carteira_perdida")!;
     const paying = lost.options.findIndex((opt) => (opt.money ?? 0) < 0);
     const state = patch(fresh(1), { pendingEvent: "carteira_perdida", cash: 100, bank: 400 });
-    expect(me(step(state, { type: "ChooseEvent", eventId: "carteira_perdida", optionIndex: paying }).state)).toMatchObject({ cash: 75, bank: 400 });
+    expect(me(step(state, { type: "ChooseEvent", eventId: "carteira_perdida", optionIndex: paying }).state)).toMatchObject({ cash: 85, bank: 400 });
     const short = patch(fresh(1), { pendingEvent: "carteira_perdida", cash: 10, bank: 400 });
     const refused = step(short, { type: "ChooseEvent", eventId: "carteira_perdida", optionIndex: paying });
     expect(refused.state).toBe(short);
@@ -328,7 +328,7 @@ describe("pontuação: mão + banco − dívida", () => {
   it("o dinheiro da pontuação soma mão e banco e desconta a dívida, com o mesmo teto", () => {
     const base = { ...me(fresh(1)), health: 0, education: 0, happiness: 0, stress: 0 };
     const money = (fields: Partial<typeof base>) => scoreOf({ ...base, ...fields }).breakdown.money;
-    expect(money({ cash: 360, bank: 0, debt: 0 })).toBe(30);
+    expect(money({ cash: 360, bank: 0, debt: 0 })).toBe(24);
     expect(money({ cash: 100, bank: 260, debt: 0 })).toBe(money({ cash: 360, bank: 0, debt: 0 }));
     expect(money({ cash: 300, bank: 160, debt: 100 })).toBe(money({ cash: 360, bank: 0, debt: 0 }));
     expect(money({ cash: 0, bank: 0, debt: 150 })).toBe(0);

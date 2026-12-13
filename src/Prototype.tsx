@@ -9,7 +9,7 @@ import { WeekClock } from "../views/town/WeekClock";
 import type { FlowProps, StageProps } from "../viewkit";
 import type { Outfit } from "../viewkit/scene";
 import { destinationSummary } from "../viewkit/venues";
-import { SoundToggle } from "../viewkit/sound";
+import { MusicToggle, SoundToggle } from "../viewkit/sound";
 import { EndWeekButton, FlowDialogs } from "../views/flow/Flow";
 import { NextObjective } from "../views/flow/NextObjective";
 import { PlaceMenu, useWarmPlaceArt } from "../views/town/PlaceMenu";
@@ -202,8 +202,11 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
     </>
   );
   const lastVenueLine = useRef("");
-  const soundButton = !placeMenuOpen && (
-    <SoundToggle iconOn={<HudIcon name="som" size={22} />} iconOff={<HudIcon name="som-mudo" size={22} />} labelClassName="hud-label" />
+  const audioButtons = !placeMenuOpen && (
+    <>
+      <SoundToggle iconOn={<HudIcon name="som" size={22} />} iconOff={<HudIcon name="som-mudo" size={22} />} labelClassName="hud-label" />
+      <MusicToggle labelClassName="hud-label" />
+    </>
   );
   const extraButtons = (
     <>
@@ -213,7 +216,7 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
           <span className="hud-label">Salvar</span>
         </button>
       )}
-      {soundButton}
+      {audioButtons}
       {debug && (
         <>
           <button ref={menuButton} type="button" className="town-icon-button proto-menu-button" aria-label="Opções da demonstração" aria-expanded={menuOpen} aria-controls="proto-options" onClick={() => setMenuOpen((open) => !open)}>
@@ -386,6 +389,7 @@ export function Prototype({ Stage, viewName, notice, labelOf, onSwitchView, onOu
           <div className="proto-hours"><dt className="sr-only">Tempo</dt><dd aria-label="Tempo da semana"><WeekClock left={state.hours} player={state.player} /></dd></div>
         </dl>
         <SoundToggle className="proto-sound-hud" />
+        <MusicToggle className="proto-sound-hud proto-music-hud" />
         {flow.onOpenSaves && <button type="button" className="proto-saves-button" onClick={flow.onOpenSaves}>Jogos salvos</button>}
         {!debug && <EndWeekButton view={state} className="proto-end-week proto-end-week-solo" disabled={walking} onClick={endWeek} />}
         {debug && (

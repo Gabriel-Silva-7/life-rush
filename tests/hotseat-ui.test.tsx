@@ -19,6 +19,7 @@ vi.setConfig({ testTimeout: 90_000 });
 
 const seatsFor = (humans: readonly number[]): Seats => seatsOfKinds([0, 1, 2, 3].map((slot) => (humans.includes(slot) ? "human" : "bot")));
 const bodyText = () => document.body.textContent ?? "";
+const asksBeforeLeaving = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 const objectiveLabels = objectiveIds.map((id) => objectiveDefs[id].label);
 const objectiveTexts = objectiveIds.map((id) => objectiveDefs[id].text);
 
@@ -155,6 +156,27 @@ describe("tela de configuração", () => {
     await user.click(screen.getByRole("button", { name: "Placar" }));
     const board = await screen.findByRole("dialog", { name: "Placar" });
     expect(within(board).getByText("Jogador 1")).toBeTruthy();
+  });
+});
+
+describe("aviso de saída", () => {
+  it.each([
+    { mode: "Jogar sozinho", warns: false },
+    { mode: "Jogar com amigos neste aparelho", warns: true },
+  ])("só protege a partida em andamento: $mode", async ({ mode, warns }) => {
+    const user = userEvent.setup({ delay: null });
+    const { unmount } = render(<App search="?view=null" seed={3} animate={false} withMenu withSetup />);
+    expect(asksBeforeLeaving()).toBe(false);
+    await user.click(screen.getByRole("button", { name: mode }));
+    expect(asksBeforeLeaving()).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Começar a partida" }));
+    expect(asksBeforeLeaving()).toBe(warns);
+    if (warns) {
+      await acceptPassUi(user, "Jogador 1");
+      expect(asksBeforeLeaving()).toBe(true);
+    }
+    unmount();
+    expect(asksBeforeLeaving()).toBe(false);
   });
 });
 
@@ -354,6 +376,7 @@ describe("bots no meio da fila e o fim de jogo", () => {
     const seats = seatsOfKinds(["human", "human", "bot", "human"], ["Ana", "Beto", undefined, "Cris"]);
     const ended = endedGame(seats);
     const { unmount } = render(<App search="" seed={7} animate={false} initialState={ended} nextSeed={() => 42} withSetup />);
+    expect(asksBeforeLeaving()).toBe(true);
     // jogo retomado na semana 12: encerrar a vez de cada humano fecha a partida
     await endTurn(user);
     await acceptPass(user, "Beto");
@@ -361,6 +384,7 @@ describe("bots no meio da fila e o fim de jogo", () => {
     await acceptPass(user, "Cris");
     await endTurn(user);
     await screen.findByRole("dialog", { name: "Fim de jogo" });
+    expect(asksBeforeLeaving()).toBe(false);
     await user.click(screen.getByRole("button", { name: "Novo jogo" }));
     expect(screen.getByRole("heading", { name: "Quem joga?" })).toBeTruthy();
     const kinds = screen.getAllByRole("group").filter((el) => el.tagName === "FIELDSET").map((seat) => (within(seat).getByRole("radio", { name: "Humano" }) as HTMLInputElement).checked);

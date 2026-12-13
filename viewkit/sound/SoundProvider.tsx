@@ -7,11 +7,15 @@ import type { SoundEngine, SoundSnapshot } from "./engine";
 
 const SoundContext = createContext<SoundEngine | null>(null);
 
-const SILENT: SoundSnapshot = { enabled: false, supported: false };
+const SILENT: SoundSnapshot = { enabled: false, musicEnabled: false, supported: false };
 const inert: SoundEngine = {
   getSnapshot: () => SILENT,
   subscribe: () => () => {},
   setEnabled: () => {},
+  setMusicEnabled: () => {},
+  setMusicScene: () => {},
+  setIndoors: () => {},
+  setVisible: () => {},
   noteGesture: () => {},
   notify: () => null,
   play: () => false,
@@ -44,10 +48,15 @@ export function SoundProvider({ engine, children }: { engine: SoundEngine; child
     const onGesture = (event: Event) => {
       if (isActivation(event)) engine.noteGesture();
     };
+    const onVisibility = () => engine.setVisible(!document.hidden);
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
     const types = ["pointerdown", "pointerup", "keydown", "click"] as const;
     for (const type of types) window.addEventListener(type, onGesture, true);
     return () => {
       for (const type of types) window.removeEventListener(type, onGesture, true);
+      document.removeEventListener("visibilitychange", onVisibility);
+      engine.setVisible(false);
       engine.stopAll();
     };
   }, [engine]);
@@ -90,6 +99,33 @@ export function SoundToggle({ className = "town-icon-button", iconOn, iconOff, l
         </svg>
       )}
       <span className={labelClassName}>Som</span>
+    </button>
+  );
+}
+
+export function MusicToggle({ className = "town-icon-button", labelClassName }: { className?: string; labelClassName?: string }) {
+  const engine = useContext(SoundContext);
+  const { musicEnabled, supported } = useSyncExternalStore(
+    engine?.subscribe ?? inert.subscribe,
+    engine?.getSnapshot ?? inert.getSnapshot,
+  );
+  if (!engine) return null;
+  return (
+    <button
+      type="button"
+      className={`${className} proto-music-button`}
+      aria-label={supported ? "Música" : "Música indisponível"}
+      aria-pressed={supported ? musicEnabled : undefined}
+      disabled={!supported}
+      title={supported ? (musicEnabled ? "Música ligada" : "Música desligada") : "Este navegador não permite música"}
+      onClick={() => engine.setMusicEnabled(!musicEnabled)}
+    >
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+        <path d="M9 17V5l11-2v12M9 8l11-2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <ellipse cx="6" cy="17.5" rx="3.5" ry="2.5" fill="currentColor" />
+        <ellipse cx="17" cy="15.5" rx="3.5" ry="2.5" fill="currentColor" />
+      </svg>
+      <span className={labelClassName}>Música</span>
     </button>
   );
 }

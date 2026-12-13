@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import balance from "../content/balance.json";
 import {
-  botChoose, drawRisk, eventById, inspectSession, legalActions, optionBlocker, previewOption, seatsOfKinds, setupSession, startSession, stepRaw, viewFor,
+  botChoose, botChooseWeighted, drawRisk, eventById, inspectSession, legalActions, optionBlocker, previewOption, seatsOfKinds, setupSession, startSession, stepRaw, viewFor,
 } from "../rules";
 import type { Action, EventOption, GameEvent, GameState, PlayerState } from "../rules";
 import { describeEvent, optionLabels, optionOdds } from "../viewkit/describe";
@@ -98,7 +98,7 @@ describe("eventos com escolha", () => {
   });
 
   it("o sorteio usa o gerador do jogo: mesma semente, mesmo desfecho; o estado do gerador avança um passo", () => {
-    for (const [id, index] of [["assalto", 1], ["carteira_perdida", 1]] as const) {
+    for (const [id, index] of [["assalto", 1], ["assalto", 2], ["carteira_perdida", 1]] as const) {
       const option = def(id).options[index];
       const seen = new Set<boolean>();
       for (let seed = 1; seed <= 40; seed++) {
@@ -120,24 +120,43 @@ describe("eventos com escolha", () => {
     expect(chosen(surrendered.events)).not.toHaveProperty("lucky");
   });
 
-  it("assalto: entregar leva 40%, negociar leva 15% ou 60% (teto de $200) e correr gasta parte da semana sem perder dinheiro", () => {
-    const state = patch(fresh(1), { pendingEvent: "assalto", cash: 120, stress: 20 });
+  it("assalto: entregar leva 40%, negociar leva 15% ou 60% (teto de $200) e correr arrisca 60% da mão", () => {
+    const state = patch(fresh(1), { pendingEvent: "assalto", cash: 120, bank: 400, stress: 20 });
     const [give, haggle, run] = def("assalto").options.map((option) => previewOption(me(state), option));
     expect(give.outcomes).toMatchObject([{ chance: 100, deltas: { money: -48, stress: 6 } }]);
     expect(haggle.hours).toBe(1);
     expect(haggle.outcomes).toMatchObject([{ chance: 50, lucky: true, deltas: { money: -18 } }, { chance: 50, lucky: false, deltas: { money: -72 } }]);
-    expect(run).toMatchObject({ hours: 1, outcomes: [{ deltas: { money: 0, stress: 3 } }] });
+    expect(def("assalto").options[2].hours).toBe(-3);
+    expect(run).toMatchObject({ hours: 2, outcomes: [
+      { chance: 70, lucky: true, deltas: { money: 0, stress: 5 } },
+      { chance: 30, lucky: false, deltas: { money: -72, stress: 5 } },
+    ] });
     const rich = previewOption({ ...me(state), cash: 1000 }, def("assalto").options[1]);
     expect(rich.outcomes.map((entry) => entry.deltas.money)).toEqual([-150, -200]);
+    const richRun = previewOption({ ...me(state), cash: 1001 }, def("assalto").options[2]);
+    expect(richRun.outcomes.map((entry) => entry.deltas.money)).toEqual([0, -600]);
+    expect(me(choose(state, "assalto", 2).state).bank).toBe(400);
+  });
+
+  it.each([
+    ["dinheiro_devolvido", 1, { money: 0, happiness: 6, stress: -3 }],
+    ["sorteio_premiado", 1, { money: 30, happiness: 6, stress: 0 }],
+    ["celular_quebrado", 0, { money: -30, happiness: 0, stress: 0 }],
+    ["prazo_apertado", 2, { money: 0, happiness: -2, stress: 3 }],
+    ["carteira_perdida", 2, { money: -15, happiness: 0, stress: 0 }],
+  ] as const)("%s: a opção %i aplica os deltas de dinheiro, felicidade e estresse", (id, index, deltas) => {
+    const state = patch(fresh(1), { pendingEvent: id, cash: 120, happiness: 50, stress: 20 });
+    expect(chosen(choose(state, id, index).events).deltas).toMatchObject(deltas);
   });
 
   it("a prévia na tela mostra o valor real e, no sorteio, as duas faixas com a chance", () => {
     const actor = { ...me(fresh(1)), cash: 120 };
-    const [give, haggle] = def("assalto").options;
+    const [give, haggle, run] = def("assalto").options;
     expect(optionLabels(give, actor)).toEqual(["−$48 (40% da mão, até $200)", "+6 Estresse"]);
     expect(optionLabels(haggle, actor)).toEqual(["perde parte da semana"]);
     expect(optionOdds(haggle, actor)).toEqual(["50%: −$18", "50%: −$72"]);
     expect(optionOdds(give, actor)).toEqual([]);
+    expect(optionOdds(run)).toEqual(["70%: +5 Estresse", "30%: +5 Estresse, −60% da mão"]);
     const cameras = def("carteira_perdida").options[1];
     expect(optionOdds(cameras, actor)).toEqual(["50%: nada muda", "50%: −$25"]);
     // Sem jogador, os números da tabela.
@@ -216,5 +235,22 @@ describe("eventos com escolha", () => {
       }
       expect(picks.size).toBe(1);
     }
+  });
+
+  it("o bot desconta do evento o salário das horas gastas, incluindo a promoção", () => {
+    const eventId = "prazo_apertado";
+    const opening = fresh(1);
+    const state = patch(opening, {
+      pendingEvent: eventId, job: null,
+      role: { ...me(opening).role, id: "concurseiro", offer: ["concurseiro", "agitador"] },
+    });
+    const weights = { money: 1, health: 0, education: 0, happiness: 0, stress: 0 };
+    const employed = patch(state, { job: { jobId: "atendente", xp: 0, promoted: false } });
+    const promoted = patch(state, { job: { jobId: "atendente", xp: 6, promoted: true } });
+    // Hora extra paga $20 por duas horas. Compensa a $9/h, mas não a $11/h.
+    for (const actorState of [state, employed]) {
+      expect(botChooseWeighted(actorState, weights).action).toEqual({ type: "ChooseEvent", eventId, optionIndex: 0 });
+    }
+    expect(botChooseWeighted(promoted, weights).action).toEqual({ type: "ChooseEvent", eventId, optionIndex: 2 });
   });
 });

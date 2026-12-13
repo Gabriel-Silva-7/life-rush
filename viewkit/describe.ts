@@ -121,6 +121,7 @@ function deltaParts(deltas: Pick<Deltas, AttributeKey | "money">, skipMoney = fa
 
 /** Perda da mão como texto fixo: “−40% da mão (até $200)”; com 100%, só o teto (“até −$45”). */
 function cashLossLabel(loss: CashLoss): string {
+  if (loss.max === undefined) return `−${loss.percent}% da mão`;
   return loss.percent >= 100 ? `até −$${loss.max}` : `−${loss.percent}% da mão (até $${loss.max})`;
 }
 
@@ -161,7 +162,9 @@ export function optionLabels(option: EventOption, player?: PreviewActor): string
   if (!option.risk && player) {
     const { deltas } = optionPreview(player, option);
     const loss = option.cashLoss;
-    const lossNote = loss ? (loss.percent >= 100 ? ` (até $${loss.max})` : ` (${loss.percent}% da mão, até $${loss.max})`) : "";
+    const lossNote = loss?.max === undefined
+      ? ""
+      : loss.percent >= 100 ? ` (até $${loss.max})` : ` (${loss.percent}% da mão, até $${loss.max})`;
     if (deltas.money) labels.push(`${deltas.money > 0 ? "+" : "−"}$${Math.abs(deltas.money)}${lossNote}`);
     for (const [key, name] of Object.entries(attributeNames)) {
       const nominal = option.effects?.[key as AttributeKey] ?? 0;

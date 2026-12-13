@@ -56,7 +56,6 @@ describe("papéis: conteúdo", () => {
 describe("papéis: pontos (0, meio e teto)", () => {
   const def = (id: RoleId) => roleById(id)!;
   const need = def("faz_tudo").minShifts!;
-  const per = def("pe_de_meia").per!;
   const shifts = (done: number, partial = 0) =>
     Object.fromEntries(["atendente", "repositor", "instrutor", "monitor", "produtor"].map((job, k) => [job, k < done ? need : k === done ? partial : 0]));
   it.each([
@@ -66,8 +65,8 @@ describe("papéis: pontos (0, meio e teto)", () => {
     ["concurseiro", { studies: unitsToMax(def("concurseiro")) }, 40],
     ["concurseiro", { studies: 30 }, 40],
     ["sossegado", { calmWeeks: 0 }, 0],
-    ["sossegado", { calmWeeks: 6 }, 6 * def("sossegado").points],
-    ["sossegado", { calmWeeks: 12 }, Math.min(40, 12 * def("sossegado").points)],
+    ["sossegado", { calmWeeks: 6 }, 24],
+    ["sossegado", { calmWeeks: 12 }, 40],
     ["faz_tudo", { shifts: {} }, 0],
     ["faz_tudo", { shifts: shifts(0, need - 1) }, 0],
     ["faz_tudo", { shifts: shifts(1, need - 1) }, 10],
@@ -81,8 +80,8 @@ describe("papéis: pontos (0, meio e teto)", () => {
     expect(rolePoints(holder(id, fields as Partial<RoleProgress>))).toBe(points);
   });
 
-  it("Pé-de-meia: 1 ponto a cada $per no banco, até 40", () => {
-    for (const [bank, points] of [[0, 0], [per - 1, 0], [per, 1], [per * 20 - 1, 19], [per * 20, 20], [per * 40, 40], [per * 100, 40]]) {
+  it("Pé-de-meia: 1 ponto a cada $25 no banco, até 40", () => {
+    for (const [bank, points] of [[0, 0], [24, 0], [25, 1], [499, 19], [500, 20], [1000, 40], [2500, 40]]) {
       expect(rolePoints(holder("pe_de_meia", {}, bank))).toBe(points);
     }
   });

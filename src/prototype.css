@@ -938,7 +938,12 @@
   margin-left: 0;
 }
 
-.proto .proto-sound-button[data-sound="on"] {
+.proto .proto-music-hud {
+  margin-left: 0;
+}
+
+.proto .proto-sound-button[data-sound="on"],
+.proto .proto-music-button[aria-pressed="true"] {
   background: var(--verde);
   color: #1f3a26;
 }

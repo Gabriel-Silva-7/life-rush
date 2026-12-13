@@ -30,7 +30,7 @@ describe("pets na interface", () => {
     const dispatch = vi.fn();
     const dialog = menu(state("shopping"), dispatch);
     const counter = within(dialog).getByRole("group", { name: "Balcão Only Patinhas" });
-    expect(counter.textContent).toContain("Pet bem cuidado rende 3 pontos por semana. Teto: 30.");
+    expect(counter.textContent).toContain("Pet bem cuidado rende 2 pontos por semana. Teto: 30.");
     for (const id of petIds) {
       const def = petById(id)!;
       const card = counter.querySelector<HTMLElement>(`.pm-offer[data-action="buy_pet_${id}"]`)!;
@@ -104,6 +104,7 @@ describe("pets na interface", () => {
     dialogs(game, { scoreboardOpen: true });
     const board = [...screen.getByRole("dialog", { name: "Placar" }).querySelectorAll<HTMLElement>(".sc-board")].find((item) => item.dataset.current)!;
     expect(board.querySelector('[data-category="pet"]')?.textContent).toContain("foi morar com a vizinha");
-    expect(board.querySelector<HTMLElement>('[data-category="pet"]')?.dataset.points).toBe("4");
+    // Semana da compra com humor 3 (2 pontos) e a seguinte com humor 2 (1 ponto); depois, nada.
+    expect(board.querySelector<HTMLElement>('[data-category="pet"]')?.dataset.points).toBe("3");
   });
 });

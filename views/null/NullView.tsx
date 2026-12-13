@@ -4,7 +4,7 @@ import type { FlowProps, ViewProps } from "../../viewkit";
 import { describeEvent } from "../../viewkit/describe";
 import { TIME_UP, weekLength, weekPhase } from "../../viewkit/time";
 import { walletItems } from "../../viewkit/hud";
-import { SoundToggle } from "../../viewkit/sound";
+import { MusicToggle, SoundToggle } from "../../viewkit/sound";
 import { CatchUpPanel, EndWeekButton, EndWeekWarning, EventPanel, ObjectivePanel, ResultPanel, ScoreTable, SummaryPanel, TurnFeed, WeatherBadge } from "../flow/Flow";
 import { NewsCard } from "../flow/Gazeta";
 import { FinalWeekBanner, LastChancePanel } from "../flow/LastWeek";
@@ -61,6 +61,7 @@ export function NullView(props: ViewProps & { readonly flow: FlowProps }) {
         <p><WeatherBadge view={state} /></p>
         <NextObjective view={state} />
         <SoundToggle className="sound-toggle" />
+        <MusicToggle className="sound-toggle" />
         {flow.onOpenSaves && <button type="button" className="saves-button" onClick={flow.onOpenSaves}>Jogos salvos</button>}
       </header>
 

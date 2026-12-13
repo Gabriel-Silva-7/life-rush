@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runBots, step } from "../rules";
 import type { Action, GameEvent, GameState } from "../rules";
-import { cueFor, createSoundEngine, cueSeconds, recipes, SOUND_STORAGE_KEY } from "../viewkit/sound";
+import { cueFor, createSoundEngine, cueSeconds, MUSIC_STORAGE_KEY, recipes, SOUND_STORAGE_KEY } from "../viewkit/sound";
 import type { Cue } from "../viewkit/sound";
 import { isActivation } from "../viewkit/sound/SoundProvider";
 import { FakeContext, MemoryStorage, makeEnv } from "./audio-doubles";
@@ -82,21 +82,21 @@ describe("preferência: primeira visita, recarga e armazenamento", () => {
   it("primeira visita: ligado, com contexto e som só depois de um gesto", () => {
     const env = makeEnv();
     const engine = createSoundEngine(env.deps);
-    expect(engine.getSnapshot()).toEqual({ enabled: true, supported: true });
+    expect(engine.getSnapshot()).toEqual({ enabled: true, musicEnabled: false, supported: true });
     expect(engine.play("move")).toBe(false);
     expect(env.created()).toBe(0);
     engine.noteGesture();
     expect(engine.play("move")).toBe(true);
     expect(env.created()).toBe(1);
     expect(env.contexts[0].oscillators).toHaveLength(recipes.move.length);
-    expect(env.storage.data.size).toBe(0);
+    expect([...env.storage.data]).toEqual([[MUSIC_STORAGE_KEY, "off"]]);
   });
 
   it("ligar grava só a chave vj26.sound; recarregar mantém ligado, mas silencioso até um gesto, e o contexto nasce no primeiro som", () => {
     const first = makeEnv();
     first.storage.setItem(SOUND_STORAGE_KEY, "off");
     createSoundEngine(first.deps).setEnabled(true);
-    expect([...first.storage.data]).toEqual([[SOUND_STORAGE_KEY, "on"]]);
+    expect([...first.storage.data]).toEqual([[MUSIC_STORAGE_KEY, "off"], [SOUND_STORAGE_KEY, "on"]]);
     expect(SOUND_STORAGE_KEY).toMatch(/^vj26\./);
 
     const reload = makeEnv({ storage: first.storage });
@@ -261,7 +261,7 @@ describe("ambiente sem áudio", () => {
   it("AudioContext indisponível: botão marcado como indisponível e nada lança", () => {
     const env = makeEnv({ supported: false });
     const engine = createSoundEngine(env.deps);
-    expect(engine.getSnapshot()).toEqual({ enabled: true, supported: false });
+    expect(engine.getSnapshot()).toEqual({ enabled: true, musicEnabled: false, supported: false });
     engine.noteGesture();
     expect(() => engine.setEnabled(true)).not.toThrow();
     expect(engine.play("move")).toBe(false);

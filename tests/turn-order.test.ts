@@ -215,8 +215,8 @@ describe("“Última chance”: dados da tela", () => {
     const chance = lastChanceOf(state, 0, true)!;
     const room = Object.fromEntries(chance.room.map((row) => [row.id, row]));
     const { breakdown } = scoreOf(state.players[0]);
-    // dinheiro: $360 → 30 pontos ($12 por ponto); teto 90; +$100 → +8
-    expect(room.money).toMatchObject({ points: breakdown.money, ceiling: 90, room: 90 - breakdown.money, step: { amount: 100, points: 8 } });
+    // dinheiro: $360 → 24 pontos ($15 por ponto); teto 90; +$100 → +6
+    expect(room.money).toMatchObject({ points: 24, ceiling: 90, room: 66, step: { amount: 100, points: 6 } });
     // Saúde 50 → 40 (4 pontos a cada 5); teto 80; +10 → +8
     expect(room.health).toMatchObject({ points: 40, ceiling: 80, room: 40, step: { amount: 10, points: 8 } });
     // Felicidade perto do teto: o passo para no máximo

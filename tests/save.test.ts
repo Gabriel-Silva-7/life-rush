@@ -6,7 +6,7 @@ import {
 import type { Action, Session } from "../rules";
 import { createSaveStore, SAVE_STORAGE_KEY } from "../viewkit/save";
 import { MemoryStorage } from "./audio-doubles";
-import { withLegacyMoney } from "./helpers";
+import { patch, withChosenRoles, withLegacyMoney } from "./helpers";
 
 // Salvar e retomar no nível das regras. Regra: só a partida solo off-line (1 humano + 3 bots) é salva e
 // retomada; partidas com 2+ humanos nunca são gravadas e um save assim em disco é recusado (`not_solo`).
@@ -82,6 +82,19 @@ describe("formato do save (só a partida solo)", () => {
         session = advance(session, n);
       }
     }
+  });
+
+  it("retoma pontos de Pet já acumulados e um Assalto pendente com só uma hora", () => {
+    const session = start();
+    const game = withChosenRoles({ ...session.game!, week: 11 });
+    const pet = { ...game.players[game.turn].pet, id: "gato" as const, boughtWeek: 1, mood: 3, points: 30 };
+    const saved = { ...session, game: patch(game, { pendingEvent: "assalto", hours: 1, pet }) };
+    const resumed = roundTrip(saved, 10).session.game!;
+    expect(resumed.players[resumed.turn]).toMatchObject({ pet, pendingEvent: "assalto", hours: 1 });
+    expect(legalActions(resumed)).toEqual([
+      { type: "ChooseEvent", eventId: "assalto", optionIndex: 0 },
+      { type: "ChooseEvent", eventId: "assalto", optionIndex: 1 },
+    ]);
   });
 
   it("partida solo concluída volta como está, com o resultado, e `saveInfo` diz só a semana", () => {

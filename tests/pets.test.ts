@@ -106,11 +106,11 @@ describe("pets: cuidado", () => {
 describe("pets: humor, pontos e a vizinha", () => {
   const after = (fields: Partial<PetState>, player: Partial<PlayerState> = {}) => petWeekEnd({ ...me(fresh()), ...player, pet: owning("cachorro", fields) });
 
-  it("período de graça: comprou e encerrou a semana sem cuidar, o humor fica em 3 e rende 3 pontos", () => {
+  it("período de graça: comprou e encerrou a semana sem cuidar, o humor fica em 3 e rende 2 pontos", () => {
     const bought = step(ready("shopping"), buy("cachorro")).state;
     const next = turn(bought);
-    expect(me(next, 0).pet).toMatchObject({ id: "cachorro", mood: 3, points: 3, cared: false });
-    expect(next.lastSummary!.players[0].pet).toMatchObject({ id: "cachorro", cared: true, mood: 3, points: 3, left: false });
+    expect(me(next, 0).pet).toMatchObject({ id: "cachorro", mood: 3, points: 2, cared: false });
+    expect(next.lastSummary!.players[0].pet).toMatchObject({ id: "cachorro", cared: true, mood: 3, points: 2, left: false });
   });
 
   it("com cuidado o humor volta a 3; sem cuidado cai 1", () => {
@@ -119,14 +119,14 @@ describe("pets: humor, pontos e a vizinha", () => {
     expect(after({ mood: 2, cared: false }).player.pet.mood).toBe(1);
   });
 
-  it("pontos pelo humor do fim da semana: 3 com humor 3, 1 com humor 2, nada com humor 1", () => {
-    expect(after({ mood: 3, cared: true }).report).toMatchObject({ mood: 3, points: 3 });
+  it("pontos pelo humor do fim da semana: 2 com humor 3, 1 com humor 2, nada com humor 1", () => {
+    expect(after({ mood: 3, cared: true }).report).toMatchObject({ mood: 3, points: 2 });
     expect(after({ mood: 3, cared: false }).report).toMatchObject({ mood: 2, points: 1 });
     expect(after({ mood: 2, cared: false }).report).toMatchObject({ mood: 1, points: 0 });
   });
 
   it("os pontos acumulam até o teto de 30", () => {
-    expect(after({ cared: true, points: 28 }).player.pet.points).toBe(30);
+    expect(after({ cared: true, points: 29 }).player.pet.points).toBe(30);
     expect(after({ cared: true, points: 30 }).report!.points).toBe(0);
     expect(petPoints({ pet: owning("gato", { points: 30 }) })).toBe(30);
   });
@@ -141,16 +141,16 @@ describe("pets: humor, pontos e a vizinha", () => {
 
   it("três semanas sem cuidado depois da compra: o pet vai embora na terceira virada e o placar explica", () => {
     let state = step(ready("shopping"), buy("gato")).state;
-    state = turn(state); // semana da compra: 3, +3
+    state = turn(state); // semana da compra: 3, +2
     state = turn(state); // 2, +1
     state = turn(state); // 1, +0
-    expect(me(state, 0).pet).toMatchObject({ id: "gato", mood: 1, points: 4 });
+    expect(me(state, 0).pet).toMatchObject({ id: "gato", mood: 1, points: 3 });
     const view = viewFor(state, 0);
     expect(view.players[0].pet).toEqual({ id: "gato", mood: 1 });
     state = turn(state); // 0: vizinha
-    expect(me(state, 0).pet).toMatchObject({ id: null, points: 4, gone: ["gato"] });
+    expect(me(state, 0).pet).toMatchObject({ id: null, points: 3, gone: ["gato"] });
     expect(state.lastSummary!.players[0].pet).toMatchObject({ left: true });
-    expect(scoreOf(me(state, 0)).breakdown.pet).toBe(4);
+    expect(scoreOf(me(state, 0)).breakdown.pet).toBe(3);
     expect(viewFor(state, 0).players[0]).toMatchObject({ pet: null, petsGone: 1 });
   });
 

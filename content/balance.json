@@ -175,9 +175,9 @@
     "source": "provisional",
     "note": "Tipos e semanas vêm da spec; limiares e textos são provisórios. Os pontos do objetivo estão em scoring.json.",
     "types": {
-      "sage": { "label": "Sábio", "attribute": "education", "threshold": 60, "text": "Chegar à semana 12 com Educação 60 ou mais." },
-      "bonvivant": { "label": "Bon vivant", "attribute": "happiness", "threshold": 88, "text": "Chegar à semana 12 com Felicidade 88 ou mais." },
-      "saver": { "label": "Poupador", "attribute": "money", "threshold": 1300, "text": "Chegar à semana 12 com $1300 ou mais (mão mais banco, menos dívida)." }
+      "sage": { "label": "Sábio", "attribute": "education", "threshold": 52, "text": "Chegar à semana 12 com Educação 52 ou mais." },
+      "bonvivant": { "label": "Bon vivant", "attribute": "happiness", "threshold": 68, "text": "Chegar à semana 12 com Felicidade 68 ou mais." },
+      "saver": { "label": "Poupador", "attribute": "money", "threshold": 590, "text": "Chegar à semana 12 com $590 ou mais (mão mais banco, menos dívida)." }
     }
   }
 }

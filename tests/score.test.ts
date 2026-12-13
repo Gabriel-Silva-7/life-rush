@@ -30,15 +30,15 @@ describe("pontuação por categoria", () => {
     for (const id of scoreCategoryIds) expect(breakdown[id]).toBe(0);
   });
 
-  it("Dinheiro: 1 ponto a cada $12 (mão + banco − dívida), com floor e teto de 90", () => {
+  it("Dinheiro: 1 ponto a cada $15 (mão + banco − dívida), com floor e teto de 90", () => {
     expect(points("money", { cash: 0 })).toBe(0);
-    expect(points("money", { cash: 11 })).toBe(0);
-    expect(points("money", { cash: 12 })).toBe(1);
-    expect(points("money", { cash: 23 })).toBe(1);
-    expect(points("money", { cash: 540 })).toBe(45);
-    expect(points("money", { cash: 150, bank: 440, debt: 50 })).toBe(45);
-    expect(points("money", { cash: 1080 })).toBe(90);
-    expect(points("money", { cash: 1079 })).toBe(89);
+    expect(points("money", { cash: 14 })).toBe(0);
+    expect(points("money", { cash: 15 })).toBe(1);
+    expect(points("money", { cash: 29 })).toBe(1);
+    expect(points("money", { cash: 675 })).toBe(45);
+    expect(points("money", { cash: 150, bank: 575, debt: 50 })).toBe(45);
+    expect(points("money", { cash: 1350 })).toBe(90);
+    expect(points("money", { cash: 1349 })).toBe(89);
     expect(points("money", { cash: 1800 })).toBe(90);
     expect(points("money", { cash: 5000, bank: 5000 })).toBe(90);
   });
@@ -173,8 +173,8 @@ describe("pontuação por categoria", () => {
       objective: { ...zero.objective, done: true },
     };
     const { score, breakdown } = scoreOf(player);
-    expect(breakdown).toEqual({ money: 51, health: 56, education: 24, happiness: 44, career: 45, home: 32, punctuality: 0, missions: 20, role: 0, pet: 0, stress: -2 });
-    expect(score).toBe(51 + 56 + 24 + 44 + 45 + 32 + 20 - 2);
+    expect(breakdown).toEqual({ money: 41, health: 56, education: 24, happiness: 44, career: 45, home: 32, punctuality: 0, missions: 20, role: 0, pet: 0, stress: -2 });
+    expect(score).toBe(41 + 56 + 24 + 44 + 45 + 32 + 20 - 2);
   });
 
   it("o máximo de cada categoria fecha com a fórmula", () => {

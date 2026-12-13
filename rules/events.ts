@@ -5,10 +5,10 @@ import type { ChangeActor } from "./core";
 import { drawBelow } from "./rng";
 import type { Attribute, Deltas, EventRejection, PlayerState } from "./types";
 
-/** Perda proporcional da mão: `percent`% do dinheiro em mão (arredondado para baixo), no máximo `max`. */
+/** Perda proporcional da mão, arredondada para baixo, com teto opcional. */
 export interface CashLoss {
   readonly percent: number;
-  readonly max: number;
+  readonly max?: number;
 }
 
 /** Um dos dois desfechos de uma opção com sorteio: o que se soma ao custo fixo da opção. */
@@ -36,7 +36,7 @@ export interface EventOption {
   readonly money?: number;
   readonly effects?: Readonly<Partial<Record<Attribute, number>>>;
   readonly leisure?: number;
-  /** Perda proporcional da mão: `percent`% do dinheiro em mão (arredondado para baixo), no máximo `max`. Nunca toca no banco. */
+  /** Perda proporcional da mão. Nunca toca no banco. */
   readonly cashLoss?: CashLoss;
   /** Sorteio de sucesso ou falha, somado ao custo fixo da opção. */
   readonly risk?: EventRisk;
@@ -122,9 +122,10 @@ export function eventById(id: string): EventDef | undefined {
   return eventDefs.find((event) => event.id === id);
 }
 
-/** Perda proporcional da mão: `percent`% do que há em mão, arredondado para baixo, no máximo `max`. */
+/** Perda proporcional da mão: aplica o teto quando definido. */
 export function cashShareLoss(cash: number, loss: CashLoss): number {
-  return Math.min(loss.max, Math.floor((cash * loss.percent) / 100));
+  const share = Math.floor((cash * loss.percent) / 100);
+  return loss.max === undefined ? share : Math.min(loss.max, share);
 }
 
 /** Pior custo fixo em dinheiro da opção: o da opção mais o pior `money` dos desfechos do sorteio. */

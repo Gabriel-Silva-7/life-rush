@@ -435,7 +435,23 @@ export function App(props: AppProps) {
     if (turn) setReplay({ kind: "manual", turns: [turn] });
   }
 
+  const unsavedHotSeat = store.session.game?.phase === "playing" && humanSlots(store.session.seats).length >= 2;
+  useEffect(() => {
+    if (!unsavedHotSeat) return;
+    const confirmLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", confirmLeave);
+    return () => window.removeEventListener("beforeunload", confirmLeave);
+  }, [unsavedHotSeat]);
+
   const screen = screenOf(store.session);
+  const playingOnMap = screen.kind === "play" && !replay && !adoptionNotice;
+  const musicScene = playingOnMap ? (screen.view.phase === "ended" ? "finale" : "main") : "calm";
+  useEffect(() => {
+    if (!online) sound.setMusicScene(musicScene);
+  }, [sound, online, musicScene]);
   // Feed do placar: a versão pública da última vez de cada outro jogador (só muda quando a gravação ou o aparelho mudam).
   const feedViewer = screen.kind === "play" ? screen.view.viewer : -1;
   const feed = useMemo(() => (store.log && feedViewer >= 0 ? lastTurnsFor(store.log, feedViewer) : []), [store.log, feedViewer]);

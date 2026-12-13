@@ -1,3 +1,4 @@
+import { MUSIC_STORAGE_KEY } from "../viewkit/sound";
 import type { AudioContextLike, SoundDeps, StorageLike } from "../viewkit/sound";
 
 /** Double mínimo da Web Audio: registra osciladores e ganhos, e deixa o teste dirigir `state`/`resume`. */
@@ -92,6 +93,7 @@ export interface Env {
 export function makeEnv(options: { storage?: MemoryStorage; supported?: boolean; context?: () => FakeContext | null } = {}): Env {
   const contexts: FakeContext[] = [];
   const storage = options.storage ?? new MemoryStorage();
+  if (!options.storage) storage.setItem(MUSIC_STORAGE_KEY, "off");
   const deps: SoundDeps = {
     supported: () => options.supported ?? true,
     createContext: () => {

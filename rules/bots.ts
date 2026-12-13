@@ -267,12 +267,13 @@ const byUrgency = (a: Candidate, b: Candidate) => {
 };
 
 /**
- * Resposta ao evento pendente: a opção legal de maior valor por hora (sem ε). Numa opção com sorteio o valor é a média
- * dos dois desfechos pesada pela chance (o bot não vê o resultado antes de escolher).
+ * Resposta ao evento pendente: valor esperado mais progresso de papel, descontado o salário das horas gastas (sem ε).
+ * Numa opção com sorteio, cada desfecho contribui conforme a sua chance.
  */
 function chooseEventOption(state: GameState, weights: Weights, boost: number): Action {
   const legal = legalActions(state);
   const actor = state.players[state.turn];
+  const wage = actor.job ? wageOf(actor.job) : jobById("atendente")!.wage;
   let best: { action: Action; value: number } | null = null;
   for (const action of legal) {
     if (action.type !== "ChooseEvent") continue;
@@ -282,7 +283,7 @@ function chooseEventOption(state: GameState, weights: Weights, boost: number): A
     const preview = previewOption(actor, option);
     const expected = preview.outcomes.reduce((sum, outcome) => sum + outcome.chance * valueOf(weights, outcome.deltas), 0) / 100;
     const role = roleProgressPoints(result.state.players[state.turn]) - roleProgressPoints(actor);
-    const value = Math.floor(((expected + roleWorth(boost, role)) * 100) / Math.max(1, preview.hours));
+    const value = expected + roleWorth(boost, role) - preview.hours * weights.money * wage;
     if (!best || value > best.value) best = { action, value };
   }
   return best?.action ?? { type: "EndWeek" };
@@ -526,7 +527,7 @@ export function arrearsMove(state: GameState): Action | null {
 /**
  * Decisão de um bot (contrato: `botChoose`), sempre entre as `legalActions` (caminhar e fazer, avaliados pelas
  * próprias regras). Ordem:
- *  1. evento pendente → a opção de maior valor por hora;
+ *  1. evento pendente → a opção de maior valor esperado, incluindo o custo das horas e o progresso de papel;
  *  2. regras duras, na ordem: saúde < 35 (só ações que dão saúde), refeições (faltam refeições e restam poucas horas
  *     ou resta pouco dinheiro: só comer ou abastecer), aluguel (vence nesta semana e o dinheiro não cobre: só ações que dão dinheiro). Cada uma só
  *     vale se houver candidato; escolhe o melhor score, sem ε;

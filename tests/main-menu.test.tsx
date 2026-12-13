@@ -151,7 +151,8 @@ describe("menu inicial", () => {
     expect(within(dialog).getByRole("heading", { name: "Como se ganha" })).toBeTruthy();
     expect(within(dialog).getByText("20 pontos por cumprir seu objetivo secreto.")).toBeTruthy();
     expect(dialog.textContent).not.toMatch(/miss(?:ão|ões) globa/i);
-    expect(within(dialog).getByText(/Only Patinhas \(na Loja de móveis\)/)).toBeTruthy();
+    expect(within(dialog).getByText(/1 ponto a cada \$15 .*até 90 pontos \(\$1\.350\)/)).toBeTruthy();
+    expect(within(dialog).getByText(/Only Patinhas \(na Loja de móveis\): 2 pontos por semana/)).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Como jogar" }));

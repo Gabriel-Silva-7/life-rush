@@ -24,7 +24,7 @@ import { PlaceGlyph, StatIcon } from "./icons";
 import { useFeedback } from "../feedback/FeedbackLayer";
 import { useHoursTarget, useTouchArm } from "./preview";
 import type { TouchArm } from "./preview";
-import { SoundToggle } from "../../viewkit/sound";
+import { MusicToggle, SoundToggle } from "../../viewkit/sound";
 import { OfferArt } from "./OfferArt";
 import { PlaceHud } from "./PlaceHud";
 import { StageCharacter, preloadStageCharacter } from "./StageCharacter";
@@ -559,6 +559,7 @@ export function PlaceMenu({ state, events, dispatch, onClose, destinations = [],
             {venue && <p className="pm-tagline">{venue.tagline}</p>}
           </div>
           <SoundToggle className="pm-sound" labelClassName="sr-only" />
+          <MusicToggle className="pm-sound" labelClassName="sr-only" />
           <button type="button" className="pm-close" aria-label="Fechar menu" onClick={onClose}>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
               <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />

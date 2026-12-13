@@ -124,14 +124,14 @@ describe("aviso “ÚLTIMA SEMANA!” e tela “Última chance”", () => {
         { id: "missions", points: 0, ceiling: 20, room: 20, step: { amount: 1, points: 20 } },
         { id: "health", points: 110, ceiling: 110, room: 0, step: { amount: 10, points: 0 } },
       ],
-      { id: "sage", current: 70, threshold: 60, met: true },
+      { id: "sage", current: 70, threshold: 52, met: true },
     );
     expect(lines[0].hint).toBe("−10 de Estresse devolve 5 pontos (até 10 pontos).");
-    expect(lines[1].hint).toContain("Já cumprido (70 de 60)");
+    expect(lines[1].hint).toContain("Já cumprido (70 de 52)");
     expect(lines[1].hint).toContain("+20");
     expect(lines[2].hint).toBe("Já no máximo.");
-    const saver = chanceLines([{ id: "missions", points: 0, ceiling: 20, room: 20, step: { amount: 1, points: 20 } }], { id: "saver", current: -40, threshold: 1300, met: false });
-    expect(saver[0].hint).toContain("−$40 de $1300");
+    const saver = chanceLines([{ id: "missions", points: 0, ceiling: 20, room: 20, step: { amount: 1, points: 20 } }], { id: "saver", current: -40, threshold: 590, met: false });
+    expect(saver[0].hint).toContain("−$40 de $590");
     expect(chanceLines([{ id: "health", points: -3, ceiling: 0, room: 3, step: null }], null)[0].now).toBe("−3 pontos hoje");
   });
 });

@@ -89,9 +89,9 @@ describe("objetivos de 4 participantes", () => {
   });
 
   it.each([
-    ["sage", "education", 60],
-    ["bonvivant", "happiness", 88],
-    ["saver", "money", 1300],
+    ["sage", "education", 52],
+    ["bonvivant", "happiness", 68],
+    ["saver", "money", 590],
   ] as const)("valida o limiar do objetivo %s", (id, field, threshold) => {
     const player = newGame(1).players[0];
     const state = { ...player, objective: { ...player.objective, id } };

@@ -148,6 +148,9 @@ export function OnlineGame({ code, match, clockReceivedAt, dispatch, send, onExi
   }
 
   const playing = view.phase === "playing";
+  const musicScene = watch ? "calm" : !playing ? "finale" : summary ? "calm" : "main";
+  useEffect(() => sound.setMusicScene(musicScene), [sound, musicScene]);
+  useEffect(() => () => sound.setMusicScene("calm"), [sound]);
   // A confirmação de "Sair da partida" fica por cima da tela atual (fora da faixa fixa, que não serve de base para ela).
   const leaveDialog =
     confirmLeave && playing

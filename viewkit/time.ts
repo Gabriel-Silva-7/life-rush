@@ -1,4 +1,4 @@
-// O tempo escondido do jogador (decisão de produto, 09/12): as regras continuam contando horas, mas a interface nunca mostra
+// O tempo escondido do jogador: as regras continuam contando horas, mas a interface nunca mostra
 // um número de horas. Aqui ficam as frases neutras e as contas que a interface precisa para falar do tempo sem números.
 // TS puro e testado.
 import balance from "../content/balance.json";

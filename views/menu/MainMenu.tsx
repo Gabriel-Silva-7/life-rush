@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import balance from "../../content/balance.json";
-import { SoundToggle } from "../../viewkit/sound";
+import { MusicToggle, SoundToggle } from "../../viewkit/sound";
 import { Modal } from "../flow/Flow";
 import { HowToScore } from "../flow/Score";
 import "../../src/prototype.css";
@@ -92,6 +92,7 @@ export function MainMenu({ resume, online, account, onSolo, onFriends, onResume,
             Como jogar
           </button>
           <SoundToggle className="mm-small" />
+          <MusicToggle className="mm-small" />
         </footer>
       </main>
       {how && (

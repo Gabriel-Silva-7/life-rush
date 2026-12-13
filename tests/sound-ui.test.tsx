@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
-import { createSoundEngine, recipes, SOUND_STORAGE_KEY, SoundProvider } from "../viewkit/sound";
+import { createSoundEngine, MUSIC_STORAGE_KEY, recipes, SOUND_STORAGE_KEY, SoundProvider } from "../viewkit/sound";
 import { makeEnv } from "./audio-doubles";
 import type { Env } from "./audio-doubles";
 import { fresh, patch } from "./helpers";
@@ -190,4 +190,30 @@ describe("botão Som", () => {
     expect(weekLeft()).toBe("28 h");
     expect(env.created()).toBe(1);
   });
+});
+
+it("o controle Música tem preferência independente e o provedor acompanha a visibilidade", async () => {
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  try {
+    const { env, engine, user, toggle } = setup({ defaultOn: true });
+    const music = screen.getByRole("button", { name: "Música" });
+    expect(music.getAttribute("aria-pressed")).toBe("false");
+    await user.click(music);
+    expect(music.getAttribute("aria-pressed")).toBe("true");
+    expect(env.storage.getItem(MUSIC_STORAGE_KEY)).toBe("on");
+    expect(toggle().getAttribute("aria-pressed")).toBe("true");
+    expect(env.created()).toBe(0);
+    engine.noteGesture();
+    const ctx = env.contexts[0];
+    const count = ctx.oscillators.length;
+    expect(count).toBeGreaterThan(0);
+    hidden.mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(ctx.oscillators.every((osc) => osc.stoppedAt === 0.025)).toBe(true);
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(ctx.oscillators.length).toBeGreaterThan(count);
+  } finally {
+    hidden.mockRestore();
+  }
 });
